@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -56,7 +56,7 @@ boot/loader.ttm  --tatum -f bin-->              loader.bin (LBA 1-4)
 kernel/isr.ttm   --tatum -f win64-->            isr.obj
 kernel/kernel.mtm --matumc x64-freestanding-->  kernel.obj
 kernel.obj + isr.obj --tatum-link-->            kernel.exe (PE64, image base 0x100000, LBA 5+)
-pack_image                                      --> build/atalanta.img (10 MiB flat)
+pack_image                                      --> atalanta.img (10 MiB flat)
 ```
 
 The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the same sources produce a byte-identical `atalanta.img` (INV-08).
@@ -70,9 +70,9 @@ The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the sam
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
 
-## 7. Cross-platform build
+## 7. Host build (Windows-first)
 
-The host toolchain runs on Windows, Linux and macOS and produces the same image. Platform-specific behavior is isolated in the build entry point, not in the kernel sources.
+The build entry point runs on Windows and produces the same image across repeated builds (INV-08). The Linux/macOS host targets are deferred until Matum's `x64-freestanding` target is ported to those hosts (NFR-04, ADR-0003). Platform-specific behavior is isolated in the build entry point, not in the kernel sources.
 
 ## 8. Decided by ADR-0002
 

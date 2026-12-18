@@ -8,6 +8,7 @@ the Bochs boot smoke test.
 Usage:
     python tools/build_os.py                 # build + boot smoke test
     python tools/build_os.py --build-only    # build, skip the boot smoke test
+    python tools/build_os.py --out DIR       # copy the image to DIR + print sha256
 
 Toolchain resolution order for each tool (matumc, tatum, tatum-link, bochs):
     1. Environment override (MATUMC / MATUM_TATUM / MATUM_TATUM_LINK / MATUM_BOCHS).
@@ -19,6 +20,7 @@ Only the Python 3 standard library is used (INV-05).
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import socket
@@ -327,6 +329,13 @@ def boot_and_drive(tmp: Path, os_img: Path, steps):
 
 def main() -> int:
     build_only = "--build-only" in sys.argv[1:]
+    out_dir = None
+    if "--out" in sys.argv:
+        idx = sys.argv.index("--out")
+        if idx + 1 >= len(sys.argv):
+            print("[error] --out requires a directory argument")
+            return 2
+        out_dir = Path(sys.argv[idx + 1])
 
     missing = [name for name, tool in
                (("matumc", MATUMC), ("tatum", TATUM), ("tatum-link", TATUM_LINK))
@@ -346,15 +355,28 @@ def main() -> int:
         check("build_image", ok)
         if not ok:
             return 1
+
+        mbr_bin = tmp / "mbr.bin"
+        ldr_bin = tmp / "loader.bin"
+        krn_exe = tmp / "kernel.exe"
+
+        # Deterministic image + hash (INV-08): pack once for every build so
+        # identical sources can be compared byte-for-byte across runs/hosts.
+        os_img = pack_image(tmp, mbr_bin, ldr_bin, krn_exe)
+        sha = hashlib.sha256(os_img.read_bytes()).hexdigest()
+        print(f"[image] {os_img.name} sha256={sha}")
+        if out_dir is not None:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            dest = out_dir / os_img.name
+            shutil.copyfile(os_img, dest)
+            print(f"[image] copied to {dest}")
+
         if build_only:
             return 0
         if not BOCHS:
             return 0
 
         # Each boot gets its own image so a freshly-killed VM cannot block the next.
-        mbr_bin = tmp / "mbr.bin"
-        ldr_bin = tmp / "loader.bin"
-        krn_exe = tmp / "kernel.exe"
 
         # Boot 1: shell CLI + long mode banner + PMM stats.
         os_img = pack_image(tmp, mbr_bin, ldr_bin, krn_exe)

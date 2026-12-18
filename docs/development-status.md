@@ -1,7 +1,7 @@
 ---
 title: Current Development Status
 doc_id: STATUS
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -15,14 +15,15 @@ source_of_truth: true
 
 ## Current phase: P2 first bootable kernel complete; P3 hardening next
 
-- **Completed**: P1 (TC-001 / ADR-0001); P2 boot chain, kernel entry, console and deterministic image (TC-002 / ADR-0002).
-- **In progress**: NFR-04 — the three-OS CI matrix does not yet build and compare the kernel image.
+- **Completed**: P1 (TC-001 / ADR-0001); P2 boot chain, kernel entry, console and deterministic image (TC-002 / ADR-0002); NFR-04 Windows host CI build + byte-compare (TC-003 / ADR-0003).
+- **Deferred**: NFR-04 cross-host byte-identity — Linux/macOS hosts wait on the Matum `x64-freestanding` port.
 - **Not started**: P3 hardening (boot-time debugger, Golden image, sanitizers, documentation site).
 
 | Date | Card | Content |
 | --- | --- | --- |
 | 2026-12-18 | TC-001 / ADR-0001 | Bootstrapped the repository: documentation framework, gates, `.ai` runtime, CI matrix. |
 | 2026-12-18 | TC-002 / ADR-0002 | First bootable kernel: `MBR → Stage2 → PE64` boot chain, long-mode kernel, console, PMM/VMM, deterministic image, Bochs boot smoke test. |
+| 2026-12-18 | TC-003 / ADR-0003 | Windows host CI build: `--out` + sha256 image hash, two-pass byte-compare; Linux/macOS hosts deferred. |
 
 ## Status highlights
 
@@ -30,11 +31,11 @@ source_of_truth: true
 - **Boot chain**: `MBR → Stage2 loader → PE64 kernel`; the loader builds a 4-level identity map and calls `kernel_main` via the Win64 ABI (ADR-0002).
 - **Kernel**: VGA/COM1 console, PIC+IDT with `#UD`/`#PF` dispatch, bitmap PMM, 4-level VMM, PS/2 + serial input, shell CLI ([`kernel/kernel.mtm`](../kernel/kernel.mtm)).
 - **Tests**: 6 CTest document gates plus the `tools/build_os.py` boot smoke test (Bochs, `0xE9` + COM1, 8 checks). The C11 scaffold and its unit tests are removed.
-- **Documents**: ADR-0001 and ADR-0002 Accepted; FR-01–FR-07 and NFR-01–NFR-03 implemented; NFR-04 in progress.
+- **Documents**: ADR-0001–0003 Accepted; FR-01–FR-07 and NFR-01–NFR-03 implemented; NFR-04 Windows host done, cross-host deferred.
 
 ## Next steps (recommended order)
 
-1. Create a task card and implement NFR-04: the CI matrix builds and compares the image on Windows, Linux and macOS.
+1. Port Matum's `x64-freestanding` target to Linux/macOS to un-defer NFR-04's cross-host byte-identity.
 2. Start P3 hardening: boot-time debugger protocol, Golden image comparison, sanitizer equivalents, documentation site.
 3. Commit only with owner authorization ([`AGENTS.md`](../AGENTS.md) §9).
 
@@ -42,7 +43,7 @@ source_of_truth: true
 
 | Item | Current state | Where it goes |
 | --- | --- | --- |
-| NFR-04 CI matrix | Builds the document gates only; does not build/compare the kernel image | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`traceability.md`](./traceability.md) NFR-04 |
+| NFR-04 cross-host CI matrix | Windows host build + byte-compare implemented; Linux/macOS deferred on the Matum `x64-freestanding` port | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`traceability.md`](./traceability.md) NFR-04 |
 | P3 hardening | Not started | [`plan/roadmap.md`](./plan/roadmap.md) P3 |
 
 ## Key numbers (measured 2026-12-18)
@@ -51,8 +52,8 @@ source_of_truth: true
 | --- | --- |
 | CTest cases registered | 6 (document gates) |
 | Boot smoke checks | 8 (`build_os.py`: build + 7 boot checks) |
-| Requirements | 7 FR + 4 NFR (FR-01–FR-07 and NFR-01–NFR-03 implemented; NFR-04 in progress) |
-| ADRs | 2 |
+| Requirements | 7 FR + 4 NFR (FR-01–FR-07 and NFR-01–NFR-03 implemented; NFR-04 Windows done, cross-host deferred) |
+| ADRs | 3 |
 | Controlled documents | re-measured by `check_docs.py` after this batch |
 | `AGENTS.md` size | within the 16 KB ceiling (`tools/check_context_budget.py`) |
 

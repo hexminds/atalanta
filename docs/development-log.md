@@ -1,7 +1,7 @@
 ---
 title: Development Log
 doc_id: LOG
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -77,3 +77,14 @@ source_of_truth: true
 - Regenerated the `.ai` indexes and the context map.
 
 **Verification**: document gates re-run and the `.ai` indexes regenerate with no diff.
+
+## 2026-12-18 — Windows host CI build (TC-003 / ADR-0003)
+
+**Scope**: land an honest, reachable CI subset for the deterministic build (NFR-04 phase 1).
+
+- Accepted ADR-0003: re-scoped INV-08 from three-host byte-identity to byte-identity across repeated builds, deferred the cross-host goal to NFR-04, and kept the Linux/macOS host support for later.
+- Added `--out DIR` and a sha256 image report to `tools/build_os.py`; every build now packs the image once and prints its hash.
+- Added a `build-image` job to the CI on `windows-latest`: clone sibling `matum`/`tatum`, build the toolchain, build the image twice, and assert the two images are byte-identical.
+- Updated charter, requirements, traceability, roadmap, status, operations, high-level design and security-privacy to the Windows-first host scope.
+
+**Verification**: two local `--build-only --out` runs produced the same sha256 (`57ce543e…`); document gates re-run; `.ai` index and context map regenerated.

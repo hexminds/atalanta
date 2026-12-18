@@ -1,7 +1,7 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -29,11 +29,12 @@ The former C11 scaffold and its CMake/C-compiler requirements have been removed 
 The single build entry point is `tools/build_os.py`:
 
 ```sh
-python tools/build_os.py            # compile, assemble, link and pack build/atalanta.img
-
-# Boot smoke test (SKIPs when Bochs is not installed)
-python tools/build_os.py --smoke
+python tools/build_os.py              # compile, assemble, link, pack, boot smoke test
+python tools/build_os.py --build-only # build only, skip the boot smoke test
+python tools/build_os.py --out DIR    # copy the image to DIR and print its sha256
 ```
+
+The boot smoke test SKIPs when Bochs is not installed.
 
 The build driver locates Matum, Tatum and Bochs in this order: environment variables, sibling repositories `../matum` and `../tatum`, then `PATH`. It produces a deterministic 10 MiB flat disk image and runs the Bochs boot smoke test over the `0xE9` debug port and COM1 (ADR-0002).
 
@@ -47,15 +48,15 @@ Outputs:
 
 | Path | Content |
 | --- | --- |
-| `build/atalanta.img` | Bootable disk image, byte-identical across platforms |
-| `build/*.asm`, `build/*.o`, `build/*.obj` | Intermediate Matum-generated assembly and Tatum objects |
+| `atalanta.img` (via `--out DIR`) | Bootable 10 MiB flat disk image; sha256 printed on every build |
+| `<tmp>/mbr.bin`, `<tmp>/loader.bin`, `<tmp>/kernel.exe` | Intermediate Matum/Tatum outputs under a per-build temp dir, never committed |
 
 ## 3. Environment pitfalls
 
 1. **Duplicated proxy variables in different cases** can break Windows build shells. Clear `https_proxy`, `HTTPS_PROXY`, `http_proxy` and `HTTP_PROXY` for the build shell.
 2. **An injected `PYTHONPATH`** pointing at a sandbox shim can make Python gates fail on temporary file cleanup. Clear `PYTHONPATH` before running the gates.
 3. **Missing `-C <Config>`** makes every multi-config CTest entry report `Not Run`; this is a usage error, not a regression.
-4. **A stale `build/atalanta.img`** may be from an older source; delete the build tree and rebuild when behavior looks impossible.
+4. **A stale image under `--out DIR`** may be from an older source; rebuild with `--out` to refresh it when behavior looks impossible.
 
 ## 4. Temporary outputs
 

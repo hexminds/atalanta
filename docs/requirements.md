@@ -1,7 +1,7 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -17,7 +17,7 @@ source_of_truth: true
 
 | ID | Requirement | Acceptance | Status |
 | --- | --- | --- | --- |
-| FR-01 | The project builds a bootable disk image from Matum sources using the Tatum toolchain on Windows, Linux and macOS, with no third-party runtime dependency. | A clean build produces the image on each platform and the image is byte-identical across platforms. | Implemented |
+| FR-01 | The project builds a bootable disk image from Matum sources using the Tatum toolchain on Windows (current host; Linux/macOS deferred, see NFR-04), with no third-party runtime dependency. | A clean Windows build produces the image and repeated builds are byte-identical. | Implemented |
 | FR-02 | A real-mode bootloader locates the kernel and transfers control to it at a documented entry point. | The Bochs boot smoke test reaches the kernel entry (`matum> ` prompt). | Implemented |
 | FR-03 | The kernel initializes the CPU: stack, GDT, protected/long mode, IDT and a minimal ISR. | Boot smoke test reaches a known post-init state without faulting. | Implemented |
 | FR-04 | The kernel provides a VGA text console: clear the screen and write a NUL-terminated string. | Boot smoke test drives `clear`/`echo` over COM1 and asserts the console state after a write. | Implemented |
@@ -29,10 +29,10 @@ source_of_truth: true
 
 | ID | Requirement | Acceptance | Status |
 | --- | --- | --- | --- |
-| NFR-01 | The build is deterministic: identical sources produce a byte-identical image. | Repeated builds compare equal; cross-platform builds compare equal. | Implemented |
+| NFR-01 | The build is deterministic: identical sources produce a byte-identical image. | Repeated builds on one host compare equal (sha256). | Implemented |
 | NFR-02 | The kernel performs no network access, no host filesystem access and links nothing external. | Code review; no such API or dependency is used. | Implemented |
 | NFR-03 | A clean build plus the boot smoke test complete within a bounded time on a normal desktop. | Measured locally; recorded in [`development-status.md`](development-status.md). | Implemented |
-| NFR-04 | The same sources build the same image on Windows, Linux and macOS. | The CI matrix builds and compares the image on all three. | In progress |
+| NFR-04 | The same sources build the same image on Windows, Linux and macOS. | The CI matrix builds and compares the image on all three hosts. | Deferred |
 
 ## 3. Users
 

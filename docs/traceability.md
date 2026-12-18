@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -25,8 +25,8 @@ source_of_truth: true
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_image`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
-| NFR-04 | [`high-level-design.md`](high-level-design.md) §7 | — | `tools/build_os.py` | CI matrix | In progress |
+| NFR-04 | [`high-level-design.md`](high-level-design.md) §7 | ADR-0003 | `tools/build_os.py` | CI matrix (Windows) | Deferred |
 
 ## Gaps
 
-NFR-04 remains `In progress`: the toolchain and image layout are platform-neutral by design, but the three-OS CI matrix has not been set up yet. All other requirements are traced to the implemented boot chain and kernel; the C11 scaffold has been removed (ADR-0002).
+NFR-04 is `Deferred` (ADR-0003): the Windows host build and CI byte-compare are implemented, but the Linux/macOS hosts wait on the Matum `x64-freestanding` port, so the cross-host CI matrix is not yet verifiable. All other requirements are traced to the implemented boot chain and kernel; the C11 scaffold has been removed (ADR-0002).

@@ -1,7 +1,7 @@
 ---
 title: Security and Privacy
 doc_id: SECURITY
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -30,8 +30,8 @@ The kernel has no user/privilege boundary and no untrusted runtime input; the at
 | --- | --- | --- | --- |
 | T-01 | Bootloader or console reads/writes out of bounds | Declared regions, contract tests, boot smoke test | A descriptor bug still corrupts memory before the panic path runs. |
 | T-02 | A fault loops silently instead of stopping | A triple fault or invalid descriptor panics with a source location and stable code (INV-06). | An early fault before the console is up has no visible panic yet. |
-| T-03 | A nondeterministic build hides a tampered image | Byte-identical build across platforms (INV-08). | The check runs only when the deterministic-build test is invoked. |
-| T-04 | Cross-platform divergence changes the image | CI matrix builds and compares the image on three platforms. | The matrix does not yet run because the build is not implemented. |
+| T-03 | A nondeterministic build hides a tampered image | Byte-identical build across repeated builds (INV-08, ADR-0003). | The check runs only when the deterministic-build test is invoked. |
+| T-04 | Cross-platform divergence changes the image | Windows host CI builds and compares the image across two passes; cross-host is deferred. | Linux/macOS divergence is unchecked until the Matum `x64-freestanding` port lands. |
 | T-05 | An unvalidated handoff corrupts control flow | The bootloader→kernel handoff is a public, tested contract (INV-07). | The contract is fixed only after the first kernel ADR. |
 
 ## 3. Resource limits
@@ -47,5 +47,5 @@ The kernel performs no filesystem access, no network access and no telemetry. It
 
 ## 5. Known gaps
 
-- No boot image exists yet, so there is no runtime attack surface to exploit; the posture above is a design-time guarantee to be verified by the first boot smoke test.
+- The boot image is produced deterministically and smoke-tested under Bochs, but there is no user/privilege boundary yet, so boot-chain memory bugs remain the main runtime risk.
 - No debugger protocol or post-mortem mechanism exists; it is deferred to P3 ([`plan/roadmap.md`](plan/roadmap.md)).

@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 139 | 0.8 |
 | `## 5. Maintenance rules` | 163 | 0.6 |
 
-### `docs/development-status.md` — 4 KB / 64 lines
+### `docs/development-status.md` — 4 KB / 65 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P2 first bootable kernel complete; P3 hardening next` | 16 | 0.7 |
-| `## Status highlights` | 27 | 0.8 |
-| `## Next steps (recommended order)` | 35 | 0.3 |
-| `## Open items and known issues` | 41 | 0.4 |
-| `## Key numbers (measured 2026-12-18)` | 48 | 0.4 |
-| `## Document map and maintenance` | 59 | 0.3 |
+| `## Current phase: P2 first bootable kernel complete; P3 hardening next` | 16 | 0.9 |
+| `## Status highlights` | 28 | 0.8 |
+| `## Next steps (recommended order)` | 36 | 0.3 |
+| `## Open items and known issues` | 42 | 0.4 |
+| `## Key numbers (measured 2026-12-18)` | 49 | 0.5 |
+| `## Document map and maintenance` | 60 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -86,7 +86,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Console driver` | 44 | 0.3 |
 | `## 5. Build pipeline` | 52 | 0.6 |
 | `## 6. Module duties` | 64 | 0.3 |
-| `## 7. Cross-platform build` | 73 | 0.2 |
+| `## 7. Host build (Windows-first)` | 73 | 0.3 |
 | `## 8. Decided by ADR-0002` | 77 | 0.5 |
 
 ### `docs/testing.md` — 4 KB / 78 lines
@@ -102,28 +102,28 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Forbidden practices` | 68 | 0.2 |
 | `## 8. Reporting` | 75 | 0.2 |
 
-### `docs/operations.md` — 3 KB / 74 lines
+### `docs/operations.md` — 3 KB / 75 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 0.9 |
-| `## 3. Environment pitfalls` | 53 | 0.6 |
-| `## 4. Temporary outputs` | 60 | 0.1 |
-| `## 5. Release and rollback` | 64 | 0.3 |
-| `## 6. Backup and recovery` | 71 | 0.2 |
+| `## 2. Build and test` | 27 | 1.1 |
+| `## 3. Environment pitfalls` | 54 | 0.6 |
+| `## 4. Temporary outputs` | 61 | 0.1 |
+| `## 5. Release and rollback` | 65 | 0.3 |
+| `## 6. Backup and recovery` | 72 | 0.2 |
 
 ### `docs/security-privacy.md` — 3 KB / 52 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Trust boundary` | 16 | 0.7 |
-| `## 2. Threat model` | 27 | 1.0 |
+| `## 2. Threat model` | 27 | 1.1 |
 | `## 3. Resource limits` | 37 | 0.3 |
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.3 |
 
-### `docs/traceability.md` — 2 KB / 33 lines
+### `docs/traceability.md` — 3 KB / 33 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -153,14 +153,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 3 KB / 54 lines
+### `docs/plan/roadmap.md` — 3 KB / 55 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Phase P1 — Foundation (complete)` | 16 | 0.7 |
 | `## 2. Phase P2 — First bootable kernel (complete)` | 26 | 1.1 |
-| `## 3. Phase P3 — Hardening (planned)` | 39 | 0.5 |
-| `## 4. Sequencing rules` | 48 | 0.3 |
+| `## 3. Phase P3 — Hardening (planned)` | 39 | 0.6 |
+| `## 4. Sequencing rules` | 49 | 0.3 |
 
 ### `docs/plan/risks.md` — 2 KB / 31 lines
 

@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -43,6 +43,7 @@ Exit criteria for P2: requirements, design, the ADR, tests and documentation are
 | Boot-time debugger protocol | After interrupts and the console exist; reuse the Tatum-side debugger if suitable |
 | Golden image comparison | When the image layout is stable enough to byte-compare |
 | Sanitizer equivalents for Matum/Tatum | When the kernel has a non-trivial input or memory surface |
+| NFR-04 cross-host byte-identity (Linux/macOS) | When Matum's `x64-freestanding` target is ported to Linux/macOS; the Windows host CI build is done (TC-003 / ADR-0003) |
 | Documentation site | When the document count makes reading in the repository impractical |
 
 ## 4. Sequencing rules

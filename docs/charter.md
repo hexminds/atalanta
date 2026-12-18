@@ -1,7 +1,7 @@
 ---
 title: Project Charter
 doc_id: CHARTER
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -63,14 +63,14 @@ Invariants are properties that **no change may break**. Violating one is treated
 | INV-05 | The kernel links no third-party runtime; the host build depends only on Matum + Tatum and scripts only on the Python 3 standard library | Dependency review in [`technology-selection.md`](technology-selection.md) |
 | INV-06 | Every kernel panic carries a source location and a stable panic code | Panic contract tests |
 | INV-07 | The bootloader→kernel handoff (register / ABI contract) is a public contract | Boot smoke tests + [`high-level-design.md`](high-level-design.md) §3 |
-| INV-08 | The same sources produce a byte-identical image on Windows / Linux / macOS | Deterministic-build check + CI matrix |
+| INV-08 | The same sources produce a byte-identical image across repeated builds | Deterministic-build check (`--out` + sha256) + CI byte-compare (ADR-0003) |
 
 ## 6. Success metrics
 
 | Metric | Current baseline | How judged |
 | --- | --- | --- |
 | Bootable image boots to the console | Not started | Emulator boot smoke test |
-| Deterministic build | zero diff | Byte-compare the image across platforms |
+| Deterministic build | zero diff | Byte-compare the image across repeated builds (Windows host) |
 | Document gates | recorded in [`development-status.md`](development-status.md) | Gate scripts |
 | Build warnings | 0 | Build log inspection |
 | Unimplemented requirements | tracked, none hidden | [`traceability.md`](traceability.md) |

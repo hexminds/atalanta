@@ -38,3 +38,41 @@ jobs:
           python tools/gen_ai_index.py --check
           python tools/check_context_budget.py
           python tools/gen_context_map.py --check
+
+  build-image:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone sibling toolchain (matum)
+        run: git clone --depth 1 https://github.com/hexminds/matum.git ../matum
+
+      - name: Clone sibling toolchain (tatum)
+        run: git clone --depth 1 https://github.com/hexminds/tatum.git ../tatum
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build matumc (Release)
+        working-directory: ../matum
+        run: cmake -S . -B build && cmake --build build --config Release --parallel
+
+      - name: Build tatum (Release)
+        working-directory: ../tatum
+        run: cmake -S . -B build && cmake --build build --config Release --parallel
+
+      - name: Build image (pass 1)
+        run: python tools/build_os.py --build-only --out artifacts/run1
+
+      - name: Build image (pass 2)
+        run: python tools/build_os.py --build-only --out artifacts/run2
+
+      - name: Compare images (byte-identical)
+        run: |
+          $h1 = (Get-FileHash artifacts/run1/atalanta.img -Algorithm SHA256).Hash
+          $h2 = (Get-FileHash artifacts/run2/atalanta.img -Algorithm SHA256).Hash
+          Write-Output "run1 sha256=$h1"
+          Write-Output "run2 sha256=$h2"
+          if ($h1 -ne $h2) { throw "images differ: $h1 vs $h2" }
+          Write-Output "byte-identical: OK"
