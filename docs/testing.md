@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -52,6 +52,7 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 | FAT32 read/write tests | The FAT32 round asserts the mount banner, `ls`/`cat` of the pre-seeded `HELLO.TXT`, a missing file (`cat: file not found`), and the minimal write path: `echo <text> > /WRITE.TXT` reports `write ok`, `ls` lists `WRITE.TXT`, `cat` reads it back, and a second redirect reports `write: file exists` |
 | Panic contract tests | Boot 2/3 of the smoke test assert the ADR-0004 fields in order: a `PANIC code=<vec> desc=<name>` first line, the 15-GPR dump, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` only for `#PF` (`code=6 desc=#UD` for `ud`; `code=14 desc=#PF cr2=0xDEADBEEF` for `pf`) |
 | Build determinism | `pack_floppy` + `fat32_format.format_fat32()` write two fixed images — a 1.44 MiB boot floppy and a 64 MiB FAT32 root — byte-identical across identical sources (INV-08) |
+| Golden image comparison | `build_os.py --check-golden` parses the checked-in `tools/golden-images.sha256` manifest and fails on a missing manifest, an unknown image name or a hash mismatch (ADR-0007) |
 
 The build driver prints `N passed, M failed`; a non-zero exit code means failure. New behavior needs at least one normal-path and one error-path case.
 
@@ -61,7 +62,7 @@ The kernel links nothing external (INV-05). Bochs is the only test-time external
 
 ## 5. Golden policy
 
-Build determinism is a property of the fixed image layout, not a hand-kept blob: identical sources always produce the same bytes. A Golden image, when introduced, is a checked-in expected output updated only when the behavior change is intended, and recorded in the same commit.
+Build determinism is a property of the fixed image layout, not a hand-kept blob: identical sources always produce the same bytes. The Golden comparison (ADR-0007) is a checked-in sha256 manifest (`tools/golden-images.sha256`), not full image blobs: `build_os.py --check-golden` asserts the freshly built images against it, and the manifest is updated in the same commit only when the layout change is intended.
 
 ## 6. Test data
 

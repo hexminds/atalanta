@@ -1,8 +1,8 @@
 ---
 title: Golden image comparison for build determinism
 adr_id: ADR-0007
-version: 0.2
-status: Proposed
+version: 0.3
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
 deciders: funnyddq

@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 6 KB / 72 lines
+### `docs/development-status.md` — 7 KB / 73 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P4 filesystem complete (read + minimal write); P3 hardening in progress (two items done)` | 16 | 2.2 |
-| `## Status highlights` | 32 | 1.3 |
-| `## Next steps (recommended order)` | 41 | 0.5 |
-| `## Open items and known issues` | 48 | 0.8 |
-| `## Key numbers (measured 2026-12-18)` | 56 | 0.5 |
-| `## Document map and maintenance` | 67 | 0.3 |
+| `## Current phase: P4 filesystem complete (read + minimal write); P3 hardening in progress (three items done)` | 16 | 2.4 |
+| `## Status highlights` | 33 | 1.4 |
+| `## Next steps (recommended order)` | 42 | 0.5 |
+| `## Open items and known issues` | 49 | 0.8 |
+| `## Key numbers (measured 2026-12-18)` | 57 | 0.5 |
+| `## Document map and maintenance` | 68 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -91,18 +91,18 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 9. Decided by ADR-0006` | 95 | 0.7 |
 | `## 10. Decided by ADR-0008` | 106 | 0.9 |
 
-### `docs/testing.md` — 5 KB / 80 lines
+### `docs/testing.md` — 5 KB / 81 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 1.3 |
-| `## 4. External dependencies` | 58 | 0.3 |
-| `## 5. Golden policy` | 62 | 0.3 |
-| `## 6. Test data` | 66 | 0.1 |
-| `## 7. Forbidden practices` | 70 | 0.2 |
-| `## 8. Reporting` | 77 | 0.2 |
+| `## 3. Tests` | 47 | 1.5 |
+| `## 4. External dependencies` | 59 | 0.3 |
+| `## 5. Golden policy` | 63 | 0.4 |
+| `## 6. Test data` | 67 | 0.1 |
+| `## 7. Forbidden practices` | 71 | 0.2 |
+| `## 8. Reporting` | 78 | 0.2 |
 
 ### `docs/operations.md` — 3 KB / 75 lines
 
@@ -161,7 +161,7 @@ This file answers one question: **which sections should I read for this task**. 
 | --- | --- | --- |
 | `## 1. Phase P1 — Foundation (complete)` | 16 | 0.7 |
 | `## 2. Phase P2 — First bootable kernel (complete)` | 26 | 1.1 |
-| `## 3. Phase P3 — Hardening (planned)` | 39 | 0.7 |
+| `## 3. Phase P3 — Hardening (planned)` | 39 | 0.9 |
 | `## 4. Phase P4 — Filesystem (complete)` | 49 | 1.4 |
 | `## 5. Sequencing rules` | 62 | 0.3 |
 

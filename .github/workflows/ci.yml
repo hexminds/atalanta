@@ -63,16 +63,18 @@ jobs:
         run: cmake -S . -B build && cmake --build build --config Release --parallel
 
       - name: Build image (pass 1)
-        run: python tools/build_os.py --build-only --out artifacts/run1
+        run: python tools/build_os.py --build-only --check-golden --out artifacts/run1
 
       - name: Build image (pass 2)
         run: python tools/build_os.py --build-only --out artifacts/run2
 
       - name: Compare images (byte-identical)
         run: |
-          $h1 = (Get-FileHash artifacts/run1/atalanta.img -Algorithm SHA256).Hash
-          $h2 = (Get-FileHash artifacts/run2/atalanta.img -Algorithm SHA256).Hash
-          Write-Output "run1 sha256=$h1"
-          Write-Output "run2 sha256=$h2"
-          if ($h1 -ne $h2) { throw "images differ: $h1 vs $h2" }
+          foreach ($img in @("atalanta-floppy.img", "atalanta-root.img")) {
+            $h1 = (Get-FileHash artifacts/run1/$img -Algorithm SHA256).Hash
+            $h2 = (Get-FileHash artifacts/run2/$img -Algorithm SHA256).Hash
+            Write-Output "$img run1 sha256=$h1"
+            Write-Output "$img run2 sha256=$h2"
+            if ($h1 -ne $h2) { throw "$img differs: $h1 vs $h2" }
+          }
           Write-Output "byte-identical: OK"

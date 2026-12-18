@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -146,3 +146,15 @@ source_of_truth: true
 - Updated `requirements.md` (FR-10), `traceability.md`, `high-level-design.md` §1/§6/§10, `glossary.md`, `roadmap.md` and `testing.md`.
 
 **Verification**: `python tools/build_os.py` reports 12 passed / 0 failed — the existing 11 checks plus `fat32_write` (`write ok`, `WRITE.TXT` listed, `cat` returns `hello-write`, and a second redirect returns `write: file exists`); the document gates re-run.
+
+
+## 2026-12-18 — P3 Golden image comparison (TC-007 / ADR-0007)
+
+**Scope**: add a checked-in sha256 manifest plus a `--check-golden` gate per ADR-0007.
+
+- Accepted ADR-0007 (L2): the Golden policy is a checked-in sha256 manifest (`tools/golden-images.sha256`), not full image blobs; `build_os.py --check-golden` asserts the freshly built images against the manifest; the CI `build-image` job checks the manifest on pass 1 and byte-compares both images across two passes.
+- Added `check_golden()` to `tools/build_os.py`: parses the manifest and fails on a missing manifest, an unknown image name, a missing image or a hash mismatch; wired `--check-golden` and a `golden_image` check.
+- Fixed the `--build-only` / no-Bochs branches to return the failure count as the exit code so a golden failure is visible to the caller.
+- Wrote `tools/golden-images.sha256` with the measured sha256 of both images; updated the CI `build-image` job to check the manifest on pass 1 and byte-compare `atalanta-floppy.img` + `atalanta-root.img` across the two passes (removing the stale `atalanta.img` reference).
+
+**Verification**: TDD red phase — an intentionally wrong root hash reported `[FAIL] golden_image` and exited 1; green phase — the measured hashes report `[PASS] golden_image` and `build_os: 2 passed, 0 failed` with exit 0; the three failure paths (missing manifest / unknown image / mismatch) each fail and the green path passes. Full smoke remains 12 passed / 0 failed; document gates re-run.

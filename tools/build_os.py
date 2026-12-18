@@ -10,6 +10,7 @@ Usage:
     python tools/build_os.py --build-only    # build, skip the boot smoke test
     python tools/build_os.py --out DIR       # copy the image to DIR + print sha256
     python tools/build_os.py --run-gui       # build + launch Bochs in a GUI window
+    python tools/build_os.py --check-golden  # also assert hashes against tools/golden-images.sha256
 
 Toolchain resolution order for each tool (matumc, tatum, tatum-link, bochs):
     1. Environment override (MATUMC / MATUM_TATUM / MATUM_TATUM_LINK / MATUM_BOCHS).
@@ -411,9 +412,49 @@ def run_gui(out_dir, os_img: Path, root_img: Path) -> int:
     return rc
 
 
+def check_golden(images):
+    """Assert image sha256 values against tools/golden-images.sha256.
+
+    ``images`` maps an image basename to its lowercase hex sha256. Returns
+    ``(ok, detail)``: ok is True only when every image is listed in the
+    manifest with a matching digest and the manifest names no unknown image
+    (ADR-0007; INV-05 stdlib only).
+    """
+    manifest = TOOLS_DIR / "golden-images.sha256"
+    try:
+        lines = manifest.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        return False, f"manifest unreadable: {manifest.name} ({exc})"
+
+    expected = {}
+    problems = []
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 2:
+            problems.append(f"malformed manifest line: {line!r}")
+            continue
+        digest, name = parts
+        if name not in images:
+            problems.append(f"unknown image in manifest: {name}")
+            continue
+        expected[name] = digest
+
+    for name, actual in images.items():
+        if name not in expected:
+            problems.append(f"missing from manifest: {name}")
+        elif expected[name].lower() != actual.lower():
+            problems.append(f"{name} mismatch: manifest={expected[name]} actual={actual}")
+
+    return (False, "; ".join(problems)) if problems else (True, "")
+
+
 def main() -> int:
     build_only = "--build-only" in sys.argv[1:]
     run_gui_flag = "--run-gui" in sys.argv[1:]
+    check_golden_flag = "--check-golden" in sys.argv[1:]
     out_dir = None
     if "--out" in sys.argv:
         idx = sys.argv.index("--out")
@@ -456,6 +497,10 @@ def main() -> int:
         root_sha = hashlib.sha256(root_img.read_bytes()).hexdigest()
         print(f"[image] {root_img.name} sha256={root_sha}")
 
+        if check_golden_flag:
+            ok, detail = check_golden({os_img.name: sha, root_img.name: root_sha})
+            check("golden_image", ok, detail)
+
         if out_dir is not None:
             out_dir.mkdir(parents=True, exist_ok=True)
             for img in (os_img, root_img):
@@ -470,9 +515,11 @@ def main() -> int:
             return run_gui(out_dir, os_img, root_img)
 
         if build_only:
-            return 0
+            print(f"build_os: {passed} passed, {failed} failed")
+            return 0 if failed == 0 else 1
         if not BOCHS:
-            return 0
+            print(f"build_os: {passed} passed, {failed} failed")
+            return 0 if failed == 0 else 1
 
         # Each boot gets its own floppy image so a freshly-killed VM cannot
         # block the next; the shared root_img is read-only.
