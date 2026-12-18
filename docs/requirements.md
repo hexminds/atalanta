@@ -1,7 +1,7 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -24,6 +24,8 @@ source_of_truth: true
 | FR-05 | The kernel handles interrupts through the IDT with a minimal ISR that returns safely. | Boot smoke test triggers `#UD`/`#PF` and observes the documented exception dispatch. | Implemented |
 | FR-06 | The documentation framework is enforced by gates: frontmatter fields, unique IDs, contiguous ADR numbers, index coverage, version bumps and context budgets. | The gate scripts pass and their self-tests detect injected errors. | Implemented |
 | FR-07 | Every yellow-zone change is authorized by a task card and recorded by a session handoff; defects are recorded in the bug ledger. | `.ai/` contains the card and handoff for the change; the gates verify the indexes. | Implemented |
+| FR-08 | The kernel provides an ATA PIO block device driver that reads 512-byte sectors from the ATA primary master (LBA28, polled, no IRQ). | A block-read test reads a known sector from the Bochs `ata0-master` disk and compares its bytes. | Not started |
+| FR-09 | The kernel parses a full-disk FAT32 volume and exposes it read-only through a single-mount VFS at `/` that lists a directory and reads a file. | A FAT32 smoke test lists `/` and reads a known file (`/HELLO.TXT`) with the expected bytes. | Not started |
 
 ## 2. Non-functional requirements
 

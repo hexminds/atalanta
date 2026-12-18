@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -49,7 +49,21 @@ source_of_truth: true
 | **Panic** | A fatal, deliberately encoded stop that prints a source location and a stable code | "crash", "hang" |
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
 
-## 4. Naming rules
+## 4. Storage and filesystem terms
+
+| Term | Meaning | Do not call it |
+| --- | --- | --- |
+| **Boot medium** | The 1.44 MB raw floppy that carries the boot chain and the kernel; not FAT12-formatted | "boot disk", "system floppy" |
+| **Data medium** | The 64 MB full-disk FAT32 volume mounted at the path root `/` | "data disk" (when contrasting with the boot floppy), "drive" |
+| **Block device driver** | The kernel module that reads/writes 512-byte sectors from the ATA primary master via PIO | "disk driver", "IDE driver" |
+| **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters) and reads files | "filesystem module", "fs layer" |
+| **VFS** | The single-mount layer that maps the FAT32 root directory to the path root `/`; a naming convention, not POSIX | "path layer", "mount manager" |
+| **Mount** | The one mapping of the FAT32 root directory to `/`; there is exactly one | "attach", "assign drive letter" |
+| **Root directory** | The FAT32 root directory, stored at the root cluster (cluster 2) | "top folder", "C:\" |
+| **Path** | A `/`-separated name under the root, e.g. `/HELLO.TXT` | "file address", "full path" (it is not a POSIX path) |
+| **Superfloppy** | A full-disk FAT32 volume whose very first sector is the BPB (no MBR partition table) | "partitionless disk", "raw FAT" |
+
+## 5. Naming rules
 
 1. One concept has one name in all documents and code.
 2. A deprecated name is replaced in the glossary, not silently kept in parallel.
