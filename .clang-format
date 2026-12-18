@@ -1,0 +1,14 @@
+# Atalanta C source formatting baseline. Rules are described in docs/c-coding-style.md §5 and §9.
+# Changing this file requires updating that document and rerunning python tools/format.py.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+AlignAfterOpenBracket: Align
+AccessModifierOffset: -4
+ColumnLimit: 100
+BreakBeforeBraces: Attach
+PointerAlignment: Right
+...

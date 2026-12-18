@@ -1,0 +1,6 @@
+# Store and check out text files as LF; do not rely on a personal core.autocrlf.
+* text=auto eol=lf
+
+# Windows batch files, should any be added later.
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,82 @@
+#!/bin/sh
+# Pre-commit gates: document framework, generated views, version lock and formatting.
+# Rules: docs/process/document-versioning.md section 5, docs/process/definition-of-done.md section 3,
+# docs/c-coding-style.md section 9.
+#
+# Enable once per clone:
+#   git config core.hooksPath .githooks
+#
+# Bypassing is a violation: fix the content instead of using --no-verify (AGENTS.md section 8).
+
+set -u
+
+# A host-injected PYTHONPATH can point at a sandbox shim that breaks temporary-file cleanup.
+unset PYTHONPATH https_proxy http_proxy
+
+cd "$(git rev-parse --show-toplevel 2>/dev/null)" || exit 1
+
+PY=""
+for candidate in python python3 py; do
+    if ! command -v "$candidate" >/dev/null 2>&1; then
+        continue
+    fi
+    # Existence is not enough: the Windows python3.exe alias can fail silently.
+    if "$candidate" -c 'import sys' >/dev/null 2>&1; then
+        PY="$candidate"
+        break
+    fi
+done
+if [ -z "$PY" ]; then
+    echo "pre-commit: no usable python found; run the DoD section 3 commands manually" >&2
+    exit 0
+fi
+
+fail=0
+
+run_check() {
+    label="$1"
+    shift
+    out=$("$PY" "$@" 2>&1)
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "FAIL $label (interpreter: $PY, exit $status)" >&2
+        if [ -n "$out" ]; then
+            echo "$out" >&2
+        else
+            echo "(no output; path: $(command -v "$PY"))" >&2
+        fi
+        fail=1
+    else
+        echo "OK $label"
+    fi
+}
+
+run_check "check_docs" tests/check_docs.py
+run_check "gen_test_docs --check" tests/gen_test_docs.py --check
+run_check "doc_version --check" tests/doc_version.py --check
+run_check "gen_ai_index --check" tools/gen_ai_index.py --check
+run_check "check_context_budget" tools/check_context_budget.py
+run_check "check_context_budget --boot" tools/check_context_budget.py --boot
+
+# Only staged C/H files are checked, so history does not slow the hook. When such files
+# are staged but clang-format is unavailable (exit 2), the commit is still rejected.
+fmt_out=$("$PY" tools/format.py --check --staged 2>&1)
+fmt_status=$?
+if [ "$fmt_status" -eq 2 ]; then
+    echo "FAIL clang-format --check --staged (clang-format is not installed)" >&2
+    echo "$fmt_out" >&2
+    fail=1
+elif [ "$fmt_status" -ne 0 ]; then
+    echo "FAIL clang-format --check --staged" >&2
+    echo "$fmt_out" >&2
+    fail=1
+else
+    echo "OK clang-format --check --staged"
+fi
+
+if [ "$fail" -ne 0 ]; then
+    echo "" >&2
+    echo "Commit rejected: gates failed. Fix the content; do not use --no-verify." >&2
+fi
+
+exit "$fail"

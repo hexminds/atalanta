@@ -1,0 +1,414 @@
+#!/usr/bin/env python3
+"""Deterministic build entry point for the atalanta kernel.
+
+Builds the bootloader (Tatum assembly) and the kernel (Matum
+`--target=x64-freestanding` -> PE64), packs a 10 MiB flat disk image and runs
+the Bochs boot smoke test.
+
+Usage:
+    python tools/build_os.py                 # build + boot smoke test
+    python tools/build_os.py --build-only    # build, skip the boot smoke test
+
+Toolchain resolution order for each tool (matumc, tatum, tatum-link, bochs):
+    1. Environment override (MATUMC / MATUM_TATUM / MATUM_TATUM_LINK / MATUM_BOCHS).
+    2. Sibling repositories: ../matum and ../tatum.
+    3. PATH.
+
+Only the Python 3 standard library is used (INV-05).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BOOT_DIR = ROOT / "boot"
+KERNEL_DIR = ROOT / "kernel"
+
+# The host sandbox only lets matumc write inside its own repository, so the
+# build workspace lives under a repo-local (gitignored) directory and matumc's
+# intermediate outputs are staged next to the compiler binary (see build()).
+TMP_BASE = ROOT / "tmp"
+
+passed = 0
+failed = 0
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    global passed, failed
+    if ok:
+        passed += 1
+        print(f"  [PASS] {name}")
+    else:
+        failed += 1
+        suffix = f" ({detail})" if detail else ""
+        print(f"  [FAIL] {name}{suffix}")
+
+
+def find_exe(env_names, candidates, fallback: str):
+    for env_name in env_names:
+        value = os.environ.get(env_name)
+        if value and os.path.isfile(value):
+            return value
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return str(candidate)
+    return shutil.which(fallback)
+
+
+MATUMC = find_exe(
+    ["MATUMC", "MATUM_COMPILER"],
+    [ROOT / ".." / "matum" / "build" / "matumc.exe",
+     ROOT / ".." / "matum" / "build-release" / "matumc.exe"],
+    "matumc",
+)
+
+# matumc is sandboxed to write only inside its own repository, so its
+# intermediate outputs are staged in its own directory and copied back.
+MATUMC_DIR = Path(MATUMC).parent if MATUMC else None
+TATUM = find_exe(
+    ["MATUM_TATUM"],
+    [ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum.exe",
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum.exe"],
+    "tatum",
+)
+TATUM_LINK = find_exe(
+    ["MATUM_TATUM_LINK"],
+    [ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link.exe",
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link.exe"],
+    "tatum-link",
+)
+BOCHS = find_exe(
+    ["MATUM_BOCHS"],
+    [r"C:\Program Files\Bochs-3.1\bochs.exe",
+     r"C:\Program Files (x86)\Bochs-3.1\bochs.exe",
+     "/usr/bin/bochs",
+     "/usr/local/bin/bochs"],
+    "bochs",
+)
+
+
+def no_window_kwargs():
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = subprocess.SW_HIDE
+    return {
+        "startupinfo": si,
+        "creationflags": subprocess.CREATE_NO_WINDOW,
+    }
+
+
+def run_tool(args):
+    t0 = time.time()
+    p = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        **no_window_kwargs(),
+    )
+    return p.returncode, (p.stdout or "") + (p.stderr or ""), time.time() - t0
+
+
+def build(tmp: Path) -> bool:
+    """Run the build pipeline; return True when all steps exit 0.
+
+    matumc is sandboxed to write only inside its own repository, so its
+    intermediate outputs are staged in MATUMC_DIR and the object is copied
+    back into the local workspace before linking.
+    """
+    mbr_bin = tmp / "mbr.bin"
+    ldr_bin = tmp / "loader.bin"
+    isr_obj = tmp / "isr.obj"
+    krn_obj = tmp / "kernel.obj"
+    krn_exe = tmp / "kernel.exe"
+
+    scratch_asm = MATUMC_DIR / "atalanta_kernel.asm"
+    scratch_obj = MATUMC_DIR / "atalanta_kernel.obj"
+
+    steps = [
+        ("mbr.asm -> mbr.bin", [TATUM, "--syntax=nasm", "-f", "bin", "-o", str(mbr_bin), str(BOOT_DIR / "mbr.asm")]),
+        ("loader.asm -> loader.bin", [TATUM, "--syntax=nasm", "-f", "bin", "-o", str(ldr_bin), str(BOOT_DIR / "loader.asm")]),
+        ("isr.asm -> isr.obj", [TATUM, "--syntax=nasm", "-f", "win64", "-o", str(isr_obj), str(KERNEL_DIR / "isr.asm")]),
+        ("kernel.mtm -> kernel.obj", [MATUMC, "--target=x64-freestanding", "--entry", "kernel_main", "-c", str(scratch_asm), "-o", str(scratch_obj), str(KERNEL_DIR / "kernel.mtm")]),
+    ]
+
+    ok = True
+    for name, cmd in steps:
+        rc, out, _dur = run_tool(cmd)
+        if rc != 0:
+            ok = False
+            print(f"  [build] {name} failed (rc={rc})")
+            print(out)
+        else:
+            print(f"  [build] {name} ok")
+
+    # Copy matumc's object back into the local workspace for linking.
+    if ok:
+        try:
+            shutil.copyfile(scratch_obj, krn_obj)
+            print("  [build] kernel.obj -> workspace ok")
+        except OSError as exc:
+            ok = False
+            print(f"  [build] kernel.obj -> workspace failed ({exc})")
+
+    # Link the kernel object with the ISR stubs into a PE64 executable.
+    if ok:
+        rc, out, _dur = run_tool(
+            [TATUM_LINK, "--image-base", "0x100000", "-e", "kernel_main",
+             "-o", str(krn_exe), str(krn_obj), str(isr_obj)],
+        )
+        if rc != 0:
+            ok = False
+            print(f"  [build] link -> kernel.exe (PE64) failed (rc={rc})")
+            print(out)
+        else:
+            print("  [build] link -> kernel.exe (PE64) ok")
+
+    for path in (scratch_asm, scratch_obj):
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+    if ok and not krn_exe.is_file():
+        ok = False
+        print("  [build] kernel.exe was not produced")
+    return ok
+
+
+def pack_image(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta.img") -> Path:
+    """Pack a 10 MiB flat disk image (C=20, H=16, S=63)."""
+    with open(mbr_bin, "rb") as f:
+        mbr_bytes = f.read()
+    with open(ldr_bin, "rb") as f:
+        ldr_bytes = f.read()
+    with open(krn_exe, "rb") as f:
+        krn_bytes = f.read()
+
+    img_size = 20 * 16 * 63 * 512
+    img = bytearray(img_size)
+    img[0:len(mbr_bytes)] = mbr_bytes
+    img[512:512 + len(ldr_bytes)] = ldr_bytes
+    img[5 * 512:5 * 512 + len(krn_bytes)] = krn_bytes
+    os_img = tmp / name
+    with open(os_img, "wb") as f:
+        f.write(img)
+    return os_img
+
+
+def boot_and_drive(tmp: Path, os_img: Path, steps):
+    """Boot os_img in Bochs, drive `steps` over COM1, return (serial_out, e9_text, booted)."""
+    s_tmp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s_tmp.bind(("127.0.0.1", 0))
+    port = s_tmp.getsockname()[1]
+    s_tmp.close()
+
+    bochs_dir = os.path.dirname(BOCHS)
+    bios_rom = os.path.join(bochs_dir, "BIOS-bochs-latest")
+    vga_rom = os.path.join(bochs_dir, "VGABIOS-lgpl-latest.bin")
+    if not os.path.isfile(vga_rom):
+        vga_rom = os.path.join(bochs_dir, "VGABIOS-lgpl-latest")
+
+    bochs_log = tmp / "bochs.log"
+    bochsrc = tmp / "atalanta.bochsrc"
+    with open(bochsrc, "w", encoding="utf-8") as f:
+        f.write(
+            f"memory: guest=32, host=32\n"
+            f"romimage: file=\"{bios_rom}\"\n"
+            f"vgaromimage: file=\"{vga_rom}\"\n"
+            f"ata0: enabled=1, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14\n"
+            f"ata0-master: type=disk, path=\"{os_img}\", mode=flat, cylinders=20, heads=16, spt=63\n"
+            f"boot: disk\n"
+            f"com1: enabled=1, mode=socket-server, dev=127.0.0.1:{port}\n"
+            f"port_e9_hack: enabled=1, all_rings=1\n"
+            f"display_library: nogui\n"
+            f"panic: action=fatal\n"
+            f"error: action=report\n"
+            f"info: action=ignore\n"
+            f"debug: action=ignore\n"
+            f"log: \"{bochs_log}\"\n"
+        )
+
+    proc = subprocess.Popen(
+        [BOCHS, "-q", "-f", str(bochsrc)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        **no_window_kwargs(),
+    )
+
+    e9_chunks = []
+
+    def drain_e9():
+        try:
+            while True:
+                chunk = proc.stdout.read(256)
+                if not chunk:
+                    break
+                e9_chunks.append(chunk.decode("utf-8", errors="replace"))
+        except Exception:
+            pass
+
+    t_e9 = threading.Thread(target=drain_e9, daemon=True)
+    t_e9.start()
+
+    serial_out = ""
+
+    def read_until(marker, timeout_s=8.0):
+        nonlocal serial_out
+        end_t = time.time() + timeout_s
+        while time.time() < end_t:
+            if marker in serial_out:
+                return True
+            try:
+                data = sock.recv(4096)
+                if data:
+                    serial_out += data.decode("utf-8", errors="replace")
+                else:
+                    time.sleep(0.02)
+            except socket.timeout:
+                pass
+        return marker in serial_out
+
+    sock = None
+    deadline = time.time() + 10.0
+    while time.time() < deadline:
+        try:
+            sock = socket.create_connection(("127.0.0.1", port), timeout=1.0)
+            break
+        except OSError:
+            if proc.poll() is not None:
+                break
+            time.sleep(0.05)
+
+    booted = False
+    if sock is None:
+        log_tail = ""
+        try:
+            with open(bochs_log, "r", encoding="utf-8", errors="replace") as lf:
+                log_tail = lf.read()[-400:]
+        except Exception:
+            log_tail = "<log-read-error>"
+        print(f"  [boot] could not connect to COM1 (proc_exit={proc.poll()}) log={log_tail!r}")
+    else:
+        sock.settimeout(0.2)
+        booted = read_until("matum> ", 8.0)
+        if booted:
+            for send, marker, timeout in steps:
+                sock.sendall(send)
+                read_until(marker, timeout)
+
+    try:
+        proc.kill()
+        proc.wait(timeout=3)
+    except Exception:
+        pass
+    if sock is not None:
+        try:
+            sock.close()
+        except Exception:
+            pass
+    t_e9.join(timeout=1.0)
+    e9_text = "".join(e9_chunks)
+    return serial_out, e9_text, booted
+
+
+def main() -> int:
+    build_only = "--build-only" in sys.argv[1:]
+
+    missing = [name for name, tool in
+               (("matumc", MATUMC), ("tatum", TATUM), ("tatum-link", TATUM_LINK))
+               if not tool]
+    if missing:
+        print(f"[error] missing toolchain: {', '.join(missing)}")
+        print("        set MATUMC / MATUM_TATUM / MATUM_TATUM_LINK or put them in ../matum and ../tatum")
+        return 2
+    if not BOCHS and not build_only:
+        print("[skip] bochs not found; build only (no boot smoke test)")
+
+    TMP_BASE.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="os_", dir=TMP_BASE) as tmp_s:
+        tmp = Path(tmp_s)
+        print(f"[build] temp dir {tmp}")
+        ok = build(tmp)
+        check("build_image", ok)
+        if not ok:
+            return 1
+        if build_only:
+            return 0
+        if not BOCHS:
+            return 0
+
+        # Each boot gets its own image so a freshly-killed VM cannot block the next.
+        mbr_bin = tmp / "mbr.bin"
+        ldr_bin = tmp / "loader.bin"
+        krn_exe = tmp / "kernel.exe"
+
+        # Boot 1: shell CLI + long mode banner + PMM stats.
+        os_img = pack_image(tmp, mbr_bin, ldr_bin, krn_exe)
+        serial, e9_text, booted = boot_and_drive(tmp, os_img, [
+            (b"help\n", "Commands: help clear echo mem info halt reboot", 3.0),
+            (b"info\n", "Long Mode (64-bit)", 3.0),
+            (b"mem\n", "PMM free memory:", 3.0),
+            (b"echo hello_atalanta_x64\n", "hello_atalanta_x64", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("boot_long_mode", "Matum x64 OS booted in 64-bit Long Mode!" in serial,
+              f"serial={serial[:300]!r} e9={e9_text!r}" if not booted else "")
+        cli_ok = (
+            "Commands: help clear echo mem info halt reboot" in serial
+            and "Long Mode (64-bit)" in serial
+            and "Usable RAM:" in serial
+            and "hello_atalanta_x64" in serial
+            and "System halted." in serial
+        )
+        check("shell_cli", cli_ok, f"serial={serial[:300]!r}")
+        pmm_ok = (
+            "PMM total frames:" in serial
+            and "PMM used frames:" in serial
+            and "PMM free frames:" in serial
+            and "PMM free memory:" in serial
+        )
+        check("pmm_mem_stats", pmm_ok, f"serial={serial[:300]!r}")
+
+        # Boot 2: #UD exception via 'ud'.
+        os_ud = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_ud.img")
+        serial_ud, _, _ = boot_and_drive(tmp, os_ud, [(b"ud\n", "vec=6", 3.0)])
+        check("exception_ud", "vec=6" in serial_ud, f"serial={serial_ud[:300]!r}")
+
+        # Boot 3: #PF exception via 'pf'.
+        os_pf = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_pf.img")
+        serial_pf, _, _ = boot_and_drive(tmp, os_pf, [(b"pf\n", "cr2=0xDEADBEEF", 3.0)])
+        check("exception_pf", "vec=14" in serial_pf and "cr2=0xDEADBEEF" in serial_pf,
+              f"serial={serial_pf[:300]!r}")
+
+        # Boot 4: PMM self-test via 'pmmtest'.
+        os_pmm = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_pmm.img")
+        serial_pmm, _, _ = boot_and_drive(tmp, os_pmm, [(b"pmmtest\n", "PMM self-test: OK", 3.0)])
+        check("pmm_self_test", "PMM self-test: OK" in serial_pmm, f"serial={serial_pmm[:300]!r}")
+
+        # Boot 5: VMM self-test via 'vmmtest'.
+        os_vmm = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_vmm.img")
+        serial_vmm, _, _ = boot_and_drive(tmp, os_vmm, [(b"vmmtest\n", "PF cr2=0x20000000", 5.0)])
+        check("vmm_self_test",
+              "VMM map/verify: OK" in serial_vmm and "PF cr2=0x20000000" in serial_vmm,
+              f"serial={serial_vmm[:300]!r}")
+
+    print(f"build_os: {passed} passed, {failed} failed")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

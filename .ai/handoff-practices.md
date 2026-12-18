@@ -1,0 +1,49 @@
+# Cross-AI Handoff Practices
+
+> **This file is not a source of truth.** Decisions live in `docs/adr/` (only `Accepted`), contracts in `docs/`, authorization in `.ai/task-cards/`, per-session facts in `.ai/sessions/`, defects in `.ai/bug-log.md`. This file indexes practical pitfalls that are easy to hit and hard to find in the authoritative documents.
+
+Format per entry: trigger → symptom → criterion / investigation order → source.
+
+## 1. Start, build and environment
+
+- **Trigger**: building on Windows inside an injected host shell. **Symptom**: the build fails to find the Matum/Tatum toolchain although it is installed. **Criterion**: duplicated proxy variables that differ only in case break the build shell; clear `HTTPS_PROXY`/`https_proxy`/`HTTP_PROXY`/`http_proxy` before building. **Source**: `docs/operations.md` §3.
+
+- **Trigger**: running Python gates inside a sandboxed host. **Symptom**: a gate fails while removing temporary files or exits before printing its summary. **Criterion**: clear `PYTHONPATH` before running the gates; the failure is environmental. **Source**: `docs/operations.md` §3.
+
+- **Trigger**: running CTest on a multi-config generator. **Symptom**: every entry reports `Not Run`. **Criterion**: pass `-C <Config>`; this is a usage error, not a regression. **Source**: `docs/operations.md` §2.
+
+## 2. Tests and gates
+
+- **Trigger**: adding a CTest case. **Symptom**: `test_docs_sync` fails with "registered but has no description". **Criterion**: add a `atalanta_case_descr()` entry in `tests/test-cases.cmake`, regenerate `docs/test-cases.md`, then rerun `--check`. **Source**: `tests/gen_test_docs.py`, `docs/testing.md` §2.
+
+- **Trigger**: adding a unit test source under `tests/unit/`. **Symptom**: the build fails with `Cannot open include file: 'atalanta_test.h'`. **Criterion**: the shared header is `tests/unit/test.h`; include it as `"test.h"` and link `atalanta_core` for the library headers. **Source**: `tests/unit/test.h`, `tests/unit/CMakeLists.txt`.
+
+- **Trigger**: hand-deriving an expected console or buffer boundary. **Symptom**: a test fails because the expected count ignores wrapping or the NUL byte. **Criterion**: count the literal characters, then add one for the NUL; test the failing capacity and the exact-fit capacity separately. **Source**: `docs/high-level-design.md` §4.
+
+- **Trigger**: editing a controlled document. **Symptom**: `doc_version_check` fails with "body changed but version unchanged". **Criterion**: run `python tests/doc_version.py --bump <file>`; new files need no bump. **Source**: `docs/process/document-versioning.md` §4.
+
+- **Trigger**: adding or renaming `.ai` records. **Symptom**: `ai_index_check` fails. **Criterion**: run `python tools/gen_ai_index.py`; never hand-edit the indexes. **Source**: `.ai/README.md`.
+
+- **Trigger**: writing a generated document by hand. **Symptom**: the next regeneration overwrites the edit and `--check` fails. **Criterion**: change the generator, then regenerate. **Source**: `docs/index.md` §1.6.
+
+## 3. Kernel and boot
+
+- **Trigger**: adding a boot-chain step. **Symptom**: the boot smoke test does not reach the expected post-boot state. **Criterion**: assert the documented post-boot console state; a fault must panic, not loop silently (INV-06). **Source**: `docs/high-level-design.md` §2–§3.
+
+- **Trigger**: writing into a console or framebuffer region. **Symptom**: out-of-bounds write or truncated output reported as success. **Criterion**: check the region bound, wrap at the edge, and never write past the framebuffer. **Source**: `docs/high-level-design.md` §4.
+
+## 4. Documents and handoff
+
+- **Trigger**: writing a new document. **Symptom**: `check_docs` reports a missing registration or a missing frontmatter field. **Criterion**: register the file in `docs/index.md` §1 and add the seven frontmatter fields. **Source**: `docs/index.md` §4.
+
+- **Trigger**: writing prose on Windows. **Symptom**: `git diff` reports CRLF on files that must be LF. **Criterion**: write with `newline="\n"` or read/write bytes; `.gitattributes` enforces LF. **Source**: `.gitattributes`.
+
+- **Trigger**: writing an example id in a template or document code fence. **Symptom**: `check_docs` reports a reference to an undefined `SESSION-` / `ADR-` / `BUG-` id. **Criterion**: use a placeholder that cannot match the reference regex (for example `SESSION-<YYYYMMDD>-<NN>`), or create the referenced record. **Source**: `docs/process/session-handoff.md` §4, `tests/check_docs.py`.
+
+- **Trigger**: ending a session. **Symptom**: the next session cannot tell what is done or why. **Criterion**: write the handoff, update the status and log, and sync this file. **Source**: `docs/process/session-handoff.md`.
+
+## 5. Maintenance
+
+- Add an entry when this session hit a pitfall that the next session will likely hit again.
+- Do not add runtime numbers, task status, commit hashes or personal paths.
+- When this file conflicts with an authoritative source, the source wins; record the conflict in a handoff instead of "fixing" it here.

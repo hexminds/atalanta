@@ -1,0 +1,30 @@
+---
+title: Risk Register
+doc_id: PLAN-RISKS
+version: 0.2
+status: Accepted
+owner: funnyddq
+last_reviewed: 2026-12-18
+category: plan
+source_of_truth: true
+---
+
+# Risk Register
+
+> Risks are reviewed when a batch touches a related area. State values: `Active`, `Mitigated`, `Closed`. New risks are appended; identifiers are never reused.
+
+| ID | Risk | Impact | Mitigation | State |
+| --- | --- | --- | --- | --- |
+| RISK-01 | The process overhead discourages small fixes, so work happens without cards and drifts from the documents. | Medium | Keep L0/L1 cheap; the card and gates are lightweight; review the process if it blocks an L0 fix. | Active |
+| RISK-02 | Document and code drift because a gate covers only part of the framework. | High | Each rule names its gate; adding a rule adds a self-test; traceability is checked. | Active |
+| RISK-03 | The superseded C11 scaffold survives into the kernel and confuses contributors about the real scope. | Medium | The roadmap and status label it superseded; its removal is a P2 exit criterion awaiting owner authorization. | Active |
+| RISK-04 | Matum/Tatum lack a capability the kernel needs mid-flight, stalling a task group. | High | The first kernel ADR validates the boot format and mode against the toolchains before code; gaps are recorded as an ADR, not papered over. | Active |
+| RISK-05 | The boot smoke test cannot assert machine state, so a silent fault passes unnoticed. | High | The smoke test asserts a known post-boot console state; a panic must be visible (INV-06). | Active |
+| RISK-06 | Cross-platform determinism of the image fails only in CI, not locally. | Medium | Byte-compare the image as part of the matrix; local deterministic-build check covers the common path. | Active |
+| RISK-07 | Version bumps become mechanical and stop carrying meaning. | Low | The bump rule is deliberately binary; `last_reviewed` records actual review. | Mitigated |
+
+## Review rules
+
+1. A batch that changes a risk's trigger or mitigation updates the row in the same batch.
+2. A risk that has not been relevant for two phases is either closed with a reason or kept `Active` with an explanation.
+3. The register is not a task list; concrete work is tracked in the roadmap and task cards.

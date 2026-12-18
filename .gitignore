@@ -1,0 +1,42 @@
+# Build outputs
+/build/
+/build-release/
+/build-asan/
+/build-clang/
+/build-ubsan/
+/build-fuzz/
+
+# Temporary workspace
+/temp/
+
+# Generated test report (produced by the test-report target)
+/tests/report/index.html
+/tests/report/cases/
+
+# Runtime temporary artifacts
+/tests/golden/_temp_*
+
+# Python bytecode
+__pycache__/
+
+# IDE / editor and virtual environments (local configuration)
+.vs/
+.vscode/*
+!.vscode/settings.json
+.venv/
+venv/
+
+# Local outputs
+out/
+log/
+tmp/
+
+# CLion / CMake local configuration
+cmake-build-*/
+CMakeUserPresets.json
+
+# macOS metadata
+.DS_Store
+
+# Generic logs (precise rules above are kept)
+*.log

@@ -1,0 +1,44 @@
+---
+title: ADR Rules and Index
+doc_id: ADR-INDEX
+version: 0.1
+status: Accepted
+owner: funnyddq
+last_reviewed: 2026-12-18
+category: adr
+source_of_truth: false
+---
+
+# Architecture Decision Records
+
+## 1. When an ADR is required
+
+An ADR is required for every L2 and L3 change ([`../process/change-control.md`](../process/change-control.md) §1). Typical L2 triggers: user-visible behavior, public API or boot contract, new artifact contracts, new runtime dependencies, verification-matrix changes.
+
+## 2. States
+
+| State | Meaning |
+| --- | --- |
+| `Proposed` | Drafted, not binding; implementation may start only after `Accepted` |
+| `Accepted` | Binding. Changing the decision requires a new ADR that supersedes it |
+| `Superseded` | Replaced by another ADR; the replacement is named at the top |
+| `Deprecated` | No longer applicable, kept for history |
+| `Rejected` | Considered and declined; the reason stays on record |
+
+Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative; this index is the lookup entry.
+
+## 3. Format
+
+- File: `NNNN-kebab-slug.md`, four-digit number, never reused.
+- Frontmatter: `title`, `adr_id` (`ADR-NNNN`), `version`, `status`, `owner`, `last_reviewed`, `deciders`, `date`, `source_of_truth`.
+- Body: Context, Decision, Consequences (including negative ones), Alternatives considered, and review triggers when the decision is time-limited.
+- Numbers are contiguous from 0001; gaps fail `tests/check_docs.py`.
+
+## 4. Index
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [ADR-0001](0001-document-driven-development.md) | Adopt document-driven development with ADRs, task cards and gates | Accepted |
+| [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
+
+New rows are appended to this table in the same batch that adds the ADR file.

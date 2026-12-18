@@ -1,0 +1,6 @@
+---
+Checks: 'clang-analyzer-*,bugprone-*,cert-*,performance-*,-bugprone-easily-swappable-parameters'
+WarningsAsErrors: ''
+HeaderFilterRegex: '(src|include)/.*'
+FormatStyle: file
+...

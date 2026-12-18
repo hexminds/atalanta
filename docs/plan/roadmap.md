@@ -1,0 +1,53 @@
+---
+title: Development Roadmap
+doc_id: PLAN-ROADMAP
+version: 0.2
+status: Accepted
+owner: funnyddq
+last_reviewed: 2026-12-18
+category: plan
+source_of_truth: true
+---
+
+# Development Roadmap
+
+> This file is the **single source of truth for phases and acceptance**. The current state is in [`../development-status.md`](../development-status.md); execution rules are in [`../process/ai-workflow.md`](../process/ai-workflow.md).
+
+## 1. Phase P1 — Foundation (complete)
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P1.1 | Documentation framework and gates | L1 | All gate scripts pass and self-test |
+| P1.2 | `.ai` collaboration runtime (card, handoff, indexes) | L1 | Indexes regenerate with zero diff |
+| P1.3 | CI matrix | L1 | Gates run on three platforms |
+
+The C11 CLI scaffold built during the first P1 pass is superseded by the kernel target; it remains in the tree only until the owner authorizes its removal (see [`../technology-selection.md`](../technology-selection.md) §2). Acceptance evidence is recorded in [`../development-log.md`](../development-log.md) and measured in [`../development-status.md`](../development-status.md).
+
+## 2. Phase P2 — First bootable kernel (not started)
+
+Before coding, the owner approves the first kernel ADR, which fixes the items listed in [`../high-level-design.md`](../high-level-design.md) §8: boot image format, protected vs. long mode, and whether the bootloader is written in Matum, Tatum assembly, or both.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P2.1 | Boot image format and bootloader | L2 | Boot smoke test reaches the kernel entry |
+| P2.2 | Kernel entry + CPU init (stack, GDT, mode switch, IDT, minimal ISR) | L2 | Boot smoke test reaches post-init without faulting |
+| P2.3 | VGA console driver (clear + write) | L2 | Console contract tests pass |
+| P2.4 | Deterministic build entry (`tools/`) producing a byte-identical image | L2 | Repeated and cross-platform builds compare equal |
+
+Exit criteria for P2: requirements, design, the ADR, tests and documentation are all updated in the same batch; the boot smoke test passes in QEMU; and the superseded C11 scaffold is removed with its tests once the owner authorizes it.
+
+## 3. Phase P3 — Hardening (planned)
+
+| Item | Trigger |
+| --- | --- |
+| Boot-time debugger protocol | After interrupts and the console exist; reuse the Tatum-side debugger if suitable |
+| Golden image comparison | When the image layout is stable enough to byte-compare |
+| Sanitizer equivalents for Matum/Tatum | When the kernel has a non-trivial input or memory surface |
+| Documentation site | When the document count makes reading in the repository impractical |
+
+## 4. Sequencing rules
+
+1. An ADR precedes L2 implementation.
+2. A `Confirmed` task card precedes yellow-zone code.
+3. Requirements and traceability are updated before the implementation is declared complete.
+4. A phase is complete only when its acceptance criteria have measured evidence and the owner has accepted them.

@@ -1,0 +1,50 @@
+---
+title: Requirements
+doc_id: REQ
+version: 0.2
+status: Accepted
+owner: funnyddq
+last_reviewed: 2026-12-18
+category: overview
+source_of_truth: true
+---
+
+# Requirements
+
+> This file is the **single source of truth for requirement numbering and acceptance**. Every requirement has one row here and one row in [`traceability.md`](traceability.md). Status values: `Implemented`, `In progress`, `Not started`, `Deferred`.
+
+## 1. Functional requirements
+
+| ID | Requirement | Acceptance | Status |
+| --- | --- | --- | --- |
+| FR-01 | The project builds a bootable disk image from Matum sources using the Tatum toolchain on Windows, Linux and macOS, with no third-party runtime dependency. | A clean build produces the image on each platform and the image is byte-identical across platforms. | Not started |
+| FR-02 | A real-mode bootloader locates the kernel and transfers control to it at a documented entry point. | The emulator boot smoke test reaches the kernel entry. | Not started |
+| FR-03 | The kernel initializes the CPU: stack, GDT, protected/long mode, IDT and a minimal ISR. | Boot smoke test reaches a known post-init state without faulting. | Not started |
+| FR-04 | The kernel provides a VGA text console: clear the screen and write a NUL-terminated string. | Console contract tests assert the framebuffer/state after a write. | Not started |
+| FR-05 | The kernel handles interrupts through the IDT with a minimal ISR that returns safely. | Boot smoke test triggers an interrupt and observes a safe return. | Not started |
+| FR-06 | The documentation framework is enforced by gates: frontmatter fields, unique IDs, contiguous ADR numbers, index coverage, version bumps and context budgets. | The gate scripts pass and their self-tests detect injected errors. | Implemented |
+| FR-07 | Every yellow-zone change is authorized by a task card and recorded by a session handoff; defects are recorded in the bug ledger. | `.ai/` contains the card and handoff for the change; the gates verify the indexes. | Implemented |
+
+## 2. Non-functional requirements
+
+| ID | Requirement | Acceptance | Status |
+| --- | --- | --- | --- |
+| NFR-01 | The build is deterministic: identical sources produce a byte-identical image. | Repeated builds compare equal; cross-platform builds compare equal. | Not started |
+| NFR-02 | The kernel performs no network access, no host filesystem access and links nothing external. | Code review; no such API or dependency is used. | Not started |
+| NFR-03 | A clean build plus the boot smoke test complete within a bounded time on a normal desktop. | Measured locally; recorded in [`development-status.md`](development-status.md). | Not started |
+| NFR-04 | The same sources build the same image on Windows, Linux and macOS. | The CI matrix builds and compares the image on all three. | Not started |
+
+## 3. Users
+
+| Role | Focus |
+| --- | --- |
+| Kernel contributor | A documented boot chain, a testable contract and gates that fail loudly. |
+| Host-toolchain integrator | A build that needs nothing beyond Matum, Tatum and the Python 3 standard library. |
+| Emulator tester | A boot image and a boot smoke test with a known expected state. |
+
+## 4. Rules
+
+1. Requirement IDs are never reused. Removing a requirement marks it `Deferred` and keeps the row.
+2. A new requirement is added here and to [`traceability.md`](traceability.md) in the same batch.
+3. Acceptance must be decidable by a command or a document check, not by opinion.
+4. Changing an `Implemented` requirement's meaning is L2 and needs an `Accepted` ADR.

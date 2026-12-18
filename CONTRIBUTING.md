@@ -1,0 +1,48 @@
+# Contributing to Atalanta
+
+Read [`AGENTS.md`](AGENTS.md) first if you are an AI collaborator; it is the binding contract. Human contributors follow the same process.
+
+## Before you start
+
+1. Read [`docs/development-status.md`](docs/development-status.md) and the latest record under `.ai/sessions/`.
+2. Find the matching requirement in [`docs/requirements.md`](docs/requirements.md) and the planned work in [`docs/plan/roadmap.md`](docs/plan/roadmap.md).
+3. Classify the change L0–L3 per [`docs/process/change-control.md`](docs/process/change-control.md). L2/L3 need an `Accepted` ADR. Yellow-zone work needs a `Confirmed` task card in `.ai/task-cards/`.
+4. Write the design proposal into the card before writing code.
+
+## Development loop
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
+```
+
+Write the failing test first, then the implementation, then the full suite. Documentation-only changes run the document gates instead of the build ([`docs/testing.md`](docs/testing.md) §1.1).
+
+## Gates
+
+```sh
+python tests/check_docs.py --selftest
+python tests/gen_test_docs.py --check
+python tests/doc_version.py --check
+python tools/gen_ai_index.py --check
+python tools/check_context_budget.py
+python tools/gen_context_map.py --check
+python tools/format.py --check
+```
+
+Enable the local hook once after cloning:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Never bypass the hook with `--no-verify`; fix the content instead.
+
+## Commits
+
+Format: `<type>(<scope>): <anchor> <description>`, English, with a body that states what changed and how it was verified. Commit authorization is defined in [`AGENTS.md`](AGENTS.md) §9.
+
+## Conduct
+
+Participation is covered by [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and the channels listed in [`COMMUNITY.md`](COMMUNITY.md).
