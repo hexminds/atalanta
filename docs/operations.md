@@ -1,7 +1,7 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -48,7 +48,7 @@ Outputs:
 
 | Path | Content |
 | --- | --- |
-| `atalanta.img` (via `--out DIR`) | Bootable 10 MiB flat disk image; sha256 printed on every build |
+| `atalanta-floppy.img` + `atalanta-root.img` (via `--out DIR`) | 1.44 MiB boot floppy + 64 MiB FAT32 root disk; sha256 printed on every build |
 | `<tmp>/mbr.bin`, `<tmp>/loader.bin`, `<tmp>/kernel.exe` | Intermediate Matum/Tatum outputs under a per-build temp dir, never committed |
 
 ## 3. Environment pitfalls

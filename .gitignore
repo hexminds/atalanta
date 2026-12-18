@@ -30,6 +30,7 @@ venv/
 out/
 log/
 tmp/
+dist/
 
 # CLion / CMake local configuration
 cmake-build-*/

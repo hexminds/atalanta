@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -45,7 +45,7 @@ source_of_truth: true
 | **Bootloader** | The first-stage real-mode loader that locates the kernel and jumps to its entry point | "loader", "stub" |
 | **Boot chain** | The ordered handoff bootloader → kernel entry → init → console | "startup sequence" |
 | **Console driver** | The kernel module that owns the VGA text framebuffer and exposes clear/write | "tty", "screen" |
-| **Boot image** | The deterministic, byte-identical output `atalanta.img` produced from source | "binary", "ROM" |
+| **Boot image** | The deterministic, byte-identical output `atalanta-floppy.img` produced from source | "binary", "ROM" |
 | **Panic** | A fatal, deliberately encoded stop that prints a source location and a stable code | "crash", "hang" |
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
 

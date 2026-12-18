@@ -9,6 +9,7 @@ Usage:
     python tools/build_os.py                 # build + boot smoke test
     python tools/build_os.py --build-only    # build, skip the boot smoke test
     python tools/build_os.py --out DIR       # copy the image to DIR + print sha256
+    python tools/build_os.py --run-gui       # build + launch Bochs in a GUI window
 
 Toolchain resolution order for each tool (matumc, tatum, tatum-link, bochs):
     1. Environment override (MATUMC / MATUM_TATUM / MATUM_TATUM_LINK / MATUM_BOCHS).
@@ -42,6 +43,10 @@ import fat32_format  # noqa: E402  (local deterministic FAT32 formatter, stdlib-
 # build workspace lives under a repo-local (gitignored) directory and matumc's
 # intermediate outputs are staged next to the compiler binary (see build()).
 TMP_BASE = ROOT / "tmp"
+
+# One-click run output (--run-gui) lives in a repo-local, gitignored `dist/`
+# directory: the GUI bochsrc, the COM1 serial.log and per-launch image copies.
+DIST_DIR = ROOT / "dist"
 
 passed = 0
 failed = 0
@@ -196,7 +201,7 @@ def build(tmp: Path) -> bool:
     return ok
 
 
-def pack_floppy(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta.img") -> Path:
+def pack_floppy(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta-floppy.img") -> Path:
     """Pack a 1.44 MiB boot floppy image (C=80, H=2, S=18, 2880 sectors).
 
     Sector layout is unchanged: LBA 0 = MBR, LBA 1..4 = loader, LBA 5..132 =
@@ -220,6 +225,16 @@ def pack_floppy(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta.img"
     return os_img
 
 
+def bochs_roms():
+    """Return (bios_rom, vga_rom) living next to the resolved Bochs binary."""
+    bochs_dir = os.path.dirname(BOCHS)
+    bios_rom = os.path.join(bochs_dir, "BIOS-bochs-latest")
+    vga_rom = os.path.join(bochs_dir, "VGABIOS-lgpl-latest.bin")
+    if not os.path.isfile(vga_rom):
+        vga_rom = os.path.join(bochs_dir, "VGABIOS-lgpl-latest")
+    return bios_rom, vga_rom
+
+
 def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
     """Boot os_img (floppy) with root_img (FAT32) on ata0-master in Bochs.
 
@@ -233,14 +248,10 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
     # Bochs takes an exclusive lock on every image it opens, so each boot gets
     # its own copy of the FAT32 root disk (the template is never opened by
     # Bochs and therefore never locked).
-    boot_root = tmp / f"root_{port}.img"
+    boot_root = tmp / f"atalanta-root_{port}.img"
     shutil.copyfile(root_img, boot_root)
 
-    bochs_dir = os.path.dirname(BOCHS)
-    bios_rom = os.path.join(bochs_dir, "BIOS-bochs-latest")
-    vga_rom = os.path.join(bochs_dir, "VGABIOS-lgpl-latest.bin")
-    if not os.path.isfile(vga_rom):
-        vga_rom = os.path.join(bochs_dir, "VGABIOS-lgpl-latest")
+    bios_rom, vga_rom = bochs_roms()
 
     bochs_log = tmp / "bochs.log"
     bochsrc = tmp / "atalanta.bochsrc"
@@ -355,8 +366,54 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
     return serial_out, e9_text, booted
 
 
+def run_gui(out_dir, os_img: Path, root_img: Path) -> int:
+    """Launch Bochs with a GUI from per-launch image copies.
+
+    Bochs takes an exclusive lock on every image it opens (BUG-001), so a
+    lingering instance would otherwise make the next launch panic with
+    ``image locked``. Each launch therefore boots from its own copies under
+    ``out_dir`` (default ``dist``, gitignored); they are removed when
+    Bochs exits. Bochs runs in the foreground and returns when the user
+    closes the window or runs ``halt``.
+    """
+    if out_dir is None:
+        out_dir = DIST_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tag = f"run_{os.getpid()}"
+    launch_os = out_dir / f"{tag}_atalanta-floppy.img"
+    launch_root = out_dir / f"{tag}_atalanta-root.img"
+    shutil.copyfile(os_img, launch_os)
+    shutil.copyfile(root_img, launch_root)
+
+    bios_rom, vga_rom = bochs_roms()
+    serial_log = out_dir / "serial.log"
+    bochsrc = out_dir / "bochsrc"
+    with open(bochsrc, "w", encoding="utf-8") as f:
+        f.write(
+            f"memory: guest=32, host=32\n"
+            f"romimage: file=\"{bios_rom}\"\n"
+            f"vgaromimage: file=\"{vga_rom}\"\n"
+            f"floppya: 1_44=\"{launch_os}\", status=inserted\n"
+            f"ata0: enabled=1, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14\n"
+            f"ata0-master: type=disk, path=\"{launch_root}\", mode=flat, cylinders=256, heads=16, spt=32\n"
+            f"boot: floppy\n"
+            f"com1: enabled=1, mode=file, dev=\"{serial_log}\"\n"
+            f"port_e9_hack: enabled=1, all_rings=1\n"
+        )
+    print(f"[run-gui] images -> {out_dir}")
+    print("[run-gui] launching Bochs GUI (close the window or run 'halt' to exit)")
+    rc = subprocess.run([BOCHS, "-q", "-f", str(bochsrc)]).returncode
+    for p in (launch_os, launch_root):
+        try:
+            p.unlink()
+        except OSError:
+            pass
+    return rc
+
+
 def main() -> int:
     build_only = "--build-only" in sys.argv[1:]
+    run_gui_flag = "--run-gui" in sys.argv[1:]
     out_dir = None
     if "--out" in sys.argv:
         idx = sys.argv.index("--out")
@@ -394,7 +451,7 @@ def main() -> int:
         sha = hashlib.sha256(os_img.read_bytes()).hexdigest()
         print(f"[image] {os_img.name} sha256={sha}")
 
-        root_img = tmp / "root.img"
+        root_img = tmp / "atalanta-root.img"
         root_img.write_bytes(fat32_format.format_fat32())
         root_sha = hashlib.sha256(root_img.read_bytes()).hexdigest()
         print(f"[image] {root_img.name} sha256={root_sha}")
@@ -405,6 +462,12 @@ def main() -> int:
                 dest = out_dir / img.name
                 shutil.copyfile(img, dest)
                 print(f"[image] copied to {dest}")
+
+        if run_gui_flag:
+            if not BOCHS:
+                print("[error] --run-gui requires Bochs (set MATUM_BOCHS or install Bochs)")
+                return 2
+            return run_gui(out_dir, os_img, root_img)
 
         if build_only:
             return 0

@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -62,11 +62,11 @@ boot/loader.ttm  --tatum -f bin-->              loader.bin  (floppy LBA 1-4)
 kernel/isr.ttm   --tatum -f win64-->            isr.obj
 kernel/kernel.mtm --matumc x64-freestanding-->  kernel.obj
 kernel.obj + isr.obj --tatum-link-->            kernel.exe  (PE64, image base 0x100000, floppy LBA 5+)
-pack_floppy                                     --> atalanta.img (1.44 MiB boot floppy)
-fat32_format.format_fat32()                     --> root.img (64 MiB full-disk FAT32)
+pack_floppy                                     --> atalanta-floppy.img (1.44 MiB boot floppy)
+fat32_format.format_fat32()                     --> atalanta-root.img (64 MiB full-disk FAT32)
 ```
 
-The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the same sources produce a byte-identical `atalanta.img` and `root.img` (INV-08); the FAT32 formatter is Python-stdlib only and deterministic.
+The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the same sources produce a byte-identical `atalanta-floppy.img` and `atalanta-root.img` (INV-08); the FAT32 formatter is Python-stdlib only and deterministic.
 
 ## 6. Module duties
 
@@ -94,8 +94,8 @@ The full contract, including the handoff state and the Bochs verification harnes
 
 ## 9. Decided by ADR-0006
 
-- Boot medium: a raw 1.44 MiB floppy (`atalanta.img`) that is **not** FAT12-formatted; the kernel is loaded raw.
-- Data medium: a separate full-disk FAT32 volume (`root.img`, "superfloppy") on the ATA primary master.
+- Boot medium: a raw 1.44 MiB floppy (`atalanta-floppy.img`) that is **not** FAT12-formatted; the kernel is loaded raw.
+- Data medium: a separate full-disk FAT32 volume (`atalanta-root.img`, "superfloppy") on the ATA primary master.
 - Block driver: ATA PIO, LBA28, polled, no IRQ14.
 - FAT32 driver: read-only first — mount, list a directory, read a file; write/delete/LFN deferred.
 - VFS: a single mount at `/`; `/` is a naming convention, not POSIX.

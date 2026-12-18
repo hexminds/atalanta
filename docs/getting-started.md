@@ -1,7 +1,7 @@
 ---
 title: Getting Started — compile, configure Bochs, boot
 doc_id: GETTING-STARTED
-version: 0.1
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -31,10 +31,11 @@ The single build entry point is `tools/build_os.py`:
 ```sh
 python tools/build_os.py              # compile, assemble, link, pack, then run the boot smoke test
 python tools/build_os.py --build-only # build only, skip the boot smoke test
-python tools/build_os.py --out DIR    # copy the image to DIR and print its sha256
+python tools/build_os.py --out DIR    # copy the images to DIR + print their sha256
+python tools/build_os.py --run-gui    # build + launch Bochs in a GUI window (one-click run)
 ```
 
-It compiles the kernel with Matum, assembles and links the MBR, loader and kernel with Tatum, and packs a deterministic **10 MiB flat disk image**. The image geometry is fixed at `cylinders=20, heads=16, spt=63` (20 × 16 × 63 × 512 bytes ≈ 10 MiB). A per-build temp directory holds `mbr.bin`, `loader.bin` and `kernel.exe`; only the final image is of interest.
+It compiles the kernel with Matum, assembles and links the MBR, loader and kernel with Tatum, and packs two deterministic images (ADR-0006): a **1.44 MiB boot floppy** (`atalanta-floppy.img`, C=80 H=2 S=18) and a **64 MiB FAT32 root disk** (`atalanta-root.img`, C=256 H=16 S=32). A per-build temp directory holds `mbr.bin`, `loader.bin` and `kernel.exe`; only the two final images are of interest.
 
 The build is deterministic: the same sources produce a byte-identical image (INV-08), and `--out` prints the sha256 on every build.
 
@@ -44,30 +45,17 @@ The build is deterministic: the same sources produce a byte-identical image (INV
 
 ## 4. Run interactively in Bochs (GUI)
 
-The smoke test runs headless (`display_library: nogui`). To watch the kernel boot in a window, write a small `bochsrc` that reuses the same geometry and points at the image you produced with `--out`:
-
-### 4.1 Write a `bochsrc`
-
-```ini
-memory: guest=32, host=32
-romimage: file="<BochsDir>/BIOS-bochs-latest"
-vgaromimage: file="<BochsDir>/VGABIOS-lgpl-latest"
-ata0: enabled=1, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14
-ata0-master: type=disk, path="atalanta.img", mode=flat, cylinders=20, heads=16, spt=63
-boot: disk
-com1: enabled=1, mode=file, dev=serial.log
-port_e9_hack: enabled=1
-```
-
-Replace `<BochsDir>` with the directory that contains `BIOS-bochs-latest` and `VGABIOS-lgpl-latest`, and `atalanta.img` with the path produced by `python tools/build_os.py --out DIR`. This differs from the smoke-test configuration only in two ways: it keeps the GUI (no `display_library: nogui`) and it records COM1 to `serial.log` instead of a socket.
-
-### 4.2 Boot
+The smoke test runs headless (`display_library: nogui`). To watch the kernel boot in a window, use the one-click launcher:
 
 ```sh
-bochs -q -f bochsrc
+python tools/build_os.py --run-gui
 ```
 
-The kernel boots from the disk image, prints the banner to the VGA console and the COM1 log, and drops to the `matum> ` prompt. `help`, `info`, `mem`, `echo` and `halt` are available at the prompt. Pressing the power button or running `halt` ends the session.
+On Windows you can also double-click `run.bat` in the repo root. This builds the two images, writes a GUI `bochsrc` under `dist/` and launches Bochs in the foreground from per-launch image copies (removed on exit); COM1 output is recorded to `dist/serial.log`.
+
+The `--run-gui` configuration is `floppya` = `atalanta-floppy.img`, `ata0-master` = `atalanta-root.img` (C=256 H=16 S=32), `boot: floppy`. It differs from the smoke-test configuration only in two ways: it keeps the GUI (no `display_library: nogui`) and it records COM1 to a file instead of a socket.
+
+The kernel boots from the floppy, mounts the FAT32 root at `/`, prints the banner to the VGA console and the COM1 log, and drops to the `matum> ` prompt. `help`, `info`, `mem`, `echo`, `ls`, `cat` and `halt` are available at the prompt. Pressing the power button or running `halt` ends the session.
 
 ## 5. Troubleshooting
 

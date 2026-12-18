@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -48,7 +48,7 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 
 | Test | Covers |
 | --- | --- |
-| Boot smoke test | `tools/build_os.py` boots `atalanta.img` in Bochs and drives the shell over COM1 in five independent rounds: long-mode banner, shell CLI (`help`/`info`/`mem`/`echo`/`halt`), panic protocol assertion, PMM self-test and VMM self-test |
+| Boot smoke test | `tools/build_os.py` boots `atalanta-floppy.img` in Bochs and drives the shell over COM1 in five independent rounds: long-mode banner, shell CLI (`help`/`info`/`mem`/`echo`/`halt`), panic protocol assertion, PMM self-test and VMM self-test |
 | Panic contract tests | Boot 2/3 of the smoke test assert the ADR-0004 fields in order: a `PANIC code=<vec> desc=<name>` first line, the 15-GPR dump, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` only for `#PF` (`code=6 desc=#UD` for `ud`; `code=14 desc=#PF cr2=0xDEADBEEF` for `pf`) |
 | Build determinism | `pack_image` writes a fixed 10 MiB layout (MBR@LBA0, loader@LBA1–4, PE64@LBA5+); identical sources produce a byte-identical image |
 

@@ -1,7 +1,7 @@
 ---
 title: Current Development Status
 doc_id: STATUS
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -33,7 +33,7 @@ source_of_truth: true
 - **Target**: a small x86-64 long-mode kernel in Matum, assembled/linked by Tatum, producing deterministic images ([`charter.md`](./charter.md), [`high-level-design.md`](./high-level-design.md)).
 - **Boot chain**: boot floppy `boot sector → Stage2 loader → PE64 kernel`; the loader builds a 4-level identity map and calls `kernel_main` via the Win64 ABI (ADR-0002). The data medium is a separate full-disk FAT32 volume on `ata0-master` (ADR-0006).
 - **Kernel**: VGA/COM1 console, PIC+IDT with `#UD`/`#PF` dispatch, bitmap PMM, 4-level VMM, PS/2 + serial input, shell CLI, ATA PIO block driver, read-only FAT32 driver, single-mount VFS at `/` with `ls`/`cat` ([`kernel/kernel.mtm`](../kernel/kernel.mtm)).
-- **Build**: two deterministic images — `atalanta.img` (1.44 MiB boot floppy) and `root.img` (64 MiB full-disk FAT32, Python-stdlib formatter) ([`tools/build_os.py`](../tools/build_os.py), [`tools/fat32_format.py`](../tools/fat32_format.py)).
+- **Build**: two deterministic images — `atalanta-floppy.img` (1.44 MiB boot floppy) and `atalanta-root.img` (64 MiB full-disk FAT32, Python-stdlib formatter) ([`tools/build_os.py`](../tools/build_os.py), [`tools/fat32_format.py`](../tools/fat32_format.py)).
 - **Tests**: 6 CTest document gates plus the `tools/build_os.py` boot smoke test (Bochs, `0xE9` + COM1, 11 checks: 1 build + 10 boot).
 - **Documents**: ADR-0001–0006 Accepted; FR-01–FR-09 and NFR-01–NFR-03 implemented; NFR-04 Windows host done, cross-host deferred.
 
