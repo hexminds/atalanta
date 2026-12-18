@@ -1,8 +1,8 @@
 ---
 title: Floppy boot with a full-disk FAT32 root mounted at /
 adr_id: ADR-0006
-version: 0.1
-status: Proposed
+version: 0.2
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
 deciders: funnyddq

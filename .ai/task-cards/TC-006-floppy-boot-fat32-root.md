@@ -2,7 +2,7 @@
 card_id: TC-006
 title: Floppy boot with a full-disk FAT32 root mounted at /
 level: L2
-status: Draft
+status: Confirmed
 owner: funnyddq
 created: 2026-12-18
 related_adr: [ADR-0006]
