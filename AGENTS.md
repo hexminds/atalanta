@@ -1,7 +1,7 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -84,7 +84,7 @@ Full definitions: [`docs/charter.md`](docs/charter.md) §5.
 | INV-05 | The kernel links no third-party runtime; the host build depends only on Matum + Tatum and scripts only on the Python 3 standard library. |
 | INV-06 | Every kernel panic carries a source location and a stable panic code. |
 | INV-07 | The bootloader→kernel handoff (register / ABI contract) is a public contract. |
-| INV-08 | The same sources produce a byte-identical image on Windows / Linux / macOS. |
+| INV-08 | The same sources produce a byte-identical image across repeated builds (Windows host; cross-host deferred, ADR-0003). |
 
 Three rules with the same force as the invariants:
 

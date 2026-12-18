@@ -1,7 +1,7 @@
 ---
 title: Development Log
 doc_id: LOG
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -88,3 +88,13 @@ source_of_truth: true
 - Updated charter, requirements, traceability, roadmap, status, operations, high-level design and security-privacy to the Windows-first host scope.
 
 **Verification**: two local `--build-only --out` runs produced the same sha256 (`57ce543e…`); document gates re-run; `.ai` index and context map regenerated.
+
+## 2026-12-18 — ADR-0003 drift reconciliation
+
+**Scope**: close the documentation drifts left behind by the Windows-host batch.
+
+- `AGENTS.md` §3 INV-08 quick reference still said "byte-identical image on Windows / Linux / macOS"; updated to the ADR-0003 wording.
+- `docs/charter.md` §2 "What we do" status column still showed the boot chain / kernel / console / deterministic-image rows as `Not started`; marked them `Implemented`, and the first row now reads "Windows host (Linux/macOS deferred)".
+- `.ai/bug-log.md` NFR-04 limitation still said "in progress"; updated to "deferred, Windows host done".
+
+**Verification**: `doc_version.py --check` (2 documents bumped), `check_docs.py` and `check_context_budget.py` all pass.

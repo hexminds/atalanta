@@ -20,7 +20,7 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 
 ## Known limitations (not bugs)
 
-- NFR-04 is in progress: the CI matrix runs the document gates but does not yet build and compare the kernel image on all three OS ([`docs/traceability.md`](../docs/traceability.md) NFR-04).
+- NFR-04 cross-host byte-identity is deferred: the Windows host CI build and byte-compare are done (TC-003 / ADR-0003); Linux/macOS hosts wait on the Matum `x64-freestanding` port ([`docs/traceability.md`](../docs/traceability.md) NFR-04).
 - A source-format gate for Matum/Tatum is not yet wired up; the former C11 `format.py` was removed with the scaffold. This is deferred, not a product defect.
 
 ---

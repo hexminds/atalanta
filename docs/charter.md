@@ -1,7 +1,7 @@
 ---
 title: Project Charter
 doc_id: CHARTER
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -23,11 +23,11 @@ The kernel starts minimal — a real-mode bootloader that locates and jumps to a
 
 | Capability | Current status | Authoritative doc |
 | --- | --- | --- |
-| Build a bootable disk image from Matum sources with the Tatum toolchain, cross-platform | Not started | [`operations.md`](operations.md) §2 |
-| Real-mode bootloader that locates and transfers control to the kernel | Not started | [`high-level-design.md`](high-level-design.md) §2 |
-| Kernel initialization: stack, GDT, protected/long mode, IDT and a minimal ISR | Not started | [`high-level-design.md`](high-level-design.md) §3 |
-| VGA text console as the kernel's minimal interface | Not started | [`high-level-design.md`](high-level-design.md) §4 |
-| Deterministic byte-identical image and an emulator boot smoke test | Not started | [`testing.md`](testing.md) |
+| Build a bootable disk image from Matum sources with the Tatum toolchain, Windows host (Linux/macOS deferred) | Implemented (Windows) | [`operations.md`](operations.md) §2 |
+| Real-mode bootloader that locates and transfers control to the kernel | Implemented | [`high-level-design.md`](high-level-design.md) §2 |
+| Kernel initialization: stack, GDT, protected/long mode, IDT and a minimal ISR | Implemented | [`high-level-design.md`](high-level-design.md) §3 |
+| VGA text console as the kernel's minimal interface | Implemented | [`high-level-design.md`](high-level-design.md) §4 |
+| Deterministic byte-identical image and an emulator boot smoke test | Implemented | [`testing.md`](testing.md) |
 | Documentation framework gates (frontmatter, IDs, index, versions, budgets) | Implemented | [`testing.md`](testing.md) §2 |
 | Task cards, handoff records and a bug ledger under `.ai/` | Implemented | [`.ai/README.md`](../.ai/README.md) |
 
