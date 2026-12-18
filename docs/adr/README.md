@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -42,6 +42,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0002](0002-first-kernel-boot-contract.md) | First kernel boot contract (x86-64 long mode, Bochs) | Accepted |
 | [ADR-0003](0003-host-build-scope-windows-first.md) | Host build scope: Windows-first with Linux/macOS deferred | Accepted |
 | [ADR-0004](0004-boot-panic-protocol.md) | Boot-time panic report protocol | Accepted |
+| [ADR-0005](0005-documentation-site-vitepress.md) | Documentation site with VitePress (optional derived view) | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

@@ -40,3 +40,8 @@ CMakeUserPresets.json
 
 # Generic logs (precise rules above are kept)
 *.log
+
+# VitePress documentation site (optional derived view, ADR-0005)
+/node_modules/
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/

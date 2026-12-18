@@ -1,7 +1,7 @@
 ---
 title: ADR Template
 adr_id: ADR-XXXX
-version: 0.1
+version: 0.2
 status: Proposed
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -11,7 +11,7 @@ category: adr
 source_of_truth: false
 ---
 
-# ADR-XXXX <title>
+# ADR-XXXX `<title>`
 
 > Template only. Copy to `NNNN-slug.md`, replace every placeholder, and register the new ADR in [`README.md`](README.md).
 
@@ -34,7 +34,7 @@ The decision in one sentence, followed by the details that make it implementable
 
 | Alternative | Why it was rejected |
 | --- | --- |
-| <option> | <reason> |
+| `<option>` | `<reason>` |
 
 At least one alternative is mandatory; a decision with no alternative is not a decision.
 

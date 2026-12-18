@@ -1,7 +1,8 @@
 ---
 title: Development Log
 doc_id: LOG
-version: 0.6
+
+version: 0.7
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -109,3 +110,15 @@ source_of_truth: true
 - Documented the protocol in `testing.md` (panic contract tests) and `high-level-design.md` (kernel contract).
 
 **Verification**: `python tools/build_os.py` reports 8 passed / 0 failed, with Boot 2/3 asserting the new panic fields.
+
+## 2026-12-18 — P3 documentation site (TC-005 / ADR-0005)
+
+**Scope**: add a VitePress documentation site as an optional derived view of `docs/**`, plus a compile/Bochs/boot getting-started guide.
+
+- Accepted ADR-0005 (L3): VitePress renders `docs/**` as a derived view, build-isolated from the kernel build and the Python gates; INV-05 and non-goal #4 are narrowed to admit the Node.js documentation-site tool as the sole exception.
+- Created `package.json` (`docs:dev` / `docs:build` / `docs:preview`) and `docs/.vitepress/config.mjs` (nav + sidebar over the baseline, design, quality, ADR, plan/process and status documents).
+- Added `docs/getting-started.md`: prerequisites, the `tools/build_os.py` build commands, the boot smoke test, an interactive Bochs `bochsrc` (geometry `cylinders=20, heads=16, spt=63`) and troubleshooting pointers to `operations.md`.
+- Registered the guide in `docs/index.md` §1.1 and the site directory in §1.8; marked the P3 "Documentation site" item done in `roadmap.md`; narrowed INV-05 and non-goal #4 in `charter.md` and added the generator row to `technology-selection.md`.
+- Ignored `node_modules/`, `docs/.vitepress/dist/` and `docs/.vitepress/cache/` in `.gitignore`.
+
+**Verification**: `npm run docs:build` completes; the document gates stay green.

@@ -1,7 +1,7 @@
 ---
 title: Technology Selection
 doc_id: TECH
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -22,6 +22,7 @@ source_of_truth: true
 | Tatum assembly frontend | `lang` | The only Tatum frontend this project uses. Every `tatum` invocation passes `--frontend=lang`; the `preproc` and `asm` frontends are not used. |
 | Host build driver | `matumc` + `tatum` / `tatum-link`, driven by `tools/build_os.py` | Single cross-platform entry point; deterministic output. |
 | Host scripting | Python 3 standard library only | Documentation gates and generators stay dependency-free (INV-05). |
+| Documentation site generator | VitePress (Node.js) | Optional derived view of `docs/`; build-isolated from the kernel build and the Python gates (ADR-0005). |
 | Emulator (test only) | Bochs | Boot the image and assert a known post-boot state over `0xE9` and COM1 (ADR-0002); a test-time external tool, not a runtime dependency. |
 | Test runner (host) | CTest until the kernel build owns its own runner | The document gates are already registered as CTest cases; the kernel boot smoke test is registered beside them. |
 

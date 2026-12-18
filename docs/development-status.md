@@ -1,7 +1,7 @@
 ---
 title: Current Development Status
 doc_id: STATUS
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -13,11 +13,11 @@ source_of_truth: true
 
 > **Snapshot date: 2026-12-18.** This file is a snapshot of current state and is rewritten in full after each batch. History lives in [`development-log.md`](./development-log.md) (append-only; locate with `grep -n '^## '`); navigation is in [`context-map.md`](./context-map.md); the document map is maintained only in [`index.md`](./index.md). **Session-start reading**: `python tools/check_context_budget.py --boot` → all of this file → the latest record under `.ai/sessions/` → `context-map.md` to locate sections → read 1–3 sections.
 
-## Current phase: P3 hardening in progress (first item done)
+## Current phase: P3 hardening in progress (two items done)
 
-- **Completed**: P1 (TC-001 / ADR-0001); P2 boot chain, kernel entry, console and deterministic image (TC-002 / ADR-0002); NFR-04 Windows host CI build + byte-compare (TC-003 / ADR-0003); P3 boot-time panic report protocol (TC-004 / ADR-0004).
+- **Completed**: P1 (TC-001 / ADR-0001); P2 boot chain, kernel entry, console and deterministic image (TC-002 / ADR-0002); NFR-04 Windows host CI build + byte-compare (TC-003 / ADR-0003); P3 boot-time panic report protocol (TC-004 / ADR-0004); P3 documentation site (TC-005 / ADR-0005).
 - **Deferred**: NFR-04 cross-host byte-identity — Linux/macOS hosts wait on the Matum `x64-freestanding` port.
-- **In progress**: P3 hardening — boot-time debugger protocol done; Golden image, sanitizers, documentation site remain.
+- **In progress**: P3 hardening — boot-time debugger protocol and documentation site done; Golden image comparison and sanitizer equivalents remain.
 
 | Date | Card | Content |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ source_of_truth: true
 | 2026-12-18 | TC-002 / ADR-0002 | First bootable kernel: `MBR → Stage2 → PE64` boot chain, long-mode kernel, console, PMM/VMM, deterministic image, Bochs boot smoke test. |
 | 2026-12-18 | TC-003 / ADR-0003 | Windows host CI build: `--out` + sha256 image hash, two-pass byte-compare; Linux/macOS hosts deferred. |
 | 2026-12-18 | TC-004 / ADR-0004 | Boot-time panic report protocol: stable `PANIC code=… desc=…` + 15-GPR dump, table-driven codes; MBR load window 64→128 sectors (ADR-0002 0.2). |
+| 2026-12-18 | TC-005 / ADR-0005 | Documentation site: VitePress renders `docs/**` as a derived view plus a compile/Bochs/boot getting-started guide; INV-05 narrowed. |
 
 ## Status highlights
 
@@ -32,12 +33,12 @@ source_of_truth: true
 - **Boot chain**: `MBR → Stage2 loader → PE64 kernel`; the loader builds a 4-level identity map and calls `kernel_main` via the Win64 ABI (ADR-0002).
 - **Kernel**: VGA/COM1 console, PIC+IDT with `#UD`/`#PF` dispatch, bitmap PMM, 4-level VMM, PS/2 + serial input, shell CLI ([`kernel/kernel.mtm`](../kernel/kernel.mtm)).
 - **Tests**: 6 CTest document gates plus the `tools/build_os.py` boot smoke test (Bochs, `0xE9` + COM1, 8 checks). The C11 scaffold and its unit tests are removed.
-- **Documents**: ADR-0001–0004 Accepted; FR-01–FR-07 and NFR-01–NFR-03 implemented; NFR-04 Windows host done, cross-host deferred.
+- **Documents**: ADR-0001–0005 Accepted; FR-01–FR-07 and NFR-01–NFR-03 implemented; NFR-04 Windows host done, cross-host deferred.
 
 ## Next steps (recommended order)
 
 1. Port Matum's `x64-freestanding` target to Linux/macOS to un-defer NFR-04's cross-host byte-identity.
-2. Continue P3 hardening: Golden image comparison, sanitizer equivalents, documentation site (boot-time debugger protocol done, TC-004 / ADR-0004).
+2. Continue P3 hardening: Golden image comparison, sanitizer equivalents (boot-time debugger protocol and documentation site done, TC-004 / TC-005).
 3. Commit only with owner authorization ([`AGENTS.md`](../AGENTS.md) §9).
 
 ## Open items and known issues
@@ -45,7 +46,7 @@ source_of_truth: true
 | Item | Current state | Where it goes |
 | --- | --- | --- |
 | NFR-04 cross-host CI matrix | Windows host build + byte-compare implemented; Linux/macOS deferred on the Matum `x64-freestanding` port | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`traceability.md`](./traceability.md) NFR-04 |
-| P3 hardening | In progress — boot-time debugger protocol done (TC-004 / ADR-0004); Golden image, sanitizers, docs site remain | [`plan/roadmap.md`](./plan/roadmap.md) P3 |
+| P3 hardening | In progress — boot-time debugger protocol (TC-004 / ADR-0004) and documentation site (TC-005 / ADR-0005) done; Golden image and sanitizers remain | [`plan/roadmap.md`](./plan/roadmap.md) P3 |
 
 ## Key numbers (measured 2026-12-18)
 
@@ -54,7 +55,7 @@ source_of_truth: true
 | CTest cases registered | 6 (document gates) |
 | Boot smoke checks | 8 (`build_os.py`: build + 7 boot checks) |
 | Requirements | 7 FR + 4 NFR (FR-01–FR-07 and NFR-01–NFR-03 implemented; NFR-04 Windows done, cross-host deferred) |
-| ADRs | 4 |
+| ADRs | 5 |
 | Controlled documents | re-measured by `check_docs.py` after this batch |
 | `AGENTS.md` size | within the 16 KB ceiling (`tools/check_context_budget.py`) |
 

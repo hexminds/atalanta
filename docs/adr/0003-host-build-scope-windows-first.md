@@ -1,7 +1,7 @@
 ---
-title: Host build scope: Windows-first with Linux/macOS deferred
+title: "Host build scope: Windows-first with Linux/macOS deferred"
 adr_id: ADR-0003
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18

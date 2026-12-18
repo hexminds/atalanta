@@ -1,7 +1,7 @@
 ---
 title: Project Charter
 doc_id: CHARTER
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -38,7 +38,7 @@ The following directions are **explicitly out of scope**; changing them requires
 1. **No user-space process model or system calls** in the initial kernel.
 2. **No POSIX / libc compatibility layer.**
 3. **No network stack, no graphical interface, no accounts, no telemetry.**
-4. **No third-party runtime dependency**: the kernel links nothing external; the host build depends only on Matum, Tatum and the Python 3 standard library. See INV-05.
+4. **No third-party runtime dependency**: the kernel links nothing external; the host build depends only on Matum, Tatum and the Python 3 standard library. The documentation site is an optional derived view and is exempt from this rule (ADR-0005). See INV-05.
 5. **No compatibility shims for external tools.** Another tool's behavior never becomes this project's standard.
 
 ## 4. Principles
@@ -60,7 +60,7 @@ Invariants are properties that **no change may break**. Violating one is treated
 | INV-02 | Generated artifacts are never hand-edited, only regenerated | `--check` scripts in [`index.md`](index.md) §1.5 |
 | INV-03 | Behavior that belongs to data is table-driven, not hardcoded | Design review + unit tests |
 | INV-04 | Ordering that carries semantics is documented and tested | Specification + Golden cases |
-| INV-05 | The kernel links no third-party runtime; the host build depends only on Matum + Tatum and scripts only on the Python 3 standard library | Dependency review in [`technology-selection.md`](technology-selection.md) |
+| INV-05 | The kernel links no third-party runtime; the host build depends only on Matum + Tatum and gate/build scripts only on the Python 3 standard library; the documentation site (an optional derived view of `docs/`) may use VitePress on Node.js, isolated from the kernel build | Dependency review in [`technology-selection.md`](technology-selection.md) |
 | INV-06 | Every kernel panic carries a source location and a stable panic code | Panic contract tests |
 | INV-07 | The bootloader→kernel handoff (register / ABI contract) is a public contract | Boot smoke tests + [`high-level-design.md`](high-level-design.md) §3 |
 | INV-08 | The same sources produce a byte-identical image across repeated builds | Deterministic-build check (`--out` + sha256) + CI byte-compare (ADR-0003) |

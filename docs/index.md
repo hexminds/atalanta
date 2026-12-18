@@ -1,7 +1,7 @@
 ---
 title: Atalanta Documentation Index
 doc_id: INDEX
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -31,6 +31,7 @@ Every file directly under `docs/` must be registered in §1. `docs/adr/` is regi
 | [`traceability.md`](traceability.md) | Requirement → design → ADR → code → test matrix | Accepted | **Yes (coverage)** |
 | [`security-privacy.md`](security-privacy.md) | Trust boundary, threat model, resource limits, gaps | Accepted | **Yes (security)** |
 | [`operations.md`](operations.md) | Environment, build commands, pitfalls, rollback | Accepted | **Yes (build and operations)** |
+| [`getting-started.md`](getting-started.md) | Beginner walkthrough: compile, configure Bochs, boot | Accepted | No (summarizes `operations.md`) |
 | [`testing.md`](testing.md) | Test strategy, verification matrix, gates, Golden policy | Accepted | **Yes (test strategy)** |
 | [`c-coding-style.md`](c-coding-style.md) | Matum style, naming, memory and function design | Accepted | **Yes (code style)** |
 
@@ -112,6 +113,7 @@ Generated artifacts are `docs/context-map.md`, `docs/test-cases.md`, `.ai/sessio
 | Plans, processes | `docs/plan/`, `docs/process/` |
 | Repeatable regression cases | `tests/`, register CTest and update `test-cases.cmake` |
 | Generators and manual tools | `tools/` |
+| Documentation site configuration | `docs/.vitepress/` (derived view, ADR-0005) |
 | Per-session collaboration facts | `.ai/` |
 
 ## 2. Reading order

@@ -33,26 +33,26 @@ This file answers one question: **which sections should I read for this task**. 
 
 ## 2. Document section index
 
-### `docs/index.md` — 10 KB / 172 lines
+### `docs/index.md` — 10 KB / 174 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Document map` | 18 | 6.7 |
-| `## 2. Reading order` | 117 | 0.8 |
-| `## 3. Document status` | 128 | 0.5 |
-| `## 4. Frontmatter conventions` | 139 | 0.8 |
-| `## 5. Maintenance rules` | 163 | 0.6 |
+| `## 1. Document map` | 18 | 6.9 |
+| `## 2. Reading order` | 119 | 0.8 |
+| `## 3. Document status` | 130 | 0.5 |
+| `## 4. Frontmatter conventions` | 141 | 0.8 |
+| `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 4 KB / 66 lines
+### `docs/development-status.md` — 5 KB / 67 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P3 hardening in progress (first item done)` | 16 | 1.2 |
-| `## Status highlights` | 29 | 0.8 |
-| `## Next steps (recommended order)` | 37 | 0.4 |
-| `## Open items and known issues` | 43 | 0.5 |
-| `## Key numbers (measured 2026-12-18)` | 50 | 0.5 |
-| `## Document map and maintenance` | 61 | 0.3 |
+| `## Current phase: P3 hardening in progress (two items done)` | 16 | 1.4 |
+| `## Status highlights` | 30 | 0.8 |
+| `## Next steps (recommended order)` | 38 | 0.4 |
+| `## Open items and known issues` | 44 | 0.5 |
+| `## Key numbers (measured 2026-12-18)` | 51 | 0.5 |
+| `## Document map and maintenance` | 62 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -60,9 +60,9 @@ This file answers one question: **which sections should I read for this task**. 
 | --- | --- | --- |
 | `## 1. Vision` | 16 | 0.6 |
 | `## 2. What we do` | 22 | 1.0 |
-| `## 3. What we do not do (Non-goals)` | 34 | 0.6 |
+| `## 3. What we do not do (Non-goals)` | 34 | 0.7 |
 | `## 4. Principles` | 44 | 0.4 |
-| `## 5. Invariants` | 53 | 1.3 |
+| `## 5. Invariants` | 53 | 1.5 |
 | `## 6. Success metrics` | 68 | 0.6 |
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
