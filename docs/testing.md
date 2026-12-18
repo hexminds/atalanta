@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.2
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -24,9 +24,9 @@ source_of_truth: true
 | Change type | Mandatory verification besides the build |
 | --- | --- |
 | Documentation / comments only | `check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`; no build or ctest |
-| Kernel logic (pure Matum) | Failing test first + module tests + boot smoke test |
-| Bootloader / boot chain | Boot smoke test reaches the kernel entry |
-| Console driver (clear/write) | Console contract tests + boot smoke test |
+| Kernel logic (pure Matum) | Failing test first + boot smoke self-tests (`pmmtest`, `vmmtest`) |
+| Bootloader / boot chain | Boot smoke test reaches the kernel entry (`matum> ` prompt) |
+| Console driver (clear/write) | Shell CLI `clear`/`echo` driven over COM1 in the boot smoke test |
 | Adding or modifying CTest cases | Register in CMake + add a `test-cases.cmake` entry + regenerate `docs/test-cases.md` |
 | Generated artifacts | Regenerate + the matching `--check` |
 | Build configuration | Clean build in Debug and Release on at least one platform |
@@ -43,27 +43,23 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 | `.ai` index sync | `python tools/gen_ai_index.py --check` | `ai_index_check` |
 | Context budgets | `python tools/check_context_budget.py` | `context_budget` |
 | Context map sync | `python tools/gen_context_map.py --check` | `context_map_check` |
-| Source formatting | `python tools/format.py --check` | `format_check` |
-
-`format_check` reports SKIP 2 when the configured formatter is not installed; the commit hook treats that as a failure so formatting is never silently skipped.
 
 ## 3. Tests
 
 | Test | Covers |
 | --- | --- |
-| Console contract tests | `clear` and `write` against a model framebuffer; normal and edge cases |
-| Boot smoke test | Boot `atalanta.img` in QEMU; assert the console shows the expected output |
-| Deterministic-build check | Byte-compare two builds of the same sources |
+| Boot smoke test | `tools/build_os.py` boots `atalanta.img` in Bochs and drives the shell over COM1 in five independent rounds: long-mode banner, shell CLI (`help`/`info`/`mem`/`echo`/`halt`), `#UD` and `#PF` exception dispatch, PMM self-test and VMM self-test |
+| Build determinism | `pack_image` writes a fixed 10 MiB layout (MBR@LBA0, loader@LBA1–4, PE64@LBA5+); identical sources produce a byte-identical image |
 
-Each host test prints `N checks, M failures`; a non-zero exit code means failure. New behavior needs at least one normal-path and one error-path case.
+The build driver prints `N passed, M failed`; a non-zero exit code means failure. New behavior needs at least one normal-path and one error-path case.
 
 ## 4. External dependencies
 
-The kernel links nothing external (INV-05). QEMU is the only test-time external tool; a boot smoke test that needs an absent QEMU exits 77 (SKIP) and says why. SKIP is not a pass.
+The kernel links nothing external (INV-05). Bochs is the only test-time external tool; when Bochs is absent the build driver reports `[skip] bochs not found` and falls back to build-only. A missing toolchain (Matum or Tatum) fails the build; SKIP is not a pass.
 
 ## 5. Golden policy
 
-The deterministic-build check compares the boot image byte-for-byte against the same sources rebuilt, not against a hand-kept blob. A Golden image, when introduced, is a checked-in expected output updated only when the behavior change is intended, and recorded in the same commit.
+Build determinism is a property of the fixed image layout, not a hand-kept blob: identical sources always produce the same bytes. A Golden image, when introduced, is a checked-in expected output updated only when the behavior change is intended, and recorded in the same commit.
 
 ## 6. Test data
 

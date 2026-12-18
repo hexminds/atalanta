@@ -1,8 +1,7 @@
-; kernel/isr.asm — 64-bit IDT loader, port I/O, and IRQ1 / spurious / exception ISR stubs
-; Assembled with: tatum --syntax=nasm -f win64 -o isr.obj kernel/isr.asm
+// kernel/isr.ttm — 64-bit IDT loader, port I/O, and IRQ1 / spurious / exception ISR stubs
+// Assembled with: tatum --frontend=lang -f win64 -o isr.obj kernel/isr.ttm
 
 bits 64
-default rel
 
 section .text
 
@@ -25,19 +24,19 @@ global invlpg_addr
 extern kbd_irq_handler
 extern isr_dispatch
 
-; void lidt_load(void *idtr)  -- RCX = pointer to 10-byte IDTR
+// void lidt_load(void *idtr)  -- RCX = pointer to 10-byte IDTR
 lidt_load:
     lidt [rcx]
     ret
 
-; void outb(u16 port, u8 val) -- RCX = port, RDX = val
+// void outb(u16 port, u8 val) -- RCX = port, RDX = val
 outb:
     mov al, dl
     mov dx, cx
     out dx, al
     ret
 
-; u8 inb(u16 port) -- RCX = port, returns AL
+// u8 inb(u16 port) -- RCX = port, returns AL
 inb:
     mov dx, cx
     xor eax, eax
@@ -113,12 +112,12 @@ isr_spurious_addr:
     lea rax, [rel isr_spurious_stub]
     ret
 
-; ---- 0..31 CPU exception stubs ----
-; Error-code vectors (8/10/11/12/13/14/17/21/29/30): the CPU already pushed the
-; error code, so the stub only pushes the vector number. Every other vector pushes
-; a dummy error code (0) first, then the vector number. Both paths leave a uniform
-; frame above the saved registers:
-;   [rsp+0] vec, [rsp+8] err, [rsp+16] rip, [rsp+24] cs, [rsp+32] rflags
+// ---- 0..31 CPU exception stubs ----
+// Error-code vectors (8/10/11/12/13/14/17/21/29/30): the CPU already pushed the
+// error code, so the stub only pushes the vector number. Every other vector pushes
+// a dummy error code (0) first, then the vector number. Both paths leave a uniform
+// frame above the saved registers:
+//   [rsp+0] vec, [rsp+8] err, [rsp+16] rip, [rsp+24] cs, [rsp+32] rflags
 
 isr_exc0_stub:
     push 0
@@ -239,9 +238,9 @@ isr_exc31_stub:
     push 31
     jmp isr_common_stub
 
-; Common exception entry: save 15 GPRs (rax first), build the InterruptFrame in
-; place, call isr_dispatch(frame) with RCX = frame pointer, then restore and iretq.
-; On return, `add rsp, 16` discards the pushed vec + err (iretq does not pop err).
+// Common exception entry: save 15 GPRs (rax first), build the InterruptFrame in
+// place, call isr_dispatch(frame) with RCX = frame pointer, then restore and iretq.
+// On return, `add rsp, 16` discards the pushed vec + err (iretq does not pop err).
 isr_common_stub:
     push rax
     push rbx
@@ -284,22 +283,22 @@ isr_common_stub:
     add rsp, 16
     iretq
 
-; u64 read_cr2(void) -- returns CR2 (faulting linear address) in RAX
+// u64 read_cr2(void) -- returns CR2 (faulting linear address) in RAX
 read_cr2:
     mov rax, cr2
     ret
 
-; void trigger_ud(void) -- executes ud2 to raise #UD (vec 6); never returns
+// void trigger_ud(void) -- executes ud2 to raise #UD (vec 6); never returns
 trigger_ud:
     ud2
     ret
 
-; void invlpg_addr(u64 addr) -- invalidate TLB entry for linear address in RCX
+// void invlpg_addr(u64 addr) -- invalidate TLB entry for linear address in RCX
 invlpg_addr:
     invlpg [rcx]
     ret
 
-; Table of 32 exception stub addresses, indexed by vector number.
+// Table of 32 exception stub addresses, indexed by vector number.
 isr_exc_stub_table:
     dq isr_exc0_stub
     dq isr_exc1_stub

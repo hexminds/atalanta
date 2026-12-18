@@ -19,20 +19,6 @@ Each entry states:
 - **Conditions**: inputs, command line, expected files and driver scripts.
 - **Results**: the pass criterion and the most likely meaning of a failure.
 
-## Unit tests
-
-### test_core
-
-- **Purpose**: Verify atalanta_greet output, exact-capacity fit, overflow and invalid arguments.
-- **Conditions**: tests/unit/test_core.c linked against atalanta_core; no external input.
-- **Results**: Pass when 7 checks report zero failures; a failure names the buffer-capacity contract that regressed.
-
-### test_opts
-
-- **Purpose**: Verify command-line parsing for help, version, greet, missing name, unknown option, unknown command and extra arguments.
-- **Conditions**: tests/unit/test_opts.c linked against atalanta_core; argv arrays are constructed in the test.
-- **Results**: Pass when 21 checks report zero failures; a failure means the CLI contract in high-level-design.md section 3 changed.
-
 ## Quality gates
 
 ### check_docs
@@ -70,10 +56,4 @@ Each entry states:
 - **Purpose**: Verify that docs/context-map.md matches the generator output.
 - **Conditions**: python tools/gen_context_map.py --check.
 - **Results**: Pass when the generated map is current; a failure means a heading or line range changed without regenerating.
-
-### format_check
-
-- **Purpose**: Verify that managed C and header files conform to .clang-format.
-- **Conditions**: python tools/format.py --check; skips with exit code 2 when clang-format is not installed.
-- **Results**: Pass when zero files differ; a failure lists the files to reformat; a skip means the tool is missing.
 

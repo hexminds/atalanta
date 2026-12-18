@@ -1,7 +1,7 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -17,38 +17,38 @@ source_of_truth: true
 
 | Requirement | Minimum | Notes |
 | --- | --- | --- |
-| Matum | sibling repository `../matum` | Compiler for `kernel/**` and `boot/**` sources. |
+| Matum | sibling repository `../matum` | Compiler for `kernel/**` sources. |
 | Tatum | sibling repository `../tatum` | Assembler and linker producing the boot image. |
-| Python | 3.9 | Documentation gates and generators only; standard library only. |
-| QEMU | any current release | Boot smoke test only; a test-time external tool, not a runtime dependency. |
+| Python | 3.9 | Build driver, documentation gates and generators; standard library only. |
+| Bochs | any current release | Boot smoke test only; a test-time external tool, not a runtime dependency (ADR-0002). |
 
-The C11 scaffold's former CMake/C-compiler requirements are superseded and remain only until the owner authorizes their removal.
+The former C11 scaffold and its CMake/C-compiler requirements have been removed (ADR-0002).
 
 ## 2. Build and test
 
-The single build entry point lives under `tools/` and is a P2 deliverable. Target command shapes (provisional until the entry point exists):
+The single build entry point is `tools/build_os.py`:
 
 ```sh
-# Compile Matum sources to x86 assembly, assemble and link into a bootable image.
-# Exact invocations are fixed by the first kernel ADR and recorded here when they exist.
-tools/build.py            # or the root build script: sources -> atalanta.img
+python tools/build_os.py            # compile, assemble, link and pack build/atalanta.img
 
-# Boot smoke test (SKIP 77 when QEMU is not installed)
-ctest -R boot_smoke --output-on-failure
+# Boot smoke test (SKIPs when Bochs is not installed)
+python tools/build_os.py --smoke
 ```
 
-Until the kernel build owns its own runner, the existing documentation gates remain registered as CTest cases and run unchanged:
+The build driver locates Matum, Tatum and Bochs in this order: environment variables, sibling repositories `../matum` and `../tatum`, then `PATH`. It produces a deterministic 10 MiB flat disk image and runs the Bochs boot smoke test over the `0xE9` debug port and COM1 (ADR-0002).
+
+The documentation gates remain registered as CTest cases:
 
 ```sh
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-Outputs (target, P2):
+Outputs:
 
 | Path | Content |
 | --- | --- |
 | `build/atalanta.img` | Bootable disk image, byte-identical across platforms |
-| `build/*.asm`, `build/*.o` | Intermediate Matum-generated assembly and Tatum objects |
+| `build/*.asm`, `build/*.o`, `build/*.obj` | Intermediate Matum-generated assembly and Tatum objects |
 
 ## 3. Environment pitfalls
 

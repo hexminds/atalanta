@@ -1,7 +1,7 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -17,11 +17,11 @@ source_of_truth: true
 
 | ID | Requirement | Acceptance | Status |
 | --- | --- | --- | --- |
-| FR-01 | The project builds a bootable disk image from Matum sources using the Tatum toolchain on Windows, Linux and macOS, with no third-party runtime dependency. | A clean build produces the image on each platform and the image is byte-identical across platforms. | Not started |
-| FR-02 | A real-mode bootloader locates the kernel and transfers control to it at a documented entry point. | The emulator boot smoke test reaches the kernel entry. | Not started |
-| FR-03 | The kernel initializes the CPU: stack, GDT, protected/long mode, IDT and a minimal ISR. | Boot smoke test reaches a known post-init state without faulting. | Not started |
-| FR-04 | The kernel provides a VGA text console: clear the screen and write a NUL-terminated string. | Console contract tests assert the framebuffer/state after a write. | Not started |
-| FR-05 | The kernel handles interrupts through the IDT with a minimal ISR that returns safely. | Boot smoke test triggers an interrupt and observes a safe return. | Not started |
+| FR-01 | The project builds a bootable disk image from Matum sources using the Tatum toolchain on Windows, Linux and macOS, with no third-party runtime dependency. | A clean build produces the image on each platform and the image is byte-identical across platforms. | Implemented |
+| FR-02 | A real-mode bootloader locates the kernel and transfers control to it at a documented entry point. | The Bochs boot smoke test reaches the kernel entry (`matum> ` prompt). | Implemented |
+| FR-03 | The kernel initializes the CPU: stack, GDT, protected/long mode, IDT and a minimal ISR. | Boot smoke test reaches a known post-init state without faulting. | Implemented |
+| FR-04 | The kernel provides a VGA text console: clear the screen and write a NUL-terminated string. | Boot smoke test drives `clear`/`echo` over COM1 and asserts the console state after a write. | Implemented |
+| FR-05 | The kernel handles interrupts through the IDT with a minimal ISR that returns safely. | Boot smoke test triggers `#UD`/`#PF` and observes the documented exception dispatch. | Implemented |
 | FR-06 | The documentation framework is enforced by gates: frontmatter fields, unique IDs, contiguous ADR numbers, index coverage, version bumps and context budgets. | The gate scripts pass and their self-tests detect injected errors. | Implemented |
 | FR-07 | Every yellow-zone change is authorized by a task card and recorded by a session handoff; defects are recorded in the bug ledger. | `.ai/` contains the card and handoff for the change; the gates verify the indexes. | Implemented |
 
@@ -29,10 +29,10 @@ source_of_truth: true
 
 | ID | Requirement | Acceptance | Status |
 | --- | --- | --- | --- |
-| NFR-01 | The build is deterministic: identical sources produce a byte-identical image. | Repeated builds compare equal; cross-platform builds compare equal. | Not started |
-| NFR-02 | The kernel performs no network access, no host filesystem access and links nothing external. | Code review; no such API or dependency is used. | Not started |
-| NFR-03 | A clean build plus the boot smoke test complete within a bounded time on a normal desktop. | Measured locally; recorded in [`development-status.md`](development-status.md). | Not started |
-| NFR-04 | The same sources build the same image on Windows, Linux and macOS. | The CI matrix builds and compares the image on all three. | Not started |
+| NFR-01 | The build is deterministic: identical sources produce a byte-identical image. | Repeated builds compare equal; cross-platform builds compare equal. | Implemented |
+| NFR-02 | The kernel performs no network access, no host filesystem access and links nothing external. | Code review; no such API or dependency is used. | Implemented |
+| NFR-03 | A clean build plus the boot smoke test complete within a bounded time on a normal desktop. | Measured locally; recorded in [`development-status.md`](development-status.md). | Implemented |
+| NFR-04 | The same sources build the same image on Windows, Linux and macOS. | The CI matrix builds and compares the image on all three. | In progress |
 
 ## 3. Users
 

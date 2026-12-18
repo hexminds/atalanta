@@ -220,7 +220,7 @@ function kput_hex(v: u64): void {
 }
 
 // ---- InterruptFrame & exception dispatch ----
-// Layout must match isr_common_stub in isr.asm: after pushing the 15 GPRs
+// Layout must match isr_common_stub in isr.ttm: after pushing the 15 GPRs
 // (rax first), offsets 0..119 hold r15..rax in reverse order, then vec(120),
 // err(128), rip(136), cs(144), rflags(152). Long-mode same-privilege exceptions
 // do not push SS/RSP.
@@ -556,7 +556,7 @@ function pmm_self_test(): void {
 }
 
 // ---- Virtual Memory Manager (VMM): 4-level page table map/unmap ----
-// Page tables are fixed by loader.asm: PML4@0x90000, PDPT@0x91000, PD@0x92000
+// Page tables are fixed by loader.ttm: PML4@0x90000, PDPT@0x91000, PD@0x92000
 // (PD[0..7] are 8x2MiB identity pages, PS bit set). vmm_map_page attaches a
 // fresh 4KiB page table (allocated via PMM) under an empty PDE and writes one
 // PTE; all base addresses are <4 GiB so the 0xFFFFF000 mask is sufficient.

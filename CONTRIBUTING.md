@@ -28,7 +28,6 @@ python tests/doc_version.py --check
 python tools/gen_ai_index.py --check
 python tools/check_context_budget.py
 python tools/gen_context_map.py --check
-python tools/format.py --check
 ```
 
 Enable the local hook once after cloning:

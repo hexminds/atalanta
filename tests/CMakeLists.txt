@@ -1,5 +1,3 @@
-add_subdirectory(unit)
-
 # Document and quality gates. They are pure Python 3 standard-library scripts; when no
 # interpreter is found the gates are not registered and the hook remains the only entry.
 find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -28,11 +26,6 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE}
                 ${PROJECT_SOURCE_DIR}/tools/gen_context_map.py --check)
 
-    add_test(NAME format_check
-        COMMAND ${Python3_EXECUTABLE}
-                ${PROJECT_SOURCE_DIR}/tools/format.py --check)
-    # Exit code 2 means clang-format is not installed; CTest reports a skip.
-    set_tests_properties(format_check PROPERTIES SKIP_RETURN_CODE 2)
 else()
     message(STATUS "Python3 not found: documentation gates are not registered")
 endif()

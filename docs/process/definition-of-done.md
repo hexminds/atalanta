@@ -1,7 +1,7 @@
 ---
 title: Definition of Done (DoD)
 doc_id: PROC-DOD
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -41,7 +41,6 @@ python tools/gen_ai_index.py --check
 python tools/check_context_budget.py
 python tools/check_context_budget.py --boot
 python tools/gen_context_map.py --check
-python tools/format.py --check
 git diff --check
 ```
 

@@ -1,7 +1,7 @@
 ---
 title: Matum Coding Style
 doc_id: CSTYLE
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -11,7 +11,7 @@ source_of_truth: true
 
 # Matum Coding Style
 
-> This file is the **single source of truth for Matum style and function design**. It supersedes the former C11 style; the C11 scaffold that still exists is governed by it only until the owner authorizes its removal. The mechanical formatter for Matum sources is a P2 deliverable.
+> This file is the **single source of truth for Matum style and function design**. It supersedes the former C11 style. The mechanical formatter for Matum sources is a P2 deliverable.
 
 ## 1. Language level
 
@@ -49,7 +49,7 @@ source_of_truth: true
 
 ## 5. Formatting baseline
 
-The mechanical formatter for Matum sources is introduced in P2. Until then, style is enforced by review; the former C11 `.clang-format` and `tools/format.py` govern only the superseded C scaffold.
+The mechanical formatter for Matum sources is introduced in P2. Until then, style is enforced by review.
 
 ## 6. Comments
 
@@ -72,7 +72,6 @@ The mechanical formatter for Matum sources is introduced in P2. Until then, styl
 ## 9. Verification
 
 ```sh
-python tools/format.py --check    # report differences, change nothing (C scaffold until P2)
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
@@ -84,5 +83,4 @@ Managed files for formatting: tracked sources under `kernel/` and `boot/` once t
 - [ ] No host I/O or external link added to the kernel.
 - [ ] Buffer capacities checked; failure paths return the documented sentinel.
 - [ ] New public symbols have doc comments.
-- [ ] `python tools/format.py --check` passes.
 - [ ] No new compiler or assembler warnings.

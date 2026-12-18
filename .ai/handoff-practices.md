@@ -16,8 +16,6 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: adding a CTest case. **Symptom**: `test_docs_sync` fails with "registered but has no description". **Criterion**: add a `atalanta_case_descr()` entry in `tests/test-cases.cmake`, regenerate `docs/test-cases.md`, then rerun `--check`. **Source**: `tests/gen_test_docs.py`, `docs/testing.md` §2.
 
-- **Trigger**: adding a unit test source under `tests/unit/`. **Symptom**: the build fails with `Cannot open include file: 'atalanta_test.h'`. **Criterion**: the shared header is `tests/unit/test.h`; include it as `"test.h"` and link `atalanta_core` for the library headers. **Source**: `tests/unit/test.h`, `tests/unit/CMakeLists.txt`.
-
 - **Trigger**: hand-deriving an expected console or buffer boundary. **Symptom**: a test fails because the expected count ignores wrapping or the NUL byte. **Criterion**: count the literal characters, then add one for the NUL; test the failing capacity and the exact-fit capacity separately. **Source**: `docs/high-level-design.md` §4.
 
 - **Trigger**: editing a controlled document. **Symptom**: `doc_version_check` fails with "body changed but version unchanged". **Criterion**: run `python tests/doc_version.py --bump <file>`; new files need no bump. **Source**: `docs/process/document-versioning.md` §4.

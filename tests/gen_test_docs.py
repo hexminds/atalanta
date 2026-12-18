@@ -9,8 +9,8 @@ Usage:
 
 Checks:
   1. The data file parses: no duplicate names, all groups legal.
-  2. The data file covers every CTest case registered in tests/CMakeLists.txt and
-     tests/unit/CMakeLists.txt, and has no extra entries.
+  2. The data file covers every CTest case registered in tests/CMakeLists.txt, and has
+     no extra entries.
   3. The regenerated docs/test-cases.md is byte-identical to the committed file.
 """
 
@@ -24,10 +24,9 @@ DOC = ROOT / "docs" / "test-cases.md"
 
 CMAKE_LISTS = [
     ROOT / "tests" / "CMakeLists.txt",
-    ROOT / "tests" / "unit" / "CMakeLists.txt",
 ]
 
-GROUPS = ["Unit tests", "Quality gates"]
+GROUPS = ["Quality gates"]
 
 ENTRY_RE = re.compile(
     r"atalanta_case_descr\(\s*"

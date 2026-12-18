@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -15,18 +15,18 @@ source_of_truth: true
 
 | Requirement | Design | ADR | Implementation | Test | Status |
 | --- | --- | --- | --- | --- | --- |
-| FR-01 | [`high-level-design.md`](high-level-design.md) §5, §7 | — | `tools/` build entry, Matum sources | Deterministic-build check | Not started |
-| FR-02 | [`high-level-design.md`](high-level-design.md) §2 | — | `boot/` | Boot smoke test (reaches kernel entry) | Not started |
-| FR-03 | [`high-level-design.md`](high-level-design.md) §3 | — | `kernel/` entry | Boot smoke test (post-init) | Not started |
-| FR-04 | [`high-level-design.md`](high-level-design.md) §4 | — | `kernel/console` | Console contract tests | Not started |
-| FR-05 | [`high-level-design.md`](high-level-design.md) §3, §6 | — | `kernel/` IDT/ISR | Boot smoke test (interrupt) | Not started |
+| FR-01 | [`high-level-design.md`](high-level-design.md) §5, §7 | ADR-0002 | `tools/build_os.py`, `boot/`, `kernel/` | `build_os.py` (deterministic image) | Implemented |
+| FR-02 | [`high-level-design.md`](high-level-design.md) §2 | ADR-0002 | `boot/mbr.ttm`, `boot/loader.ttm` | Boot smoke test (reaches kernel entry) | Implemented |
+| FR-03 | [`high-level-design.md`](high-level-design.md) §3 | ADR-0002 | `kernel/kernel.mtm`, `kernel/isr.ttm` | Boot smoke test (post-init) | Implemented |
+| FR-04 | [`high-level-design.md`](high-level-design.md) §4 | ADR-0002 | `kernel/kernel.mtm` (VGA console) | Boot smoke test CLI `clear`/`echo` | Implemented |
+| FR-05 | [`high-level-design.md`](high-level-design.md) §3, §6 | ADR-0002 | `kernel/kernel.mtm`, `kernel/isr.ttm` (IDT/ISR) | Boot smoke test `#UD`/`#PF` | Implemented |
 | FR-06 | [`testing.md`](testing.md) §2 | ADR-0001 | `tests/check_docs.py`, `tests/doc_version.py`, `tests/gen_test_docs.py`, `tools/` | `check_docs`, `test_docs_sync`, `doc_version_check`, `ai_index_check`, `context_budget`, `context_map_check` | Implemented |
 | FR-07 | [`plan/roadmap.md`](plan/roadmap.md) | ADR-0001 | `.ai/task-cards/`, `.ai/sessions/` | `ai_index_check` | Implemented |
-| NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | — | `tools/` build entry | Deterministic-build check | Not started |
-| NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Not started |
-| NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/` build entry | Measured timing recorded in the status snapshot | Not started |
-| NFR-04 | [`high-level-design.md`](high-level-design.md) §7 | — | `tools/` build entry | CI matrix | Not started |
+| NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_image`) | Build determinism | Implemented |
+| NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
+| NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
+| NFR-04 | [`high-level-design.md`](high-level-design.md) §7 | — | `tools/build_os.py` | CI matrix | In progress |
 
 ## Gaps
 
-The kernel FRs are unimplemented and intentionally untraced to code: no boot image exists yet. The C11 scaffold code still present in the tree is superseded and is not traced to any current requirement; it is removed with the owner's authorization (P2 exit criterion).
+NFR-04 remains `In progress`: the toolchain and image layout are platform-neutral by design, but the three-OS CI matrix has not been set up yet. All other requirements are traced to the implemented boot chain and kernel; the C11 scaffold has been removed (ADR-0002).

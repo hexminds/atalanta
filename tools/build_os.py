@@ -138,9 +138,9 @@ def build(tmp: Path) -> bool:
     scratch_obj = MATUMC_DIR / "atalanta_kernel.obj"
 
     steps = [
-        ("mbr.asm -> mbr.bin", [TATUM, "--syntax=nasm", "-f", "bin", "-o", str(mbr_bin), str(BOOT_DIR / "mbr.asm")]),
-        ("loader.asm -> loader.bin", [TATUM, "--syntax=nasm", "-f", "bin", "-o", str(ldr_bin), str(BOOT_DIR / "loader.asm")]),
-        ("isr.asm -> isr.obj", [TATUM, "--syntax=nasm", "-f", "win64", "-o", str(isr_obj), str(KERNEL_DIR / "isr.asm")]),
+        ("mbr.ttm -> mbr.bin", [TATUM, "--frontend=lang", "-f", "bin", "-o", str(mbr_bin), str(BOOT_DIR / "mbr.ttm")]),
+        ("loader.ttm -> loader.bin", [TATUM, "--frontend=lang", "-f", "bin", "-o", str(ldr_bin), str(BOOT_DIR / "loader.ttm")]),
+        ("isr.ttm -> isr.obj", [TATUM, "--frontend=lang", "-f", "win64", "-o", str(isr_obj), str(KERNEL_DIR / "isr.ttm")]),
         ("kernel.mtm -> kernel.obj", [MATUMC, "--target=x64-freestanding", "--entry", "kernel_main", "-c", str(scratch_asm), "-o", str(scratch_obj), str(KERNEL_DIR / "kernel.mtm")]),
     ]
 

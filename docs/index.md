@@ -1,7 +1,7 @@
 ---
 title: Atalanta Documentation Index
 doc_id: INDEX
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -81,7 +81,6 @@ ADRs are not copied one by one into this table: add new rows to [`adr/README.md`
 | Path | Type | Entry | CTest |
 | --- | --- | --- | --- |
 | `tests/CMakeLists.txt` | Registration | `ctest` | Yes |
-| `tests/unit/` | Unit tests | `ctest -R test_` | Yes |
 | `tests/test-cases.cmake` | Case registry | handwritten | Yes (checked by `test_docs_sync`) |
 | `tests/check_docs.py` | Gate | `--selftest` | `check_docs` |
 | `tests/gen_test_docs.py` | Generator | `--check` | `test_docs_sync` |
@@ -89,7 +88,6 @@ ADRs are not copied one by one into this table: add new rows to [`adr/README.md`
 | `tools/gen_ai_index.py` | Generator | `--check` | `ai_index_check` |
 | `tools/gen_context_map.py` | Generator | `--check` | `context_map_check` |
 | `tools/check_context_budget.py` | Gate | `--boot` | `context_budget` |
-| `tools/format.py` | Formatter | `--check` | `format_check` |
 | `tools/build.sh` | Build helper | `-c debug|release|both` | — |
 
 Generated artifacts are `docs/context-map.md`, `docs/test-cases.md`, `.ai/sessions/INDEX.md` and `.ai/task-cards/INDEX.md`. Never hand-edit them.

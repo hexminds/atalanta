@@ -1,7 +1,7 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -168,7 +168,7 @@ Use only the names defined in [`docs/glossary.md`](docs/glossary.md). Typical mi
 
 **Commit authorization** comes only from an explicit user request in the current round, or from an approved plan that explicitly says "one commit per batch". Authorization is limited to that plan.
 
-Before committing, `.githooks/pre-commit` must pass: `check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, and `format.py --check --staged`. The hook is local configuration; run `git config core.hooksPath .githooks` once after cloning. Controlled documents are version-bumped before the commit and never bumped twice in the same commit ([`docs/process/document-versioning.md`](docs/process/document-versioning.md)). Source formatting uses the repository-root formatter as the sole source of truth ([`docs/c-coding-style.md`](docs/c-coding-style.md) §9).
+Before committing, `.githooks/pre-commit` must pass: `check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, and `check_context_budget.py`. The hook is local configuration; run `git config core.hooksPath .githooks` once after cloning. Controlled documents are version-bumped before the commit and never bumped twice in the same commit ([`docs/process/document-versioning.md`](docs/process/document-versioning.md)).
 
 Markdown prose is written one paragraph per physical line and never hard-wrapped ([`docs/index.md`](docs/index.md) §5).
 

@@ -1,7 +1,7 @@
 ---
 title: Current Development Status
 doc_id: STATUS
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -17,7 +17,6 @@ source_of_truth: true
 
 - **Completed**: P1.1 documentation framework and gates, P1.2 `.ai` collaboration runtime, P1.3 CI matrix (TC-001 / ADR-0001).
 - **Not started**: P2 first bootable kernel. The first kernel ADR (boot image format, protected vs. long mode, bootloader language) is not yet approved.
-- **Superseded**: the C11 CLI scaffold (build, `atalanta` executable, `test_core`/`test_opts`) is still present in the tree but is no longer traced to any requirement; its removal awaits owner authorization ([`plan/roadmap.md`](./plan/roadmap.md) P2 exit criteria).
 
 | Date | Card | Content |
 | --- | --- | --- |
@@ -36,7 +35,7 @@ source_of_truth: true
 ## Next steps (recommended order)
 
 1. Approve the first kernel ADR fixing the open items in [`high-level-design.md`](./high-level-design.md) §8.
-2. Authorize removal of the superseded C11 scaffold, then create a `Confirmed` task card for P2.
+2. Create a `Confirmed` task card for P2.
 3. Implement the bootloader, kernel entry and console with tests (P2.1–P2.4).
 4. Authorize Git repository initialization and the first commit.
 
@@ -44,7 +43,6 @@ source_of_truth: true
 
 | Item | Current state | Where it goes |
 | --- | --- | --- |
-| Superseded C11 scaffold | Present but not traced; removal awaits owner authorization | [`plan/roadmap.md`](./plan/roadmap.md) P2 exit criteria |
 | First kernel ADR | Not yet written: boot format, mode, bootloader language | [`high-level-design.md`](./high-level-design.md) §8 |
 | Boot smoke test | Not written; QEMU is test-only and absent runs SKIP 77 | [`testing.md`](./testing.md) §3, §4 |
 | Deterministic build | Not implemented | [`operations.md`](./operations.md) §2 |
@@ -54,7 +52,7 @@ source_of_truth: true
 
 | Metric | Value |
 | --- | --- |
-| CTest cases registered | 9 (document gates plus the superseded `test_core`/`test_opts`) |
+| CTest cases registered | 6 (document gates) |
 | Requirements | 7 FR + 4 NFR (FR-06/FR-07 implemented; kernel FRs not started) |
 | ADRs | 1 |
 | Controlled documents | re-measured by `check_docs.py` after this batch |

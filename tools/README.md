@@ -2,7 +2,6 @@
 
 | Tool | Purpose | Entry |
 | --- | --- | --- |
-| `format.py` | clang-format / clang-tidy entry point | `--check`, `--check --staged`, `--tidy` |
 | `gen_ai_index.py` | Regenerate the `.ai` indexes | `--check` (CTest: `ai_index_check`) |
 | `gen_context_map.py` | Regenerate `docs/context-map.md` | `--check` (CTest: `context_map_check`) |
 | `check_context_budget.py` | Session-start and per-file size ceilings | `--boot`, `--selftest` |

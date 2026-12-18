@@ -1,7 +1,6 @@
 #!/bin/sh
-# Pre-commit gates: document framework, generated views, version lock and formatting.
-# Rules: docs/process/document-versioning.md section 5, docs/process/definition-of-done.md section 3,
-# docs/c-coding-style.md section 9.
+# Pre-commit gates: document framework, generated views and version lock.
+# Rules: docs/process/document-versioning.md section 5, docs/process/definition-of-done.md section 3.
 #
 # Enable once per clone:
 #   git config core.hooksPath .githooks
@@ -57,22 +56,6 @@ run_check "doc_version --check" tests/doc_version.py --check
 run_check "gen_ai_index --check" tools/gen_ai_index.py --check
 run_check "check_context_budget" tools/check_context_budget.py
 run_check "check_context_budget --boot" tools/check_context_budget.py --boot
-
-# Only staged C/H files are checked, so history does not slow the hook. When such files
-# are staged but clang-format is unavailable (exit 2), the commit is still rejected.
-fmt_out=$("$PY" tools/format.py --check --staged 2>&1)
-fmt_status=$?
-if [ "$fmt_status" -eq 2 ]; then
-    echo "FAIL clang-format --check --staged (clang-format is not installed)" >&2
-    echo "$fmt_out" >&2
-    fail=1
-elif [ "$fmt_status" -ne 0 ]; then
-    echo "FAIL clang-format --check --staged" >&2
-    echo "$fmt_out" >&2
-    fail=1
-else
-    echo "OK clang-format --check --staged"
-fi
 
 if [ "$fail" -ne 0 ]; then
     echo "" >&2

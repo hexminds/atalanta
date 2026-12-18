@@ -33,26 +33,26 @@ This file answers one question: **which sections should I read for this task**. 
 
 ## 2. Document section index
 
-### `docs/index.md` — 10 KB / 174 lines
+### `docs/index.md` — 10 KB / 172 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Document map` | 18 | 6.8 |
-| `## 2. Reading order` | 119 | 0.8 |
-| `## 3. Document status` | 130 | 0.5 |
-| `## 4. Frontmatter conventions` | 141 | 0.8 |
-| `## 5. Maintenance rules` | 165 | 0.6 |
+| `## 1. Document map` | 18 | 6.7 |
+| `## 2. Reading order` | 117 | 0.8 |
+| `## 3. Document status` | 128 | 0.5 |
+| `## 4. Frontmatter conventions` | 139 | 0.8 |
+| `## 5. Maintenance rules` | 163 | 0.6 |
 
-### `docs/development-status.md` — 4 KB / 68 lines
+### `docs/development-status.md` — 4 KB / 66 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P1 Foundation complete; P2 first bootable kernel not started` | 16 | 1.0 |
-| `## Status highlights` | 28 | 0.6 |
-| `## Next steps (recommended order)` | 36 | 0.4 |
-| `## Open items and known issues` | 43 | 0.7 |
-| `## Key numbers (measured 2026-12-18)` | 53 | 0.4 |
-| `## Document map and maintenance` | 63 | 0.3 |
+| `## Current phase: P1 Foundation complete; P2 first bootable kernel not started` | 16 | 0.7 |
+| `## Status highlights` | 27 | 0.6 |
+| `## Next steps (recommended order)` | 35 | 0.3 |
+| `## Open items and known issues` | 42 | 0.6 |
+| `## Key numbers (measured 2026-12-18)` | 51 | 0.4 |
+| `## Document map and maintenance` | 61 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,7 +67,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 3 KB / 51 lines
+### `docs/requirements.md` — 4 KB / 51 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -76,37 +76,37 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 37 | 0.3 |
 | `## 4. Rules` | 45 | 0.4 |
 
-### `docs/high-level-design.md` — 3 KB / 80 lines
+### `docs/high-level-design.md` — 4 KB / 84 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Layers` | 16 | 0.6 |
-| `## 2. Boot chain` | 26 | 0.5 |
-| `## 3. Kernel contract (INV-07)` | 34 | 0.5 |
-| `## 4. Console driver` | 43 | 0.3 |
-| `## 5. Build pipeline` | 51 | 0.3 |
-| `## 6. Module duties` | 60 | 0.3 |
-| `## 7. Cross-platform build` | 69 | 0.2 |
-| `## 8. Not yet decided (to be fixed by ADR)` | 73 | 0.3 |
+| `## 2. Boot chain` | 26 | 0.6 |
+| `## 3. Kernel contract (INV-07)` | 35 | 0.6 |
+| `## 4. Console driver` | 44 | 0.3 |
+| `## 5. Build pipeline` | 52 | 0.6 |
+| `## 6. Module duties` | 64 | 0.3 |
+| `## 7. Cross-platform build` | 73 | 0.2 |
+| `## 8. Decided by ADR-0002` | 77 | 0.5 |
 
-### `docs/testing.md` — 4 KB / 82 lines
+### `docs/testing.md` — 4 KB / 78 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
-| `## 2. Gates` | 36 | 0.8 |
-| `## 3. Tests` | 50 | 0.5 |
-| `## 4. External dependencies` | 60 | 0.2 |
-| `## 5. Golden policy` | 64 | 0.3 |
-| `## 6. Test data` | 68 | 0.1 |
-| `## 7. Forbidden practices` | 72 | 0.2 |
-| `## 8. Reporting` | 79 | 0.2 |
+| `## 2. Gates` | 36 | 0.6 |
+| `## 3. Tests` | 47 | 0.6 |
+| `## 4. External dependencies` | 56 | 0.3 |
+| `## 5. Golden policy` | 60 | 0.3 |
+| `## 6. Test data` | 64 | 0.1 |
+| `## 7. Forbidden practices` | 68 | 0.2 |
+| `## 8. Reporting` | 75 | 0.2 |
 
 ### `docs/operations.md` — 3 KB / 74 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Environment` | 16 | 0.6 |
+| `## 1. Environment` | 16 | 0.5 |
 | `## 2. Build and test` | 27 | 0.9 |
 | `## 3. Environment pitfalls` | 53 | 0.6 |
 | `## 4. Temporary outputs` | 60 | 0.1 |
@@ -129,7 +129,7 @@ This file answers one question: **which sections should I read for this task**. 
 | --- | --- | --- |
 | `## Gaps` | 30 | 0.3 |
 
-### `docs/c-coding-style.md` — 4 KB / 89 lines
+### `docs/c-coding-style.md` — 3 KB / 87 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -137,12 +137,12 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 2. Files and naming` | 22 | 0.5 |
 | `## 3. Layout` | 33 | 0.3 |
 | `## 4. Functions and interfaces` | 41 | 0.5 |
-| `## 5. Formatting baseline` | 50 | 0.2 |
+| `## 5. Formatting baseline` | 50 | 0.1 |
 | `## 6. Comments` | 54 | 0.3 |
 | `## 7. Memory and errors` | 61 | 0.2 |
 | `## 8. Warnings` | 67 | 0.1 |
 | `## 9. Verification` | 72 | 0.3 |
-| `## 10. Review checklist` | 81 | 0.4 |
+| `## 10. Review checklist` | 80 | 0.3 |
 
 ### `docs/roles.md` — 3 KB / 50 lines
 
@@ -198,16 +198,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. When an ADR is needed but time is short` | 50 | 0.2 |
 | `## 6. Rollback` | 54 | 0.2 |
 
-### `docs/process/definition-of-done.md` — 3 KB / 80 lines
+### `docs/process/definition-of-done.md` — 3 KB / 79 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Three levels` | 15 | 0.3 |
 | `## 2. Task checklist` | 23 | 0.6 |
-| `## 3. Batch checklist (before committing)` | 34 | 0.8 |
-| `## 4. Stage checklist` | 61 | 0.3 |
-| `## 5. Six kinds of fake completion` | 68 | 0.4 |
-| `## 6. Report format` | 77 | 0.3 |
+| `## 3. Batch checklist (before committing)` | 34 | 0.7 |
+| `## 4. Stage checklist` | 60 | 0.3 |
+| `## 5. Six kinds of fake completion` | 67 | 0.4 |
+| `## 6. Report format` | 76 | 0.3 |
 
 ### `docs/process/document-versioning.md` — 3 KB / 65 lines
 

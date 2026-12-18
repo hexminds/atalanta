@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -39,6 +39,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | ADR | Title | Status |
 | --- | --- | --- |
 | [ADR-0001](0001-document-driven-development.md) | Adopt document-driven development with ADRs, task cards and gates | Accepted |
+| [ADR-0002](0002-first-kernel-boot-contract.md) | First kernel boot contract (x86-64 long mode, Bochs) | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.
