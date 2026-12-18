@@ -758,6 +758,22 @@ function cmd_mem(): void {
 
 function shell_exec(): void {
     if (g_cmd_len == 0) { return; }
+    let start: i32 = 0;
+    while (start < g_cmd_len && g_cmd[start] == 32) {
+        start = start + 1;
+    }
+    if (start > 0) {
+        let k: i32 = 0;
+        while (start + k < g_cmd_len) {
+            g_cmd[k] = g_cmd[start + k];
+            k = k + 1;
+        }
+        g_cmd_len = g_cmd_len - start;
+    }
+    while (g_cmd_len > 0 && g_cmd[g_cmd_len - 1] == 32) {
+        g_cmd_len = g_cmd_len - 1;
+    }
+    if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
         kputs("Commands: help clear echo mem info halt reboot ud pf pmmtest vmmtest\n");
         return;

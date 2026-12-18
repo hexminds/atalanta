@@ -382,6 +382,8 @@ def main() -> int:
         os_img = pack_image(tmp, mbr_bin, ldr_bin, krn_exe)
         serial, e9_text, booted = boot_and_drive(tmp, os_img, [
             (b"help\n", "Commands: help clear echo mem info halt reboot", 3.0),
+            (b"help \n", "Commands: help clear echo mem info halt reboot", 3.0),
+            (b" help\n", "Commands: help clear echo mem info halt reboot", 3.0),
             (b"info\n", "Long Mode (64-bit)", 3.0),
             (b"mem\n", "PMM free memory:", 3.0),
             (b"echo hello_atalanta_x64\n", "hello_atalanta_x64", 3.0),
