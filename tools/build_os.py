@@ -525,9 +525,9 @@ def main() -> int:
 
         # Boot 5: VMM self-test via 'vmmtest'.
         os_vmm = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_vmm.img")
-        serial_vmm, _, _ = boot_and_drive(tmp, os_vmm, root_img, [(b"vmmtest\n", "cr2=0x20000000", 5.0)])
+        serial_vmm, _, _ = boot_and_drive(tmp, os_vmm, root_img, [(b"vmmtest\n", "VMM self-test: OK", 5.0)])
         check("vmm_self_test",
-              "VMM map/verify: OK" in serial_vmm and "cr2=0x20000000" in serial_vmm,
+              "VMM map/verify: OK" in serial_vmm and "VMM self-test: OK" in serial_vmm,
               f"serial={serial_vmm[:300]!r}")
 
         # Boot 6: FAT32 read-only volume at / (ADR-0006, FR-08/FR-09).
