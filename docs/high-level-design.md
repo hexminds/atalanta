@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -21,8 +21,8 @@ source_of_truth: true
 | Kernel | CPU and machine initialization: stack, GDT, mode switch, IDT, ISR and the console. | `kernel/` (Matum) |
 | Console driver | VGA text-mode output: clear and write string. | `kernel/kernel.mtm` (Matum) |
 | Block device driver | ATA PIO LBA28 read of 512-byte sectors from the ATA primary master, polled with a bounded timeout; errors panic with stable codes. | `kernel/kernel.mtm` (Matum) |
-| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains and read files, read-only. | `kernel/kernel.mtm` (Matum) |
-| VFS | A single mount of the FAT32 root directory at `/`; lists a directory and reads a file by 8.3 name. | `kernel/kernel.mtm` (Matum) |
+| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files and create a single-cluster file (minimal write). | `kernel/kernel.mtm` (Matum) |
+| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates a new file. | `kernel/kernel.mtm` (Matum) |
 
 Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
 
@@ -76,9 +76,9 @@ The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the sam
 | Kernel entry | Machine state that must exist before any kernel code runs. |
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
-| Block device driver | 512-byte sector reads from the ATA primary master; owns no filesystem policy. |
-| FAT32 driver | Volume parse and file reads; owns no path policy. |
-| VFS | The single `/` mount and 8.3 path resolution; owns no on-disk format. |
+| Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
+| FAT32 driver | Volume parse, file reads and single-cluster file creation; owns no path policy. |
+| VFS | The single `/` mount, 8.3 path resolution and new-file creation; owns no on-disk format. |
 
 ## 7. Host build (Windows-first)
 
@@ -102,3 +102,12 @@ The full contract, including the handoff state and the Bochs verification harnes
 - Build: two deterministic images; Bochs boots `floppya` with `ata0-master` attached and `boot: floppy`.
 
 The full decision is in [`adr/0006-floppy-boot-fat32-root.md`](adr/0006-floppy-boot-fat32-root.md).
+
+## 10. Decided by ADR-0008
+
+- Shell: `>` redirects a command's stdout into a 4096-byte capture buffer and creates a new file on the FAT32 volume; a name that already exists is rejected with `write: file exists`.
+- Block driver: `ata_write_sector` mirrors the read path with the ATA `WRITE SECTORS` (`0x30`) command; a new `outw` port primitive backs the 16-bit data writes.
+- FAT32 driver: minimal single-cluster create — allocate one free cluster, mark it end-of-chain in both FAT copies (preserving the top 4 entry bits), zero-fill the cluster, write the content and write a free 8.3 directory entry; overwrite/delete/LFN/subdirectories/multi-cluster remain deferred.
+- Determinism: runtime writes are confined to the per-boot disk copy, so the build-time image sha256 stays fixed (INV-08).
+
+The full decision is in [`adr/0008-writable-fat32-shell-redirect.md`](adr/0008-writable-fat32-shell-redirect.md).

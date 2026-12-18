@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 6 KB / 71 lines
+### `docs/development-status.md` — 6 KB / 72 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P4 filesystem complete; P3 hardening in progress (two items done)` | 16 | 1.8 |
-| `## Status highlights` | 31 | 1.2 |
-| `## Next steps (recommended order)` | 40 | 0.4 |
-| `## Open items and known issues` | 47 | 0.7 |
-| `## Key numbers (measured 2026-12-18)` | 55 | 0.5 |
-| `## Document map and maintenance` | 66 | 0.3 |
+| `## Current phase: P4 filesystem complete (read + minimal write); P3 hardening in progress (two items done)` | 16 | 2.2 |
+| `## Status highlights` | 32 | 1.3 |
+| `## Next steps (recommended order)` | 41 | 0.5 |
+| `## Open items and known issues` | 48 | 0.8 |
+| `## Key numbers (measured 2026-12-18)` | 56 | 0.5 |
+| `## Document map and maintenance` | 67 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,20 +67,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 4 KB / 53 lines
+### `docs/requirements.md` — 4 KB / 54 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 2.2 |
-| `## 2. Non-functional requirements` | 30 | 0.8 |
-| `## 3. Users` | 39 | 0.3 |
-| `## 4. Rules` | 47 | 0.4 |
+| `## 1. Functional requirements` | 16 | 2.5 |
+| `## 2. Non-functional requirements` | 31 | 0.8 |
+| `## 3. Users` | 40 | 0.3 |
+| `## 4. Rules` | 48 | 0.4 |
 
-### `docs/high-level-design.md` — 7 KB / 105 lines
+### `docs/high-level-design.md` — 8 KB / 114 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Layers` | 16 | 1.1 |
+| `## 1. Layers` | 16 | 1.2 |
 | `## 2. Boot chain` | 29 | 1.0 |
 | `## 3. Kernel contract (INV-07)` | 39 | 1.0 |
 | `## 4. Console driver` | 49 | 0.3 |
@@ -89,19 +89,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Host build (Windows-first)` | 83 | 0.3 |
 | `## 8. Decided by ADR-0002` | 87 | 0.5 |
 | `## 9. Decided by ADR-0006` | 95 | 0.7 |
+| `## 10. Decided by ADR-0008` | 106 | 0.9 |
 
-### `docs/testing.md` — 4 KB / 79 lines
+### `docs/testing.md` — 5 KB / 80 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 0.9 |
-| `## 4. External dependencies` | 57 | 0.3 |
-| `## 5. Golden policy` | 61 | 0.3 |
-| `## 6. Test data` | 65 | 0.1 |
-| `## 7. Forbidden practices` | 69 | 0.2 |
-| `## 8. Reporting` | 76 | 0.2 |
+| `## 3. Tests` | 47 | 1.3 |
+| `## 4. External dependencies` | 58 | 0.3 |
+| `## 5. Golden policy` | 62 | 0.3 |
+| `## 6. Test data` | 66 | 0.1 |
+| `## 7. Forbidden practices` | 70 | 0.2 |
+| `## 8. Reporting` | 77 | 0.2 |
 
 ### `docs/operations.md` — 3 KB / 75 lines
 
@@ -124,11 +125,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.3 |
 
-### `docs/traceability.md` — 3 KB / 35 lines
+### `docs/traceability.md` — 3 KB / 36 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 32 | 0.4 |
+| `## Gaps` | 33 | 0.5 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -154,15 +155,15 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 4 KB / 67 lines
+### `docs/plan/roadmap.md` — 5 KB / 68 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Phase P1 — Foundation (complete)` | 16 | 0.7 |
 | `## 2. Phase P2 — First bootable kernel (complete)` | 26 | 1.1 |
 | `## 3. Phase P3 — Hardening (planned)` | 39 | 0.7 |
-| `## 4. Phase P4 — Filesystem (complete)` | 49 | 1.1 |
-| `## 5. Sequencing rules` | 61 | 0.3 |
+| `## 4. Phase P4 — Filesystem (complete)` | 49 | 1.4 |
+| `## 5. Sequencing rules` | 62 | 0.3 |
 
 ### `docs/plan/risks.md` — 2 KB / 31 lines
 

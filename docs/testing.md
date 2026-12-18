@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -48,9 +48,10 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 
 | Test | Covers |
 | --- | --- |
-| Boot smoke test | `tools/build_os.py` boots `atalanta-floppy.img` in Bochs and drives the shell over COM1 in five independent rounds: long-mode banner, shell CLI (`help`/`info`/`mem`/`echo`/`halt`), panic protocol assertion, PMM self-test and VMM self-test |
+| Boot smoke test | `tools/build_os.py` boots `atalanta-floppy.img` in Bochs and drives the shell over COM1 in six independent rounds: long-mode banner + shell CLI (`help`/`info`/`mem`/`echo`/`halt`), `#UD` panic, `#PF` panic, PMM self-test, VMM self-test and the FAT32 read + write round |
+| FAT32 read/write tests | The FAT32 round asserts the mount banner, `ls`/`cat` of the pre-seeded `HELLO.TXT`, a missing file (`cat: file not found`), and the minimal write path: `echo <text> > /WRITE.TXT` reports `write ok`, `ls` lists `WRITE.TXT`, `cat` reads it back, and a second redirect reports `write: file exists` |
 | Panic contract tests | Boot 2/3 of the smoke test assert the ADR-0004 fields in order: a `PANIC code=<vec> desc=<name>` first line, the 15-GPR dump, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` only for `#PF` (`code=6 desc=#UD` for `ud`; `code=14 desc=#PF cr2=0xDEADBEEF` for `pf`) |
-| Build determinism | `pack_image` writes a fixed 10 MiB layout (MBR@LBA0, loader@LBA1–4, PE64@LBA5+); identical sources produce a byte-identical image |
+| Build determinism | `pack_floppy` + `fat32_format.format_fat32()` write two fixed images — a 1.44 MiB boot floppy and a 64 MiB FAT32 root — byte-identical across identical sources (INV-08) |
 
 The build driver prints `N passed, M failed`; a non-zero exit code means failure. New behavior needs at least one normal-path and one error-path case.
 

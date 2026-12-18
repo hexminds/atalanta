@@ -538,6 +538,10 @@ def main() -> int:
             (b"cat /HELLO.TXT\n", "Hello Atalanta FAT32!", 3.0),
             (b"cat /hello.txt\n", "cat: file not found", 3.0),
             (b"cat /MISSING.TXT\n", "cat: file not found", 3.0),
+            (b"echo hello-write > /WRITE.TXT\n", "write ok", 3.0),
+            (b"ls /\n", "WRITE.TXT", 3.0),
+            (b"cat /WRITE.TXT\n", "hello-write", 3.0),
+            (b"echo again > /WRITE.TXT\n", "write: file exists", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("fat32_mount", "Mounted read-only FAT32 volume at /" in serial_fat,
@@ -547,6 +551,10 @@ def main() -> int:
               f"serial={serial_fat[:400]!r}")
         check("fat32_cat",
               "Hello Atalanta FAT32!" in serial_fat and "cat: file not found" in serial_fat,
+              f"serial={serial_fat[:400]!r}")
+        check("fat32_write",
+              "write ok" in serial_fat and "WRITE.TXT" in serial_fat
+              and "hello-write" in serial_fat and "write: file exists" in serial_fat,
               f"serial={serial_fat[:400]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")

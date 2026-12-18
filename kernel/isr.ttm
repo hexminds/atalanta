@@ -7,6 +7,7 @@ section .text
 
 global lidt_load
 global outb
+global outw
 global inb
 global inw
 global cpu_sti
@@ -35,6 +36,13 @@ outb:
     mov al, dl
     mov dx, cx
     out dx, al
+    ret
+
+// void outw(u16 port, u16 val) -- RCX = port, RDX = val
+outw:
+    mov ax, dx
+    mov dx, cx
+    out dx, ax
     ret
 
 // u8 inb(u16 port) -- RCX = port, returns AL

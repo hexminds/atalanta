@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.8
+version: 0.9
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -133,3 +133,16 @@ source_of_truth: true
 - Added `tools/fat32_format.py`, a deterministic Python-stdlib 64 MiB FAT32 formatter (fixed geometry and a pre-seeded `HELLO.TXT`), and extended `tools/build_os.py` to pack two images (`atalanta.img` floppy + `root.img` FAT32), boot Bochs with `floppya` + `ata0-master` (`boot: floppy`) and run a per-boot `root.img` copy to avoid the Bochs image-lock panic.
 
 **Verification**: `python tools/build_os.py` reports 11 passed / 0 failed — the existing 8 checks plus `fat32_mount` (volume mounted at `/`), `fat32_list` (`ls` lists `HELLO.TXT`) and `fat32_cat` (`cat /HELLO.TXT` returns `Hello Atalanta FAT32!` and a missing file returns `cat: file not found`).
+
+## 2026-12-18 — P4 shell output redirection + minimal FAT32 write (TC-008 / ADR-0008)
+
+**Scope**: add `echo <text> > /NAME` — stdout capture plus the smallest FAT32 write path.
+
+- Accepted ADR-0008 (L2): capture a command's stdout into a 4096-byte buffer and create a single-cluster file on the FAT32 volume; overwrite/delete/LFN/subdirectories/multi-cluster/append/`|` stay deferred.
+- Added the `outw` port primitive to `kernel/isr.ttm` and `ata_write_sector` (ATA `WRITE SECTORS` `0x30`, LBA28, 16-bit data) to `kernel/kernel.mtm`.
+- Added the FAT32 minimal create path in `kernel/kernel.mtm`: `fat32_alloc_cluster`, `fat32_write_fat_entry` (both FAT copies, top-4 entry bits preserved), `fat32_find_free_dir_entry`, `fat32_write_dir_entry` and `fat32_create_file` (single cluster, 8.3 entry, attr `0x20`).
+- Made `kputc` capture-aware (`g_capture`/`g_capture_buf`/`g_capture_len`) and cleared capture at the top of `isr_dispatch`; split `shell_exec` into `shell_exec_body` plus `>` redirection parsing.
+- Extended `tools/build_os.py` with the write steps (`echo hello-write > /WRITE.TXT`, `ls /`, `cat /WRITE.TXT`, `echo again > /WRITE.TXT`) and a `fat32_write` check.
+- Updated `requirements.md` (FR-10), `traceability.md`, `high-level-design.md` §1/§6/§10, `glossary.md`, `roadmap.md` and `testing.md`.
+
+**Verification**: `python tools/build_os.py` reports 12 passed / 0 failed — the existing 11 checks plus `fat32_write` (`write ok`, `WRITE.TXT` listed, `cat` returns `hello-write`, and a second redirect returns `write: file exists`); the document gates re-run.

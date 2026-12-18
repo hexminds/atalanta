@@ -1,7 +1,7 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -26,6 +26,7 @@ source_of_truth: true
 | FR-07 | Every yellow-zone change is authorized by a task card and recorded by a session handoff; defects are recorded in the bug ledger. | `.ai/` contains the card and handoff for the change; the gates verify the indexes. | Implemented |
 | FR-08 | The kernel provides an ATA PIO block device driver that reads 512-byte sectors from the ATA primary master (LBA28, polled, no IRQ). | The boot smoke test mounts the `ata0-master` FAT32 volume and reads a known file from it, exercising a sector read. | Implemented |
 | FR-09 | The kernel parses a full-disk FAT32 volume and exposes it read-only through a single-mount VFS at `/` that lists a directory and reads a file. | A FAT32 smoke test lists `/` and reads a known file (`/HELLO.TXT`) with the expected bytes. | Implemented |
+| FR-10 | The shell redirects a command's stdout to a new file on the FAT32 volume (`echo <text> > /NAME`) using a minimal single-cluster write path (create only, no overwrite/delete). | The FAT32 smoke test redirects `echo` output to a new file and reads it back with `cat` in the same boot; a second redirect to the same name reports `write: file exists`. | Implemented |
 
 ## 2. Non-functional requirements
 

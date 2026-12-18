@@ -4,6 +4,7 @@ extern function lidt_load(idtr: pointer(byte)): void;
 extern function outb(port: u16, val: u8): void;
 extern function inb(port: u16): u8;
 extern function inw(port: u16): u16;
+extern function outw(port: u16, val: u16): void;
 extern function cpu_sti(): void;
 extern function cpu_cli(): void;
 extern function cpu_hlt(): void;
@@ -62,6 +63,17 @@ let g_fat32_first_data_sector: u32 = 0;
 let g_fat32_file_size: u32 = 0;
 // 8.3 encoded lookup target for `cat` (space-padded, not NUL-terminated).
 let g_fat32_target: u8[11];
+// Free directory entry located by fat32_find_free_dir_entry (sector LBA + offset).
+let g_fat32_free_dir_lba: u32 = 0;
+let g_fat32_free_dir_off: i32 = 0;
+
+// ---- Shell output capture (ADR-0008 / FR-10) ----
+// When g_capture is 1, kputc accumulates bytes here instead of the console.
+// 4096 bytes matches one FAT32 cluster (8 sectors), so a single-cluster write
+// never overflows.
+let g_capture: i32 = 0;
+let g_capture_buf: u8[4096];
+let g_capture_len: i32 = 0;
 
 // ---- Panic report (ADR-0004): stable code table, vector -> description ----
 // Table-driven (INV-03). Index is the x86 exception vector; every entry is a
@@ -177,7 +189,16 @@ function vga_putc(ch: u8): void {
 }
 
 // ---- Unified Console Output ----
+// When capture is active (shell `>` redirection), bytes go to g_capture_buf
+// instead of the console; the shell flushes them to the FAT32 file afterwards.
 function kputc(ch: u8): void {
+    if (g_capture != 0) {
+        if (g_capture_len < 4096) {
+            g_capture_buf[g_capture_len] = ch;
+            g_capture_len = g_capture_len + 1;
+        }
+        return;
+    }
     serial_putc(ch);
     vga_putc(ch);
 }
@@ -285,6 +306,7 @@ function panic_desc_init(): void {
 
 // ADR-0004 panic report protocol: one field per line, fixed order.
 export function isr_dispatch(frame: pointer(InterruptFrame)): void {
+    g_capture = 0;
     kputs("PANIC code=");
     kput_u64(frame.vec);
     kputs(" desc=");
@@ -785,6 +807,54 @@ function ata_read_sector(lba: u32, buf: pointer(u8)): void {
     panic_storage(cast(u64, 0x80), "ATA DRQ timeout");
 }
 
+function ata_write_sector(lba: u32, buf: pointer(u8)): void {
+    if (ata_wait_not_busy() == 0) {
+        panic_storage(cast(u64, 0x80), "ATA not-busy timeout");
+        return;
+    }
+    let drv: i32 = 0xE0 | cast(i32, (lba >> cast(u32, 24)) & cast(u32, 0x0F));
+    outb(cast(u16, 0x1F6), cast(u8, drv));
+    outb(cast(u16, 0x1F2), cast(u8, 1));
+    outb(cast(u16, 0x1F3), cast(u8, lba & cast(u32, 0xFF)));
+    outb(cast(u16, 0x1F4), cast(u8, (lba >> cast(u32, 8)) & cast(u32, 0xFF)));
+    outb(cast(u16, 0x1F5), cast(u8, (lba >> cast(u32, 16)) & cast(u32, 0xFF)));
+    outb(cast(u16, 0x1F7), cast(u8, 0x30));
+
+    let spins: i32 = 0;
+    while (spins < 100000) {
+        let st: u8 = inb(cast(u16, 0x1F7));
+        if ((cast(i32, st) & 0x01) != 0) {
+            panic_storage(cast(u64, 0x80), "ATA write error");
+            return;
+        }
+        if ((cast(i32, st) & 0x08) != 0) {
+            let i: i32 = 0;
+            while (i < 256) {
+                let lo: u32 = cast(u32, dereference(buf + i * 2));
+                let hi: u32 = cast(u32, dereference(buf + i * 2 + 1));
+                outw(cast(u16, 0x1F0), cast(u16, lo | (hi << cast(u32, 8))));
+                i = i + 1;
+            }
+            // Wait for the drive to finish flushing the sector.
+            let flush: i32 = 0;
+            while (flush < 100000) {
+                let st2: u8 = inb(cast(u16, 0x1F7));
+                if ((cast(i32, st2) & 0x01) != 0) {
+                    panic_storage(cast(u64, 0x80), "ATA write error");
+                    return;
+                }
+                if ((cast(i32, st2) & 0x80) == 0) {
+                    break;
+                }
+                flush = flush + 1;
+            }
+            return;
+        }
+        spins = spins + 1;
+    }
+    panic_storage(cast(u64, 0x80), "ATA DRQ timeout");
+}
+
 // ---- FAT32 volume parser (FR-09) ----
 // Read-only single-volume parser. All multi-byte fields are little-endian.
 
@@ -800,6 +870,18 @@ function read_u32_le(buf: pointer(u8), off: i32): u32 {
     let b2: u32 = cast(u32, dereference(buf + off + 2));
     let b3: u32 = cast(u32, dereference(buf + off + 3));
     return b0 | (b1 << cast(u32, 8)) | (b2 << cast(u32, 16)) | (b3 << cast(u32, 24));
+}
+
+function write_u16_le(buf: pointer(u8), off: i32, val: u32): void {
+    dereference(buf + off) = cast(u8, val & cast(u32, 0xFF));
+    dereference(buf + off + 1) = cast(u8, (val >> cast(u32, 8)) & cast(u32, 0xFF));
+}
+
+function write_u32_le(buf: pointer(u8), off: i32, val: u32): void {
+    dereference(buf + off) = cast(u8, val & cast(u32, 0xFF));
+    dereference(buf + off + 1) = cast(u8, (val >> cast(u32, 8)) & cast(u32, 0xFF));
+    dereference(buf + off + 2) = cast(u8, (val >> cast(u32, 16)) & cast(u32, 0xFF));
+    dereference(buf + off + 3) = cast(u8, (val >> cast(u32, 24)) & cast(u32, 0xFF));
 }
 
 function fat32_cluster_lba(cluster: u32): u32 {
@@ -1009,6 +1091,141 @@ function vfs_cat(cluster: u32, size: u32): void {
     kputs("\n");
 }
 
+// ---- Minimal FAT32 write path (ADR-0008 / FR-10): create a new file ----
+// Single-cluster create only. The volume stays structurally read-only for
+// everything else (no overwrite, delete, LFN, subdirectories, multi-cluster).
+
+function fat32_alloc_cluster(): u32 {
+    let entries_per_sector: u32 = cast(u32, 512) / cast(u32, 4);
+    let total_entries: u32 = g_fat32_sectors_per_fat * entries_per_sector;
+    let cluster: u32 = cast(u32, 2);
+    while (cluster < total_entries) {
+        let byte_off: u32 = cluster * cast(u32, 4);
+        let fat_idx: u32 = byte_off / cast(u32, 512);
+        let ent_off: u32 = byte_off - fat_idx * cast(u32, 512);
+        let fat_lba: u32 = g_fat32_reserved_sectors + fat_idx;
+        ata_read_sector(fat_lba, cast(pointer(u8), address(g_ata_buf[0])));
+        let val: u32 = read_u32_le(cast(pointer(u8), address(g_ata_buf[0])), cast(i32, ent_off)) & cast(u32, 0x0FFFFFFF);
+        if (val == cast(u32, 0)) {
+            return cluster;
+        }
+        cluster = cluster + cast(u32, 1);
+    }
+    return cast(u32, 0);
+}
+
+function fat32_write_fat_entry(cluster: u32, value: u32): void {
+    let byte_off: u32 = cluster * cast(u32, 4);
+    let fat_idx: u32 = byte_off / cast(u32, 512);
+    let ent_off: u32 = byte_off - fat_idx * cast(u32, 512);
+    let value_mask: u32 = value & cast(u32, 0x0FFFFFFF);
+    let hi_mask: u32 = cast(u32, 0x0F) << cast(u32, 28);
+
+    // FAT copy #1
+    let fat1_lba: u32 = g_fat32_reserved_sectors + fat_idx;
+    ata_read_sector(fat1_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    let old1: u32 = read_u32_le(cast(pointer(u8), address(g_ata_buf[0])), cast(i32, ent_off));
+    write_u32_le(cast(pointer(u8), address(g_ata_buf[0])), cast(i32, ent_off), (old1 & hi_mask) | value_mask);
+    ata_write_sector(fat1_lba, cast(pointer(u8), address(g_ata_buf[0])));
+
+    // FAT copy #2
+    let fat2_lba: u32 = g_fat32_reserved_sectors + g_fat32_sectors_per_fat + fat_idx;
+    ata_read_sector(fat2_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    let old2: u32 = read_u32_le(cast(pointer(u8), address(g_ata_buf[0])), cast(i32, ent_off));
+    write_u32_le(cast(pointer(u8), address(g_ata_buf[0])), cast(i32, ent_off), (old2 & hi_mask) | value_mask);
+    ata_write_sector(fat2_lba, cast(pointer(u8), address(g_ata_buf[0])));
+}
+
+function fat32_find_free_dir_entry(): i32 {
+    let cluster: u32 = g_fat32_root_cluster;
+    let done: i32 = 0;
+    while (done == 0) {
+        if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
+        let lba: u32 = fat32_cluster_lba(cluster);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster && done == 0) {
+            ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let e: i32 = 0;
+            while (e < 16 && done == 0) {
+                let off: i32 = e * 32;
+                let first: u8 = dereference(buf + off);
+                if (first == cast(u8, 0) || first == cast(u8, 0xE5)) {
+                    g_fat32_free_dir_lba = lba + s;
+                    g_fat32_free_dir_off = off;
+                    return 1;
+                }
+                e = e + 1;
+            }
+            s = s + 1;
+        }
+        if (done == 0) {
+            cluster = fat32_next_cluster(cluster);
+        }
+    }
+    return 0;
+}
+
+function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster: u32, size: u32): void {
+    ata_read_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
+    let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+    let i: i32 = 0;
+    while (i < 11) {
+        dereference(buf + off + i) = dereference(name11 + i);
+        i = i + 1;
+    }
+    dereference(buf + off + 11) = cast(u8, 0x20); // archive attribute
+    let j: i32 = 12;
+    while (j < 20) {
+        dereference(buf + off + j) = cast(u8, 0);
+        j = j + 1;
+    }
+    write_u16_le(buf, off + 20, (cluster >> cast(u32, 16)) & cast(u32, 0xFFFF));
+    let k: i32 = 22;
+    while (k < 26) {
+        dereference(buf + off + k) = cast(u8, 0);
+        k = k + 1;
+    }
+    write_u16_le(buf, off + 26, cluster & cast(u32, 0xFFFF));
+    write_u32_le(buf, off + 28, size);
+    ata_write_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
+}
+
+function fat32_create_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+    if (fat32_find(name11) != cast(u32, 0)) {
+        return 0;
+    }
+    let clu: u32 = fat32_alloc_cluster();
+    if (clu == cast(u32, 0)) {
+        return 0;
+    }
+    fat32_write_fat_entry(clu, cast(u32, 0x0FFFFFF8));
+
+    let lba: u32 = fat32_cluster_lba(clu);
+    let s: u32 = 0;
+    while (s < g_fat32_sectors_per_cluster) {
+        let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+        let i: i32 = 0;
+        while (i < 512) {
+            let src_off: u32 = s * cast(u32, 512) + cast(u32, i);
+            if (src_off < size) {
+                dereference(buf + i) = dereference(content + cast(i32, src_off));
+            } else {
+                dereference(buf + i) = cast(u8, 0);
+            }
+            i = i + 1;
+        }
+        ata_write_sector(lba + s, buf);
+        s = s + 1;
+    }
+
+    if (fat32_find_free_dir_entry() == 0) {
+        return 0;
+    }
+    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, clu, size);
+    return 1;
+}
+
 function cmd_cat(): void {
     let start: i32 = 4;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
@@ -1121,6 +1338,66 @@ function shell_exec(): void {
     while (g_cmd_len > 0 && g_cmd[g_cmd_len - 1] == 32) {
         g_cmd_len = g_cmd_len - 1;
     }
+    if (g_cmd_len == 0) { return; }
+
+    // Locate the `>` redirection operator (62 = '>').
+    let gt: i32 = -1;
+    let i: i32 = 0;
+    while (i < g_cmd_len) {
+        if (g_cmd[i] == 62) {
+            gt = i;
+            break;
+        }
+        i = i + 1;
+    }
+    if (gt < 0) {
+        shell_exec_body();
+        return;
+    }
+
+    let cmd_end: i32 = gt;
+    while (cmd_end > 0 && g_cmd[cmd_end - 1] == 32) {
+        cmd_end = cmd_end - 1;
+    }
+    let path_start: i32 = gt + 1;
+    while (path_start < g_cmd_len && g_cmd[path_start] == 32) {
+        path_start = path_start + 1;
+    }
+    let path_len: i32 = g_cmd_len - path_start;
+    if (cmd_end == 0) {
+        kputs("redirect: missing command\n");
+        return;
+    }
+    if (path_len == 0) {
+        kputs("redirect: missing path\n");
+        return;
+    }
+    if (g_cmd[path_start] == 47) {
+        path_start = path_start + 1;
+        path_len = g_cmd_len - path_start;
+    }
+    if (path_len == 0) {
+        kputs("redirect: missing path\n");
+        return;
+    }
+
+    let saved_len: i32 = g_cmd_len;
+    g_cmd_len = cmd_end;
+    g_capture = 1;
+    g_capture_len = 0;
+    shell_exec_body();
+    g_capture = 0;
+    g_cmd_len = saved_len;
+
+    fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + path_start, path_len, cast(pointer(u8), address(g_fat32_target[0])));
+    if (fat32_create_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len)) != 0) {
+        kputs("write ok\n");
+    } else {
+        kputs("write: file exists\n");
+    }
+}
+
+function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
         kputs("Commands: help clear echo mem info halt reboot ud pf pmmtest vmmtest ls cat\n");

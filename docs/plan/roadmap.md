@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -48,13 +48,14 @@ Exit criteria for P2: requirements, design, the ADR, tests and documentation are
 
 ## 4. Phase P4 — Filesystem (complete)
 
-Implemented per ADR-0006, which splits the boot medium from the data medium: a raw 1.44 MiB boot floppy plus a full-disk FAT32 data disk mounted read-only at `/`. Evidence is recorded in TC-006 and [`../development-log.md`](../development-log.md); the acceptance cells below are met by `tools/build_os.py`.
+Implemented per ADR-0006 (read) and ADR-0008 (minimal single-cluster write), which split the boot medium from the data medium: a raw 1.44 MiB boot floppy plus a full-disk FAT32 data disk mounted at `/`. Evidence is recorded in TC-006, TC-008 and [`../development-log.md`](../development-log.md); the acceptance cells below are met by `tools/build_os.py`.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
 | P4.1 | Floppy boot + separate full-disk FAT32 data disk (superfloppy) | L2 | Bochs boots `floppya` with `ata0-master` attached (`fat32_mount` check) |
 | P4.2 | ATA PIO block driver (LBA28, polled, no IRQ14) | L2 | The kernel reads the FAT32 volume off `ata0-master` (`fat32_mount` check) |
 | P4.3 | Read-only FAT32 driver + single-mount VFS at `/` with `ls`/`cat` | L2 | `ls /` lists `HELLO.TXT` and `cat /HELLO.TXT` returns the expected bytes (`fat32_list`/`fat32_cat` checks) |
+| P4.4 | Minimal FAT32 write + shell `>` redirection (`echo <text> > /NAME`) | L2 | A redirect creates a single-cluster file that `ls` lists and `cat` reads back; a second redirect to the same name reports `write: file exists` (`fat32_write` check) |
 
 Exit criteria for P4: requirements, design, the ADR, tests and documentation are all updated in the same batch; the two-image build is deterministic (INV-08); and the boot smoke test passes under Bochs. All are met.
 

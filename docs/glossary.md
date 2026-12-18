@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -48,6 +48,8 @@ source_of_truth: true
 | **Boot image** | The deterministic, byte-identical output `atalanta-floppy.img` produced from source | "binary", "ROM" |
 | **Panic** | A fatal, deliberately encoded stop that prints a source location and a stable code | "crash", "hang" |
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
+| **Stdout** | The console output stream of a command; `>` redirects it into a capture buffer | "screen output", "console echo" |
+| **Output capture** | The `kputc` branch that accumulates bytes into a 4096-byte buffer while redirection is active | "pipe buffer", "tee" |
 
 ## 4. Storage and filesystem terms
 
@@ -56,7 +58,9 @@ source_of_truth: true
 | **Boot medium** | The 1.44 MB raw floppy that carries the boot chain and the kernel; not FAT12-formatted | "boot disk", "system floppy" |
 | **Data medium** | The 64 MB full-disk FAT32 volume mounted at the path root `/` | "data disk" (when contrasting with the boot floppy), "drive" |
 | **Block device driver** | The kernel module that reads/writes 512-byte sectors from the ATA primary master via PIO | "disk driver", "IDE driver" |
-| **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters) and reads files | "filesystem module", "fs layer" |
+| **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters), reads files and creates a single-cluster file | "filesystem module", "fs layer" |
+| **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new file on the FAT32 volume | "pipe to file", "append" |
+| **Single-cluster file** | A file written by the minimal create path, capped at one cluster (4096 bytes); no overwrite/delete/multi-cluster | "big file", "streamed file" |
 | **VFS** | The single-mount layer that maps the FAT32 root directory to the path root `/`; a naming convention, not POSIX | "path layer", "mount manager" |
 | **Mount** | The one mapping of the FAT32 root directory to `/`; there is exactly one | "attach", "assign drive letter" |
 | **Root directory** | The FAT32 root directory, stored at the root cluster (cluster 2) | "top folder", "C:\" |
