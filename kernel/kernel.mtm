@@ -47,6 +47,11 @@ let g_pmm_next_hint: u64 = 0;
 let g_pmm_mask: u8[8];
 let g_pmm_not_mask: u8[8];
 
+// ---- Panic report (ADR-0004): stable code table, vector -> description ----
+// Table-driven (INV-03). Index is the x86 exception vector; every entry is a
+// NUL-terminated string so isr_dispatch can print it without a null check.
+let g_panic_desc: pointer(u8)[32];
+
 // ---- Serial COM1 (0x3F8) + Bochs Debug Port (0xE9) ----
 function serial_init(): void {
     outb(cast(u16, 0x3F9), cast(u8, 0x00)); // Disable interrupts
@@ -248,23 +253,54 @@ struct InterruptFrame {
     rflags: u64;
 }
 
-export function isr_dispatch(frame: pointer(InterruptFrame)): void {
-    kputs("EXC vec=");
-    kput_u64(frame.vec);
-    kputs(" err=");
-    kput_u64(frame.err);
-    kputs(" rip=");
-    kput_hex(frame.rip);
-    kputs(" cs=");
-    kput_hex(frame.cs);
-    kputs(" rflags=");
-    kput_hex(frame.rflags);
-    kputs("\n");
-    if (frame.vec == cast(u64, 14)) {
-        kputs("PF cr2=");
-        kput_hex(read_cr2());
-        kputs("\n");
+// Stable panic-code table (INV-03): every vector maps to a printable name,
+// defaulting to "?" so isr_dispatch never dereferences a null description.
+function panic_desc_init(): void {
+    let i: i32 = 0;
+    while (i < 32) {
+        g_panic_desc[i] = "?";
+        i = i + 1;
     }
+    g_panic_desc[0] = "#DE";
+    g_panic_desc[6] = "#UD";
+    g_panic_desc[13] = "#GP";
+    g_panic_desc[14] = "#PF";
+}
+
+// ADR-0004 panic report protocol: one field per line, fixed order.
+export function isr_dispatch(frame: pointer(InterruptFrame)): void {
+    kputs("PANIC code=");
+    kput_u64(frame.vec);
+    kputs(" desc=");
+    kputs(g_panic_desc[cast(i32, frame.vec)]);
+    kputs("\n");
+
+    kputs("r15="); kput_hex(frame.r15); kputs("\n");
+    kputs("r14="); kput_hex(frame.r14); kputs("\n");
+    kputs("r13="); kput_hex(frame.r13); kputs("\n");
+    kputs("r12="); kput_hex(frame.r12); kputs("\n");
+    kputs("r11="); kput_hex(frame.r11); kputs("\n");
+    kputs("r10="); kput_hex(frame.r10); kputs("\n");
+    kputs("r9="); kput_hex(frame.r9); kputs("\n");
+    kputs("r8="); kput_hex(frame.r8); kputs("\n");
+    kputs("rbp="); kput_hex(frame.rbp); kputs("\n");
+    kputs("rdi="); kput_hex(frame.rdi); kputs("\n");
+    kputs("rsi="); kput_hex(frame.rsi); kputs("\n");
+    kputs("rdx="); kput_hex(frame.rdx); kputs("\n");
+    kputs("rcx="); kput_hex(frame.rcx); kputs("\n");
+    kputs("rbx="); kput_hex(frame.rbx); kputs("\n");
+    kputs("rax="); kput_hex(frame.rax); kputs("\n");
+
+    kputs("vec="); kput_hex(frame.vec); kputs("\n");
+    kputs("err="); kput_hex(frame.err); kputs("\n");
+    kputs("rip="); kput_hex(frame.rip); kputs("\n");
+    kputs("cs="); kput_hex(frame.cs); kputs("\n");
+    kputs("rflags="); kput_hex(frame.rflags); kputs("\n");
+
+    if (frame.vec == cast(u64, 14)) {
+        kputs("cr2="); kput_hex(read_cr2()); kputs("\n");
+    }
+
     kputs("Fatal exception: kernel halted.\n");
     cpu_halt_loop();
 }
@@ -826,6 +862,7 @@ function kernel_main(boot_info: pointer(byte)): void {
     vga_clear();
     pic_init();
     idt_init();
+    panic_desc_init();
     cpu_sti();
 
     kputs("Matum x64 OS booted in 64-bit Long Mode!\n");

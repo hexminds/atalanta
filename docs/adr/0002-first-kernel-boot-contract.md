@@ -1,7 +1,7 @@
 ---
 title: First kernel boot contract (x86-64 long mode, Bochs)
 adr_id: ADR-0002
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -29,7 +29,7 @@ The kernel is a **64-bit long-mode kernel** whose boot chain is `MBR → Stage2 
    | --- | --- | --- |
    | 0 | MBR (real mode, `0x7C00`) | 1 sector (510 bytes + `0xAA55`) |
    | 1–4 | Stage2 loader (`0x7E00`) | 4 sectors (2048 bytes) |
-   | 5+ | PE64 kernel image (`0x10000`, remapped to `0x100000`) | 64 sectors (32 KiB) |
+   | 5+ | PE64 kernel image (`0x10000`, remapped to `0x100000`) | 128 sectors (64 KiB) |
 
    The MBR uses `int 0x13` `AH=0x42` (LBA extended read) and jumps to `0x0000:0x7E00`. The loader is loaded at `0x7E00`; the PE64 kernel is loaded at physical `0x10000` and its sections are copied to image base `0x100000`.
 
@@ -58,7 +58,7 @@ Negative and accepted trade-offs:
 
 - Long mode requires the loader to build page tables before the kernel runs; this is more bootloader code than a real-mode handoff would need. Accepted because the kernel already targets x86-64.
 - Bochs is a test-time external tool; a machine without it runs build-only and reports SKIP, never a false pass.
-- The PE64 load limit of 64 sectors (32 KiB) caps the initial kernel size; the loader or the image layout must grow before that becomes a real limit.
+- The PE64 load limit of 128 sectors (64 KiB) caps the initial kernel size; the loader or the image layout must grow before that becomes a real limit.
 
 Obligations created by this decision:
 
@@ -77,4 +77,4 @@ Obligations created by this decision:
 
 ## 5. Review triggers
 
-Revisit when the kernel outgrows the 32 KiB PE64 load window, when a second architecture is added, or when the boot smoke test no longer runs deterministically under Bochs.
+Revisit when the kernel outgrows the 64 KiB PE64 load window, when a second architecture is added, or when the boot smoke test no longer runs deterministically under Bochs.

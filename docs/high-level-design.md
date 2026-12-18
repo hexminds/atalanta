@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -38,7 +38,7 @@ The exact sector layout and addressing mode are fixed by ADR-0002 and stated in 
 | --- | --- |
 | Entry | The kernel exposes one documented entry symbol `kernel_main`; the loader calls it via the Win64 ABI with the boot-info pointer in `RCX`. |
 | Handoff state | Long mode, identity-mapped 0–16 MiB, `RSP = 0x200000`, code selector `0x18`, data selector `0x10`; boot-info at physical `0x5000` (`e820_count` at offset 0, `reserved` at offset 4, E820 entries from offset 8). |
-| Panic | A fatal fault stops the machine and prints a panic with a source location and a stable code (INV-06). |
+| Panic | A fatal fault stops the machine and prints the ADR-0004 protocol over COM1: a `PANIC code=<vec> desc=<name>` line, the 15 GPRs, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`; the source location is `RIP` for now (INV-06). |
 | Console | The kernel owns the VGA text console; only the console driver writes video memory. |
 
 ## 4. Console driver

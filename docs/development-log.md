@@ -1,7 +1,7 @@
 ---
 title: Development Log
 doc_id: LOG
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -98,3 +98,14 @@ source_of_truth: true
 - `.ai/bug-log.md` NFR-04 limitation still said "in progress"; updated to "deferred, Windows host done".
 
 **Verification**: `doc_version.py --check` (2 documents bumped), `check_docs.py` and `check_context_budget.py` all pass.
+
+## 2026-12-18 — P3 boot-time panic protocol (TC-004 / ADR-0004)
+
+**Scope**: implement the stable boot-time panic report protocol per ADR-0004.
+
+- Rewrote `kernel/kernel.mtm` `isr_dispatch` to emit the ADR-0004 protocol: a `PANIC code=<vec> desc=<name>` first line with a table-driven vector→description map (`g_panic_desc`/`panic_desc_init`, INV-03), the full 15-GPR dump, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`.
+- Updated the Boot 2/3 smoke assertions in `tools/build_os.py` to the new fields (`code=6 desc=#UD`, `code=14 desc=#PF cr2=0xDEADBEEF`) and moved Boot 2's read marker to `desc=#UD` so the whole protocol line is captured.
+- Enlarged the MBR kernel load window 64→128 sectors (32 KiB→64 KiB) in `boot/mbr.ttm` because the PE64 kernel outgrew 32 KiB, and bumped ADR-0002 to 0.2 to match the boot contract.
+- Documented the protocol in `testing.md` (panic contract tests) and `high-level-design.md` (kernel contract).
+
+**Verification**: `python tools/build_os.py` reports 8 passed / 0 failed, with Boot 2/3 asserting the new panic fields.

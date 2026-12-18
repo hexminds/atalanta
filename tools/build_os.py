@@ -407,13 +407,15 @@ def main() -> int:
 
         # Boot 2: #UD exception via 'ud'.
         os_ud = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_ud.img")
-        serial_ud, _, _ = boot_and_drive(tmp, os_ud, [(b"ud\n", "vec=6", 3.0)])
-        check("exception_ud", "vec=6" in serial_ud, f"serial={serial_ud[:300]!r}")
+        serial_ud, _, _ = boot_and_drive(tmp, os_ud, [(b"ud\n", "desc=#UD", 3.0)])
+        check("exception_ud", "code=6" in serial_ud and "desc=#UD" in serial_ud,
+              f"serial={serial_ud[:300]!r}")
 
         # Boot 3: #PF exception via 'pf'.
         os_pf = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_pf.img")
         serial_pf, _, _ = boot_and_drive(tmp, os_pf, [(b"pf\n", "cr2=0xDEADBEEF", 3.0)])
-        check("exception_pf", "vec=14" in serial_pf and "cr2=0xDEADBEEF" in serial_pf,
+        check("exception_pf",
+              "code=14" in serial_pf and "desc=#PF" in serial_pf and "cr2=0xDEADBEEF" in serial_pf,
               f"serial={serial_pf[:300]!r}")
 
         # Boot 4: PMM self-test via 'pmmtest'.
@@ -423,9 +425,9 @@ def main() -> int:
 
         # Boot 5: VMM self-test via 'vmmtest'.
         os_vmm = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_vmm.img")
-        serial_vmm, _, _ = boot_and_drive(tmp, os_vmm, [(b"vmmtest\n", "PF cr2=0x20000000", 5.0)])
+        serial_vmm, _, _ = boot_and_drive(tmp, os_vmm, [(b"vmmtest\n", "cr2=0x20000000", 5.0)])
         check("vmm_self_test",
-              "VMM map/verify: OK" in serial_vmm and "PF cr2=0x20000000" in serial_vmm,
+              "VMM map/verify: OK" in serial_vmm and "cr2=0x20000000" in serial_vmm,
               f"serial={serial_vmm[:300]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")

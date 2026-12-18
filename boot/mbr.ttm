@@ -1,5 +1,5 @@
 // boot/mbr.ttm — 16-bit MBR bootloader (LBA 0, loaded at 0x7C00)
-// Loads Stage 2 (loader.bin, LBA 1..4 -> 0x7E00) and Kernel PE64 (LBA 5..68 -> 0x10000)
+// Loads Stage 2 (loader.bin, LBA 1..4 -> 0x7E00) and Kernel PE64 (LBA 5..132 -> 0x10000)
 
 bits 16
 org 0x7C00
@@ -31,8 +31,8 @@ start:
     int 0x13
     jc disk_err
 
-    // Load Kernel PE64 (64 sectors = 32KB from LBA 5 to 0x1000:0x0000 = phys 0x10000)
-    mov word [dap_count], 64
+    // Load Kernel PE64 (128 sectors = 64KB from LBA 5 to 0x1000:0x0000 = phys 0x10000)
+    mov word [dap_count], 128
     mov word [dap_offset], 0x0000
     mov word [dap_segment], 0x1000
     mov dword [dap_lba_lo], 5
