@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 5 KB / 67 lines
+### `docs/development-status.md` — 6 KB / 71 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P3 hardening in progress (two items done)` | 16 | 1.4 |
-| `## Status highlights` | 30 | 0.8 |
-| `## Next steps (recommended order)` | 38 | 0.4 |
-| `## Open items and known issues` | 44 | 0.5 |
-| `## Key numbers (measured 2026-12-18)` | 51 | 0.5 |
-| `## Document map and maintenance` | 62 | 0.3 |
+| `## Current phase: P4 filesystem complete; P3 hardening in progress (two items done)` | 16 | 1.8 |
+| `## Status highlights` | 31 | 1.2 |
+| `## Next steps (recommended order)` | 40 | 0.4 |
+| `## Open items and known issues` | 47 | 0.7 |
+| `## Key numbers (measured 2026-12-18)` | 55 | 0.5 |
+| `## Document map and maintenance` | 66 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -71,23 +71,24 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 2.1 |
+| `## 1. Functional requirements` | 16 | 2.2 |
 | `## 2. Non-functional requirements` | 30 | 0.8 |
 | `## 3. Users` | 39 | 0.3 |
 | `## 4. Rules` | 47 | 0.4 |
 
-### `docs/high-level-design.md` — 4 KB / 84 lines
+### `docs/high-level-design.md` — 7 KB / 105 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Layers` | 16 | 0.6 |
-| `## 2. Boot chain` | 26 | 0.6 |
-| `## 3. Kernel contract (INV-07)` | 35 | 0.8 |
-| `## 4. Console driver` | 44 | 0.3 |
-| `## 5. Build pipeline` | 52 | 0.6 |
-| `## 6. Module duties` | 64 | 0.3 |
-| `## 7. Host build (Windows-first)` | 73 | 0.3 |
-| `## 8. Decided by ADR-0002` | 77 | 0.5 |
+| `## 1. Layers` | 16 | 1.1 |
+| `## 2. Boot chain` | 29 | 1.0 |
+| `## 3. Kernel contract (INV-07)` | 39 | 1.0 |
+| `## 4. Console driver` | 49 | 0.3 |
+| `## 5. Build pipeline` | 57 | 0.8 |
+| `## 6. Module duties` | 71 | 0.6 |
+| `## 7. Host build (Windows-first)` | 83 | 0.3 |
+| `## 8. Decided by ADR-0002` | 87 | 0.5 |
+| `## 9. Decided by ADR-0006` | 95 | 0.7 |
 
 ### `docs/testing.md` — 4 KB / 79 lines
 
@@ -127,7 +128,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 32 | 0.3 |
+| `## Gaps` | 32 | 0.4 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -153,14 +154,15 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 3 KB / 55 lines
+### `docs/plan/roadmap.md` — 4 KB / 67 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Phase P1 — Foundation (complete)` | 16 | 0.7 |
 | `## 2. Phase P2 — First bootable kernel (complete)` | 26 | 1.1 |
 | `## 3. Phase P3 — Hardening (planned)` | 39 | 0.7 |
-| `## 4. Sequencing rules` | 49 | 0.3 |
+| `## 4. Phase P4 — Filesystem (complete)` | 49 | 1.1 |
+| `## 5. Sequencing rules` | 61 | 0.3 |
 
 ### `docs/plan/risks.md` — 2 KB / 31 lines
 

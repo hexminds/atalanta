@@ -8,6 +8,7 @@ section .text
 global lidt_load
 global outb
 global inb
+global inw
 global cpu_sti
 global cpu_cli
 global cpu_hlt
@@ -41,6 +42,13 @@ inb:
     mov dx, cx
     xor eax, eax
     in al, dx
+    ret
+
+// u16 inw(u16 port) -- RCX = port, returns AX
+inw:
+    mov dx, cx
+    xor eax, eax
+    in ax, dx
     ret
 
 cpu_sti:

@@ -2,7 +2,7 @@
 card_id: TC-006
 title: Floppy boot with a full-disk FAT32 root mounted at /
 level: L2
-status: Confirmed
+status: Done
 owner: funnyddq
 created: 2026-12-18
 related_adr: [ADR-0006]
@@ -17,7 +17,7 @@ related_inv: [INV-04, INV-05, INV-06, INV-07, INV-08]
 
 ## Basis
 
-- Decision: [`docs/adr/0006-floppy-boot-fat32-root.md`](../../docs/adr/0006-floppy-boot-fat32-root.md) (Proposed, L2)
+- Decision: [`docs/adr/0006-floppy-boot-fat32-root.md`](../../docs/adr/0006-floppy-boot-fat32-root.md) (Accepted, L2)
 - Invariants narrowed: INV-04 (little-endian FAT32 field order documented and tested), INV-05 (FAT32 formatter is Python-stdlib only), INV-06 (ATA errors panic with stable codes), INV-07 (handoff unchanged), INV-08 (both images byte-identical)
 - Upstream plan: [`docs/plan/roadmap.md`](../../docs/plan/roadmap.md) §1/§3 — new P4 filesystem phase to be added
 
@@ -60,20 +60,23 @@ L2. The change alters the boot medium (single 10 MiB image → floppy + disk), a
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/development-status.md
-- [ ] docs/development-log.md
-- [ ] docs/high-level-design.md §2/§3/§4/§5/§6, docs/requirements.md, docs/traceability.md, docs/glossary.md, docs/plan/roadmap.md (P4)
+- [x] docs/development-status.md
+- [x] docs/development-log.md
+- [x] docs/high-level-design.md §2/§3/§4/§5/§6, docs/requirements.md, docs/traceability.md, docs/glossary.md, docs/plan/roadmap.md (P4)
 
 ## Actual Changes / Deviations (fill in when done)
 
-None (draft — implementation not started).
+- **All storage layers live in `kernel/kernel.mtm`**, not in the proposed `kernel/ata.ttm` / `kernel/fat32.ttm` / `kernel/vfs.ttm` files. Matum has no cross-file `import`, so the ATA PIO driver, the FAT32 parser and the VFS are all defined in the single kernel file; `kernel/isr.ttm` keeps only the `inw` assembly primitive.
+- **Image names**: the build emits `atalanta.img` (boot floppy) and `root.img` (FAT32 data disk) rather than the `atalanta-floppy.img` / `atalanta-root.img` names in the Goal; both are still byte-identical across repeated builds (INV-08).
+- **Floppy read API**: the boot sector uses `int 0x13 AH=0x02` CHS reads (one sector per call) instead of the `AH=0x42` extended reads named in the proposal, because the 1.44 MiB medium is addressed by CHS; the destination-buffer register is `ES:BX`, which was corrected during bring-up.
+- The boot smoke test grew from 8 to 11 checks: `fat32_mount`, `fat32_list` and `fat32_cat` assert the mount message, the `ls` listing and the `cat` byte match.

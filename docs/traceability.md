@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -22,13 +22,13 @@ source_of_truth: true
 | FR-05 | [`high-level-design.md`](high-level-design.md) §3, §6 | ADR-0002 | `kernel/kernel.mtm`, `kernel/isr.ttm` (IDT/ISR) | Boot smoke test `#UD`/`#PF` | Implemented |
 | FR-06 | [`testing.md`](testing.md) §2 | ADR-0001 | `tests/check_docs.py`, `tests/doc_version.py`, `tests/gen_test_docs.py`, `tools/` | `check_docs`, `test_docs_sync`, `doc_version_check`, `ai_index_check`, `context_budget`, `context_map_check` | Implemented |
 | FR-07 | [`plan/roadmap.md`](plan/roadmap.md) | ADR-0001 | `.ai/task-cards/`, `.ai/sessions/` | `ai_index_check` | Implemented |
-| FR-08 | [`high-level-design.md`](high-level-design.md) §6 (block device module) | ADR-0006 | `kernel/ata.ttm` | Block-read smoke test (`ata0-master` sector byte match) | Not started |
-| FR-09 | [`high-level-design.md`](high-level-design.md) §6 (FAT32 and VFS modules) | ADR-0006 | `kernel/fat32.ttm`, `kernel/vfs.ttm` | FAT32 smoke test (`ls /`, `cat /HELLO.TXT`) | Not started |
-| NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_image`) | Build determinism | Implemented |
+| FR-08 | [`high-level-design.md`](high-level-design.md) §6 (block device module) | ADR-0006 | `kernel/kernel.mtm` (ATA PIO block driver) | Boot smoke test (`fat32_mount`) | Implemented |
+| FR-09 | [`high-level-design.md`](high-level-design.md) §6 (FAT32 and VFS modules) | ADR-0006 | `kernel/kernel.mtm` (FAT32 + VFS, `ls`/`cat`) | Boot smoke test (`fat32_list`, `fat32_cat`) | Implemented |
+| NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
 | NFR-04 | [`high-level-design.md`](high-level-design.md) §7 | ADR-0003 | `tools/build_os.py` | CI matrix (Windows) | Deferred |
 
 ## Gaps
 
-NFR-04 is `Deferred` (ADR-0003): the Windows host build and CI byte-compare are implemented, but the Linux/macOS hosts wait on the Matum `x64-freestanding` port, so the cross-host CI matrix is not yet verifiable. All other requirements are traced to the implemented boot chain and kernel; the C11 scaffold has been removed (ADR-0002).
+NFR-04 is `Deferred` (ADR-0003): the Windows host build and CI byte-compare are implemented, but the Linux/macOS hosts wait on the Matum `x64-freestanding` port, so the cross-host CI matrix is not yet verifiable. All other requirements are traced to the implemented boot chain, kernel, block driver, FAT32 and VFS; the C11 scaffold has been removed (ADR-0002).

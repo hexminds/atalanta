@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -122,3 +122,14 @@ source_of_truth: true
 - Ignored `node_modules/`, `docs/.vitepress/dist/` and `docs/.vitepress/cache/` in `.gitignore`.
 
 **Verification**: `npm run docs:build` completes; the document gates stay green.
+
+## 2026-12-18 — P4 filesystem: floppy boot + full-disk FAT32 root (TC-006 / ADR-0006)
+
+**Scope**: implement the floppy-boot + full-disk FAT32 root layout per ADR-0006.
+
+- Accepted ADR-0006 (L2): boot a raw 1.44 MiB floppy and mount a separate full-disk FAT32 data disk (superfloppy, no MBR) at `/`; ATA PIO block driver, read-only FAT32 driver and a single-mount VFS; the INV-07 handoff is unchanged.
+- Rewrote `boot/mbr.ttm` from LBA extended reads (`AH=0x42`) to floppy CHS reads (`int 0x13 AH=0x02`, one sector per call, C=80/H=2/S=18), including the `ES:BX` destination-buffer fix that the BIOS read API requires.
+- Added the ATA PIO LBA28 polled block driver, the read-only FAT32 parser (little-endian BPB/FAT/cluster walk) and the single-mount VFS to `kernel/kernel.mtm` (Matum has no cross-file import, so all storage layers live in the one kernel file); added `ls` and `cat` shell commands and the `Mounted read-only FAT32 volume at /` message.
+- Added `tools/fat32_format.py`, a deterministic Python-stdlib 64 MiB FAT32 formatter (fixed geometry and a pre-seeded `HELLO.TXT`), and extended `tools/build_os.py` to pack two images (`atalanta.img` floppy + `root.img` FAT32), boot Bochs with `floppya` + `ata0-master` (`boot: floppy`) and run a per-boot `root.img` copy to avoid the Bochs image-lock panic.
+
+**Verification**: `python tools/build_os.py` reports 11 passed / 0 failed — the existing 8 checks plus `fat32_mount` (volume mounted at `/`), `fat32_list` (`ls` lists `HELLO.TXT`) and `fat32_cat` (`cat /HELLO.TXT` returns `Hello Atalanta FAT32!` and a missing file returns `cat: file not found`).

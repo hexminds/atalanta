@@ -25,4 +25,20 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 
 ---
 
-No entries yet.
+## BUG-001
+
+- **Symptom**: Bochs `>>PANIC<< image locked: root.img` on the second boot round of the FAT32 smoke test.
+- **Trigger**: running multiple Bochs boot rounds against the same `root.img` path.
+- **Root cause**: Bochs opens its disk images with an exclusive lock; the first round still held it when the second round tried to open the same file.
+- **Fix**: `tools/build_os.py` copies a per-boot `root.img` into each round's working directory before launching Bochs.
+- **Verification**: two consecutive boot rounds both pass; the `image locked` panic is gone.
+- **Lesson**: Bochs disk images are opened exclusively; never share one image path across concurrent or back-to-back runs.
+
+## BUG-002
+
+- **Symptom**: Floppy boot crash `prefetch: EIP [00010000] > CS.limit [0000ffff]`.
+- **Trigger**: the rewritten `boot/mbr.ttm` calling BIOS `int 0x13 AH=0x02` (CHS read).
+- **Root cause**: BIOS `int 0x13 AH=0x02` reads the destination from `ES:BX`, not `ES:DI`; the buffer pointer had been placed in `DI`.
+- **Fix**: add `mov bx, di` before the read call so the destination is in the register the BIOS expects.
+- **Verification**: the floppy boots, the loader runs and the kernel reaches the FAT32 mount banner.
+- **Lesson**: `int 0x13 AH=0x02` reads to `ES:BX`; a `DI`-based buffer must be copied to `BX` first.

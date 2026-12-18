@@ -24,11 +24,15 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: writing a generated document by hand. **Symptom**: the next regeneration overwrites the edit and `--check` fails. **Criterion**: change the generator, then regenerate. **Source**: `docs/index.md` §1.6.
 
+- **Trigger**: running two Bochs boot rounds against one disk image path. **Symptom**: Bochs `>>PANIC<< image locked: <img>`. **Criterion**: Bochs opens disk images exclusively; give each round its own copy. **Source**: `.ai/bug-log.md` BUG-001, `tools/build_os.py`.
+
 ## 3. Kernel and boot
 
 - **Trigger**: adding a boot-chain step. **Symptom**: the boot smoke test does not reach the expected post-boot state. **Criterion**: assert the documented post-boot console state; a fault must panic, not loop silently (INV-06). **Source**: `docs/high-level-design.md` §2–§3.
 
 - **Trigger**: writing into a console or framebuffer region. **Symptom**: out-of-bounds write or truncated output reported as success. **Criterion**: check the region bound, wrap at the edge, and never write past the framebuffer. **Source**: `docs/high-level-design.md` §4.
+
+- **Trigger**: a real-mode floppy CHS read. **Symptom**: boot crash `prefetch: EIP [00010000] > CS.limit [0000ffff]`. **Criterion**: `int 0x13 AH=0x02` reads to `ES:BX`, not `ES:DI`; copy the buffer pointer into `BX` first. **Source**: `.ai/bug-log.md` BUG-002, `boot/mbr.ttm`.
 
 ## 4. Documents and handoff
 

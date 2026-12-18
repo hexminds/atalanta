@@ -2,8 +2,8 @@
 """Deterministic build entry point for the atalanta kernel.
 
 Builds the bootloader (Tatum assembly) and the kernel (Matum
-`--target=x64-freestanding` -> PE64), packs a 10 MiB flat disk image and runs
-the Bochs boot smoke test.
+`--target=x64-freestanding` -> PE64), packs a 1.44 MiB boot floppy plus a
+64 MiB FAT32 root disk (ADR-0006) and runs the Bochs boot smoke test.
 
 Usage:
     python tools/build_os.py                 # build + boot smoke test
@@ -34,6 +34,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BOOT_DIR = ROOT / "boot"
 KERNEL_DIR = ROOT / "kernel"
+TOOLS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS_DIR))
+import fat32_format  # noqa: E402  (local deterministic FAT32 formatter, stdlib-only)
 
 # The host sandbox only lets matumc write inside its own repository, so the
 # build workspace lives under a repo-local (gitignored) directory and matumc's
@@ -178,6 +181,9 @@ def build(tmp: Path) -> bool:
         else:
             print("  [build] link -> kernel.exe (PE64) ok")
 
+    if ok:
+        print(f"  [build] kernel.exe size = {krn_exe.stat().st_size} bytes")
+
     for path in (scratch_asm, scratch_obj):
         try:
             path.unlink()
@@ -190,8 +196,12 @@ def build(tmp: Path) -> bool:
     return ok
 
 
-def pack_image(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta.img") -> Path:
-    """Pack a 10 MiB flat disk image (C=20, H=16, S=63)."""
+def pack_floppy(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta.img") -> Path:
+    """Pack a 1.44 MiB boot floppy image (C=80, H=2, S=18, 2880 sectors).
+
+    Sector layout is unchanged: LBA 0 = MBR, LBA 1..4 = loader, LBA 5..132 =
+    kernel PE64 (128 sectors = 64 KiB, enough for the current ~48 KiB kernel).
+    """
     with open(mbr_bin, "rb") as f:
         mbr_bytes = f.read()
     with open(ldr_bin, "rb") as f:
@@ -199,7 +209,7 @@ def pack_image(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta.img")
     with open(krn_exe, "rb") as f:
         krn_bytes = f.read()
 
-    img_size = 20 * 16 * 63 * 512
+    img_size = 80 * 2 * 18 * 512
     img = bytearray(img_size)
     img[0:len(mbr_bytes)] = mbr_bytes
     img[512:512 + len(ldr_bytes)] = ldr_bytes
@@ -210,12 +220,21 @@ def pack_image(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta.img")
     return os_img
 
 
-def boot_and_drive(tmp: Path, os_img: Path, steps):
-    """Boot os_img in Bochs, drive `steps` over COM1, return (serial_out, e9_text, booted)."""
+def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
+    """Boot os_img (floppy) with root_img (FAT32) on ata0-master in Bochs.
+
+    Drives `steps` over COM1, returns (serial_out, e9_text, booted).
+    """
     s_tmp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s_tmp.bind(("127.0.0.1", 0))
     port = s_tmp.getsockname()[1]
     s_tmp.close()
+
+    # Bochs takes an exclusive lock on every image it opens, so each boot gets
+    # its own copy of the FAT32 root disk (the template is never opened by
+    # Bochs and therefore never locked).
+    boot_root = tmp / f"root_{port}.img"
+    shutil.copyfile(root_img, boot_root)
 
     bochs_dir = os.path.dirname(BOCHS)
     bios_rom = os.path.join(bochs_dir, "BIOS-bochs-latest")
@@ -230,9 +249,10 @@ def boot_and_drive(tmp: Path, os_img: Path, steps):
             f"memory: guest=32, host=32\n"
             f"romimage: file=\"{bios_rom}\"\n"
             f"vgaromimage: file=\"{vga_rom}\"\n"
+            f"floppya: 1_44=\"{os_img}\", status=inserted\n"
             f"ata0: enabled=1, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14\n"
-            f"ata0-master: type=disk, path=\"{os_img}\", mode=flat, cylinders=20, heads=16, spt=63\n"
-            f"boot: disk\n"
+            f"ata0-master: type=disk, path=\"{boot_root}\", mode=flat, cylinders=256, heads=16, spt=32\n"
+            f"boot: floppy\n"
             f"com1: enabled=1, mode=socket-server, dev=127.0.0.1:{port}\n"
             f"port_e9_hack: enabled=1, all_rings=1\n"
             f"display_library: nogui\n"
@@ -311,6 +331,14 @@ def boot_and_drive(tmp: Path, os_img: Path, steps):
             for send, marker, timeout in steps:
                 sock.sendall(send)
                 read_until(marker, timeout)
+        else:
+            log_tail = ""
+            try:
+                with open(bochs_log, "r", encoding="utf-8", errors="replace") as lf:
+                    log_tail = lf.read()[-400:]
+            except Exception:
+                log_tail = "<log-read-error>"
+            print(f"  [boot] no 'matum> ' prompt, log={log_tail!r}")
 
     try:
         proc.kill()
@@ -360,27 +388,34 @@ def main() -> int:
         ldr_bin = tmp / "loader.bin"
         krn_exe = tmp / "kernel.exe"
 
-        # Deterministic image + hash (INV-08): pack once for every build so
+        # Deterministic images + hashes (INV-08): pack once for every build so
         # identical sources can be compared byte-for-byte across runs/hosts.
-        os_img = pack_image(tmp, mbr_bin, ldr_bin, krn_exe)
+        os_img = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe)
         sha = hashlib.sha256(os_img.read_bytes()).hexdigest()
         print(f"[image] {os_img.name} sha256={sha}")
+
+        root_img = tmp / "root.img"
+        root_img.write_bytes(fat32_format.format_fat32())
+        root_sha = hashlib.sha256(root_img.read_bytes()).hexdigest()
+        print(f"[image] {root_img.name} sha256={root_sha}")
+
         if out_dir is not None:
             out_dir.mkdir(parents=True, exist_ok=True)
-            dest = out_dir / os_img.name
-            shutil.copyfile(os_img, dest)
-            print(f"[image] copied to {dest}")
+            for img in (os_img, root_img):
+                dest = out_dir / img.name
+                shutil.copyfile(img, dest)
+                print(f"[image] copied to {dest}")
 
         if build_only:
             return 0
         if not BOCHS:
             return 0
 
-        # Each boot gets its own image so a freshly-killed VM cannot block the next.
+        # Each boot gets its own floppy image so a freshly-killed VM cannot
+        # block the next; the shared root_img is read-only.
 
         # Boot 1: shell CLI + long mode banner + PMM stats.
-        os_img = pack_image(tmp, mbr_bin, ldr_bin, krn_exe)
-        serial, e9_text, booted = boot_and_drive(tmp, os_img, [
+        serial, e9_text, booted = boot_and_drive(tmp, os_img, root_img, [
             (b"help\n", "Commands: help clear echo mem info halt reboot", 3.0),
             (b"help \n", "Commands: help clear echo mem info halt reboot", 3.0),
             (b" help\n", "Commands: help clear echo mem info halt reboot", 3.0),
@@ -408,29 +443,47 @@ def main() -> int:
         check("pmm_mem_stats", pmm_ok, f"serial={serial[:300]!r}")
 
         # Boot 2: #UD exception via 'ud'.
-        os_ud = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_ud.img")
-        serial_ud, _, _ = boot_and_drive(tmp, os_ud, [(b"ud\n", "desc=#UD", 3.0)])
+        os_ud = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_ud.img")
+        serial_ud, _, _ = boot_and_drive(tmp, os_ud, root_img, [(b"ud\n", "desc=#UD", 3.0)])
         check("exception_ud", "code=6" in serial_ud and "desc=#UD" in serial_ud,
               f"serial={serial_ud[:300]!r}")
 
         # Boot 3: #PF exception via 'pf'.
-        os_pf = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_pf.img")
-        serial_pf, _, _ = boot_and_drive(tmp, os_pf, [(b"pf\n", "cr2=0xDEADBEEF", 3.0)])
+        os_pf = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_pf.img")
+        serial_pf, _, _ = boot_and_drive(tmp, os_pf, root_img, [(b"pf\n", "cr2=0xDEADBEEF", 3.0)])
         check("exception_pf",
               "code=14" in serial_pf and "desc=#PF" in serial_pf and "cr2=0xDEADBEEF" in serial_pf,
               f"serial={serial_pf[:300]!r}")
 
         # Boot 4: PMM self-test via 'pmmtest'.
-        os_pmm = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_pmm.img")
-        serial_pmm, _, _ = boot_and_drive(tmp, os_pmm, [(b"pmmtest\n", "PMM self-test: OK", 3.0)])
+        os_pmm = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_pmm.img")
+        serial_pmm, _, _ = boot_and_drive(tmp, os_pmm, root_img, [(b"pmmtest\n", "PMM self-test: OK", 3.0)])
         check("pmm_self_test", "PMM self-test: OK" in serial_pmm, f"serial={serial_pmm[:300]!r}")
 
         # Boot 5: VMM self-test via 'vmmtest'.
-        os_vmm = pack_image(tmp, mbr_bin, ldr_bin, krn_exe, "os_vmm.img")
-        serial_vmm, _, _ = boot_and_drive(tmp, os_vmm, [(b"vmmtest\n", "cr2=0x20000000", 5.0)])
+        os_vmm = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_vmm.img")
+        serial_vmm, _, _ = boot_and_drive(tmp, os_vmm, root_img, [(b"vmmtest\n", "cr2=0x20000000", 5.0)])
         check("vmm_self_test",
               "VMM map/verify: OK" in serial_vmm and "cr2=0x20000000" in serial_vmm,
               f"serial={serial_vmm[:300]!r}")
+
+        # Boot 6: FAT32 read-only volume at / (ADR-0006, FR-08/FR-09).
+        os_fat = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_fat.img")
+        serial_fat, _, _ = boot_and_drive(tmp, os_fat, root_img, [
+            (b"ls\n", "HELLO.TXT", 3.0),
+            (b"ls /\n", "HELLO.TXT", 3.0),
+            (b"cat /HELLO.TXT\n", "Hello Atalanta FAT32!", 3.0),
+            (b"cat /MISSING.TXT\n", "cat: file not found", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("fat32_mount", "Mounted read-only FAT32 volume at /" in serial_fat,
+              f"serial={serial_fat[:400]!r}")
+        check("fat32_list",
+              "HELLO.TXT" in serial_fat and "Hello Atalanta FAT32!" in serial_fat,
+              f"serial={serial_fat[:400]!r}")
+        check("fat32_cat",
+              "Hello Atalanta FAT32!" in serial_fat and "cat: file not found" in serial_fat,
+              f"serial={serial_fat[:400]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

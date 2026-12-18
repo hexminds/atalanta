@@ -1,5 +1,8 @@
-// boot/mbr.ttm — 16-bit MBR bootloader (LBA 0, loaded at 0x7C00)
+// boot/mbr.ttm — 16-bit floppy bootloader (LBA 0, loaded at 0x7C00)
+// Floppy geometry: 80 cylinders, 2 heads, 18 sectors/track (1.44 MiB).
 // Loads Stage 2 (loader.bin, LBA 1..4 -> 0x7E00) and Kernel PE64 (LBA 5..132 -> 0x10000)
+// via BIOS CHS reads (int 0x13 AH=0x02); one sector at a time so a read never
+// crosses a track boundary.
 
 bits 16
 org 0x7C00
@@ -19,35 +22,61 @@ start:
     mov al, 'M'
     out 0xE9, al
 
-    // Load Stage 2 loader (4 sectors = 2KB from LBA 1 to 0x0000:0x7E00)
-    mov word [dap_count], 4
-    mov word [dap_offset], 0x7E00
-    mov word [dap_segment], 0x0000
-    mov dword [dap_lba_lo], 1
-    mov dword [dap_lba_hi], 0
-    mov si, dap
-    mov ah, 0x42
-    mov dl, [boot_drive]
-    int 0x13
-    jc disk_err
+    // Load Stage 2 loader (4 sectors from LBA 1 -> 0x0000:0x7E00)
+    mov di, 0x7E00
+    mov si, 1
+    mov cx, 4
+    call read_lba
 
-    // Load Kernel PE64 (128 sectors = 64KB from LBA 5 to 0x1000:0x0000 = phys 0x10000)
-    mov word [dap_count], 128
-    mov word [dap_offset], 0x0000
-    mov word [dap_segment], 0x1000
-    mov dword [dap_lba_lo], 5
-    mov dword [dap_lba_hi], 0
-    mov si, dap
-    mov ah, 0x42
-    mov dl, [boot_drive]
-    int 0x13
-    jc disk_err
+    // Load Kernel PE64 (128 sectors = 64 KiB from LBA 5 -> 0x1000:0x0000 = phys 0x10000)
+    mov ax, 0x1000
+    mov es, ax
+    xor di, di
+    mov si, 5
+    mov cx, 128
+    call read_lba
 
     mov al, 'B'
     out 0xE9, al
 
     mov dl, [boot_drive]
     jmp 0x0000:0x7E00
+
+// read_lba: read CX sectors starting at LBA (SI) into ES:DI.
+// Floppy CHS = 80 cylinders, 2 heads, 18 sectors per track.
+read_lba:
+.loop:
+    push cx
+    // LBA -> CHS: track = LBA / 18, sector = (LBA % 18) + 1
+    mov ax, si
+    xor dx, dx
+    mov bx, 18
+    div bx              // AX = track, DX = sector offset (0..17)
+    mov cl, dl
+    inc cl              // CL = sector (1..18)
+    // cylinder = track / 2, head = track % 2
+    xor dx, dx
+    mov bx, 2
+    div bx              // AX = cylinder (0..79), DX = head (0..1)
+    mov ch, al          // CH = cylinder
+    mov dh, dl          // DH = head
+    mov dl, [boot_drive]
+    mov bx, di          // int 0x13 AH=0x02 reads into ES:BX (not ES:DI)
+    mov al, 1           // read one sector
+    mov ah, 0x02
+    int 0x13
+    jc disk_err
+
+    add di, 512
+    jnc .adv_lba
+    mov ax, es
+    add ax, 0x1000
+    mov es, ax
+.adv_lba:
+    inc si
+    pop cx
+    loop .loop
+    ret
 
 disk_err:
     mov al, '!'
@@ -58,21 +87,6 @@ disk_err:
     jmp .halt
 
 boot_drive: db 0
-
-align 4
-dap:
-    db 0x10         // size of DAP (16 bytes)
-    db 0x00         // reserved
-dap_count:
-    dw 0            // sectors to read
-dap_offset:
-    dw 0            // destination offset
-dap_segment:
-    dw 0            // destination segment
-dap_lba_lo:
-    dd 0            // LBA low 32 bits
-dap_lba_hi:
-    dd 0            // LBA high 32 bits
 
 times 510 - ($ - $$) db 0
 dw 0xAA55

@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -46,7 +46,19 @@ Exit criteria for P2: requirements, design, the ADR, tests and documentation are
 | NFR-04 cross-host byte-identity (Linux/macOS) | When Matum's `x64-freestanding` target is ported to Linux/macOS; the Windows host CI build is done (TC-003 / ADR-0003) |
 | Documentation site | Done (TC-005 / ADR-0005): VitePress renders `docs/**` as a derived view plus a compile/Bochs/boot getting-started guide |
 
-## 4. Sequencing rules
+## 4. Phase P4 — Filesystem (complete)
+
+Implemented per ADR-0006, which splits the boot medium from the data medium: a raw 1.44 MiB boot floppy plus a full-disk FAT32 data disk mounted read-only at `/`. Evidence is recorded in TC-006 and [`../development-log.md`](../development-log.md); the acceptance cells below are met by `tools/build_os.py`.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P4.1 | Floppy boot + separate full-disk FAT32 data disk (superfloppy) | L2 | Bochs boots `floppya` with `ata0-master` attached (`fat32_mount` check) |
+| P4.2 | ATA PIO block driver (LBA28, polled, no IRQ14) | L2 | The kernel reads the FAT32 volume off `ata0-master` (`fat32_mount` check) |
+| P4.3 | Read-only FAT32 driver + single-mount VFS at `/` with `ls`/`cat` | L2 | `ls /` lists `HELLO.TXT` and `cat /HELLO.TXT` returns the expected bytes (`fat32_list`/`fat32_cat` checks) |
+
+Exit criteria for P4: requirements, design, the ADR, tests and documentation are all updated in the same batch; the two-image build is deterministic (INV-08); and the boot smoke test passes under Bochs. All are met.
+
+## 5. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

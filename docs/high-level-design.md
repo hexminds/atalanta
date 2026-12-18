@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -17,20 +17,24 @@ source_of_truth: true
 
 | Layer | Duty | Source |
 | --- | --- | --- |
-| Bootloader | Real-mode first-stage loader: locate the kernel on the image and jump to its entry point. | `boot/` (Matum or Tatum assembly) |
+| Bootloader | Real-mode first-stage loader: locate the kernel on the boot floppy and jump to its entry point. | `boot/` (Matum or Tatum assembly) |
 | Kernel | CPU and machine initialization: stack, GDT, mode switch, IDT, ISR and the console. | `kernel/` (Matum) |
-| Console driver | VGA text-mode output: clear and write string. | `kernel/console` (Matum) |
+| Console driver | VGA text-mode output: clear and write string. | `kernel/kernel.mtm` (Matum) |
+| Block device driver | ATA PIO LBA28 read of 512-byte sectors from the ATA primary master, polled with a bounded timeout; errors panic with stable codes. | `kernel/kernel.mtm` (Matum) |
+| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains and read files, read-only. | `kernel/kernel.mtm` (Matum) |
+| VFS | A single mount of the FAT32 root directory at `/`; lists a directory and reads a file by 8.3 name. | `kernel/kernel.mtm` (Matum) |
 
-Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console. No layer reaches into a lower layer's private data.
+Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
 
 ## 2. Boot chain
 
-1. The BIOS/emulator loads the first sector (MBR) of the image at `0x7C00`.
-2. The MBR loads the Stage2 loader (LBA 1–4) and the PE64 kernel (LBA 5+) via LBA extended reads, then jumps to the loader at `0x7E00`.
+1. The BIOS/emulator loads the first sector (boot sector) of the boot floppy at `0x7C00`.
+2. The boot sector loads the Stage2 loader (LBA 1–4) and the PE64 kernel (LBA 5+) via BIOS `int 0x13 AH=0x02` CHS reads (one sector per call, C=80/H=2/S=18), then jumps to the loader at `0x7E00`.
 3. The loader probes the E820 memory map, enables A20, builds a 4-level identity map of 0–16 MiB, enters long mode, maps the PE64 sections to image base `0x100000` and calls `kernel_main`.
 4. The kernel takes over: it installs its own stack and IDT and initializes the console; the loader has already established the GDT and long mode.
+5. The kernel's block driver reads the full-disk FAT32 volume from the ATA primary master (`ata0-master`, the data disk) and mounts it at `/`.
 
-The exact sector layout and addressing mode are fixed by ADR-0002 and stated in full there.
+The boot medium (floppy) and the data medium (FAT32 disk) are separate; the exact floppy sector layout and addressing mode are fixed by ADR-0002, and the floppy-plus-disk split by ADR-0006.
 
 ## 3. Kernel contract (INV-07)
 
@@ -38,8 +42,9 @@ The exact sector layout and addressing mode are fixed by ADR-0002 and stated in 
 | --- | --- |
 | Entry | The kernel exposes one documented entry symbol `kernel_main`; the loader calls it via the Win64 ABI with the boot-info pointer in `RCX`. |
 | Handoff state | Long mode, identity-mapped 0–16 MiB, `RSP = 0x200000`, code selector `0x18`, data selector `0x10`; boot-info at physical `0x5000` (`e820_count` at offset 0, `reserved` at offset 4, E820 entries from offset 8). |
-| Panic | A fatal fault stops the machine and prints the ADR-0004 protocol over COM1: a `PANIC code=<vec> desc=<name>` line, the 15 GPRs, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`; the source location is `RIP` for now (INV-06). |
+| Panic | A fatal fault stops the machine and prints the ADR-0004 protocol over COM1: a `PANIC code=<vec> desc=<name>` line, the 15 GPRs, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`; the source location is `RIP` for now (INV-06). Storage errors reuse the same protocol with stable codes (`0x80` ATA, `0x81` FAT32). |
 | Console | The kernel owns the VGA text console; only the console driver writes video memory. |
+| Root disk | The FAT32 data disk (ATA primary master) is mounted once at `/`; `/` is a naming convention, not POSIX — no inodes, permissions, symlinks or multi-mount. |
 
 ## 4. Console driver
 
@@ -51,15 +56,17 @@ The console driver is the kernel's minimal interface and the first testable beha
 
 ## 5. Build pipeline
 
-```textboot/mbr.ttm     --tatum -f bin-->              mbr.bin    (LBA 0)
-boot/loader.ttm  --tatum -f bin-->              loader.bin (LBA 1-4)
+```text
+boot/mbr.ttm     --tatum -f bin-->              mbr.bin     (floppy LBA 0)
+boot/loader.ttm  --tatum -f bin-->              loader.bin  (floppy LBA 1-4)
 kernel/isr.ttm   --tatum -f win64-->            isr.obj
 kernel/kernel.mtm --matumc x64-freestanding-->  kernel.obj
-kernel.obj + isr.obj --tatum-link-->            kernel.exe (PE64, image base 0x100000, LBA 5+)
-pack_image                                      --> atalanta.img (10 MiB flat)
+kernel.obj + isr.obj --tatum-link-->            kernel.exe  (PE64, image base 0x100000, floppy LBA 5+)
+pack_floppy                                     --> atalanta.img (1.44 MiB boot floppy)
+fat32_format.format_fat32()                     --> root.img (64 MiB full-disk FAT32)
 ```
 
-The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the same sources produce a byte-identical `atalanta.img` (INV-08).
+The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the same sources produce a byte-identical `atalanta.img` and `root.img` (INV-08); the FAT32 formatter is Python-stdlib only and deterministic.
 
 ## 6. Module duties
 
@@ -69,6 +76,9 @@ The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the sam
 | Kernel entry | Machine state that must exist before any kernel code runs. |
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
+| Block device driver | 512-byte sector reads from the ATA primary master; owns no filesystem policy. |
+| FAT32 driver | Volume parse and file reads; owns no path policy. |
+| VFS | The single `/` mount and 8.3 path resolution; owns no on-disk format. |
 
 ## 7. Host build (Windows-first)
 
@@ -76,8 +86,19 @@ The build entry point runs on Windows and produces the same image across repeate
 
 ## 8. Decided by ADR-0002
 
-- Boot image format and sector layout: flat 10 MiB image, MBR@LBA0, loader@LBA1–4, PE64@LBA5+.
+- Boot image format and sector layout: flat boot image, boot sector@LBA0, loader@LBA1–4, PE64@LBA5+.
 - Initial mode: 64-bit long mode with a 4-level identity map of 0–16 MiB.
-- Bootloader language: Tatum assembly (NASM syntax) for both the MBR and the Stage2 loader.
+- Bootloader language: Tatum assembly (NASM syntax) for both the boot sector and the Stage2 loader.
 
 The full contract, including the handoff state and the Bochs verification harness, is in [`adr/0002-first-kernel-boot-contract.md`](adr/0002-first-kernel-boot-contract.md).
+
+## 9. Decided by ADR-0006
+
+- Boot medium: a raw 1.44 MiB floppy (`atalanta.img`) that is **not** FAT12-formatted; the kernel is loaded raw.
+- Data medium: a separate full-disk FAT32 volume (`root.img`, "superfloppy") on the ATA primary master.
+- Block driver: ATA PIO, LBA28, polled, no IRQ14.
+- FAT32 driver: read-only first — mount, list a directory, read a file; write/delete/LFN deferred.
+- VFS: a single mount at `/`; `/` is a naming convention, not POSIX.
+- Build: two deterministic images; Bochs boots `floppya` with `ata0-master` attached and `boot: floppy`.
+
+The full decision is in [`adr/0006-floppy-boot-fat32-root.md`](adr/0006-floppy-boot-fat32-root.md).

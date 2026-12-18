@@ -3,6 +3,7 @@
 extern function lidt_load(idtr: pointer(byte)): void;
 extern function outb(port: u16, val: u8): void;
 extern function inb(port: u16): u8;
+extern function inw(port: u16): u16;
 extern function cpu_sti(): void;
 extern function cpu_cli(): void;
 extern function cpu_hlt(): void;
@@ -46,6 +47,21 @@ let g_pmm_next_hint: u64 = 0;
 // by g_idt/g_kbd_buf element stores elsewhere in this kernel).
 let g_pmm_mask: u8[8];
 let g_pmm_not_mask: u8[8];
+
+// ---- Block device + FAT32 + VFS globals (ADR-0006 / FR-08 / FR-09) ----
+// 512-byte sector buffer for ATA PIO reads; lives in .bss below 4 MiB.
+let g_ata_buf: u8[512];
+// FAT32 volume geometry parsed from the BPB at mount time (deterministic).
+let g_fat32_bytes_per_sector: u32 = 0;
+let g_fat32_sectors_per_cluster: u32 = 0;
+let g_fat32_reserved_sectors: u32 = 0;
+let g_fat32_num_fats: u32 = 0;
+let g_fat32_sectors_per_fat: u32 = 0;
+let g_fat32_root_cluster: u32 = 0;
+let g_fat32_first_data_sector: u32 = 0;
+let g_fat32_file_size: u32 = 0;
+// 8.3 encoded lookup target for `cat` (space-padded, not NUL-terminated).
+let g_fat32_target: u8[11];
 
 // ---- Panic report (ADR-0004): stable code table, vector -> description ----
 // Table-driven (INV-03). Index is the x86 exception vector; every entry is a
@@ -684,6 +700,318 @@ function vmm_self_test(): void {
     dereference(vp) = cast(u64, 0);
 }
 
+// ---- Storage panic (ADR-0006): stable code 0x80 = ATA, 0x81 = FAT32 ----
+function panic_storage(code: u64, desc: pointer(u8)): void {
+    kputs("PANIC code=");
+    kput_u64(code);
+    kputs(" desc=");
+    kputs(desc);
+    kputs("\n");
+    cpu_halt_loop();
+}
+
+// ---- ATA PIO block device driver (FR-08) ----
+// Polling LBA28 on the primary channel (0x1F0), master device, no interrupts.
+// All timeouts and device errors halt with a stable ATA panic code.
+
+function ata_wait_not_busy(): i32 {
+    let spins: i32 = 0;
+    while (spins < 100000) {
+        let st: u8 = inb(cast(u16, 0x1F7));
+        if ((cast(i32, st) & 0x80) == 0) { return 1; }
+        spins = spins + 1;
+    }
+    return 0;
+}
+
+function ata_read_sector(lba: u32, buf: pointer(u8)): void {
+    if (ata_wait_not_busy() == 0) {
+        panic_storage(cast(u64, 0x80), "ATA not-busy timeout");
+        return;
+    }
+    let drv: i32 = 0xE0 | cast(i32, (lba >> cast(u32, 24)) & cast(u32, 0x0F));
+    outb(cast(u16, 0x1F6), cast(u8, drv));
+    outb(cast(u16, 0x1F2), cast(u8, 1));
+    outb(cast(u16, 0x1F3), cast(u8, lba & cast(u32, 0xFF)));
+    outb(cast(u16, 0x1F4), cast(u8, (lba >> cast(u32, 8)) & cast(u32, 0xFF)));
+    outb(cast(u16, 0x1F5), cast(u8, (lba >> cast(u32, 16)) & cast(u32, 0xFF)));
+    outb(cast(u16, 0x1F7), cast(u8, 0x20));
+
+    let spins: i32 = 0;
+    while (spins < 100000) {
+        let st: u8 = inb(cast(u16, 0x1F7));
+        if ((cast(i32, st) & 0x01) != 0) {
+            panic_storage(cast(u64, 0x80), "ATA read error");
+            return;
+        }
+        if ((cast(i32, st) & 0x08) != 0) {
+            let i: i32 = 0;
+            while (i < 256) {
+                let w: u16 = inw(cast(u16, 0x1F0));
+                dereference(buf + i * 2) = cast(u8, cast(i32, w) & 0xFF);
+                dereference(buf + i * 2 + 1) = cast(u8, (cast(i32, w) >> 8) & 0xFF);
+                i = i + 1;
+            }
+            return;
+        }
+        spins = spins + 1;
+    }
+    panic_storage(cast(u64, 0x80), "ATA DRQ timeout");
+}
+
+// ---- FAT32 volume parser (FR-09) ----
+// Read-only single-volume parser. All multi-byte fields are little-endian.
+
+function read_u16_le(buf: pointer(u8), off: i32): u32 {
+    let b0: u32 = cast(u32, dereference(buf + off));
+    let b1: u32 = cast(u32, dereference(buf + off + 1));
+    return b0 | (b1 << cast(u32, 8));
+}
+
+function read_u32_le(buf: pointer(u8), off: i32): u32 {
+    let b0: u32 = cast(u32, dereference(buf + off));
+    let b1: u32 = cast(u32, dereference(buf + off + 1));
+    let b2: u32 = cast(u32, dereference(buf + off + 2));
+    let b3: u32 = cast(u32, dereference(buf + off + 3));
+    return b0 | (b1 << cast(u32, 8)) | (b2 << cast(u32, 16)) | (b3 << cast(u32, 24));
+}
+
+function fat32_cluster_lba(cluster: u32): u32 {
+    return g_fat32_first_data_sector + (cluster - cast(u32, 2)) * g_fat32_sectors_per_cluster;
+}
+
+function fat32_next_cluster(cluster: u32): u32 {
+    let byte_off: u32 = cluster * cast(u32, 4);
+    let fat_idx: u32 = byte_off / cast(u32, 512);
+    let ent_off: u32 = byte_off - fat_idx * cast(u32, 512);
+    let fat_lba: u32 = g_fat32_reserved_sectors + fat_idx;
+    ata_read_sector(fat_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    return read_u32_le(cast(pointer(u8), address(g_ata_buf[0])), cast(i32, ent_off)) & cast(u32, 0x0FFFFFFF);
+}
+
+function fat32_mount(): void {
+    ata_read_sector(cast(u32, 0), cast(pointer(u8), address(g_ata_buf[0])));
+    let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+    if (dereference(buf + 510) != cast(u8, 0x55) || dereference(buf + 511) != cast(u8, 0xAA)) {
+        panic_storage(cast(u64, 0x81), "FAT32 bad BPB signature");
+        return;
+    }
+    g_fat32_bytes_per_sector = read_u16_le(buf, 11);
+    if (g_fat32_bytes_per_sector != cast(u32, 512)) {
+        panic_storage(cast(u64, 0x81), "FAT32 bad bytes/sector");
+        return;
+    }
+    g_fat32_sectors_per_cluster = cast(u32, dereference(buf + 13));
+    g_fat32_reserved_sectors = read_u16_le(buf, 14);
+    g_fat32_num_fats = cast(u32, dereference(buf + 16));
+    g_fat32_sectors_per_fat = read_u32_le(buf, 36);
+    g_fat32_root_cluster = read_u32_le(buf, 44);
+    g_fat32_first_data_sector = g_fat32_reserved_sectors + g_fat32_num_fats * g_fat32_sectors_per_fat;
+    if (g_fat32_root_cluster < cast(u32, 2)) {
+        panic_storage(cast(u64, 0x81), "FAT32 bad root cluster");
+        return;
+    }
+}
+
+// ---- Minimal VFS (ADR-0006): single read-only volume mounted at / ----
+
+function fat32_print_name(ent: pointer(u8)): void {
+    let end: i32 = 8;
+    while (end > 0) {
+        if (dereference(ent + (end - 1)) != cast(u8, 32)) { break; }
+        end = end - 1;
+    }
+    let j: i32 = 0;
+    while (j < end) {
+        kputc(dereference(ent + j));
+        j = j + 1;
+    }
+    let eend: i32 = 3;
+    while (eend > 0) {
+        if (dereference(ent + 8 + (eend - 1)) != cast(u8, 32)) { break; }
+        eend = eend - 1;
+    }
+    if (eend > 0) {
+        kputc(cast(u8, 46));
+        let k: i32 = 0;
+        while (k < eend) {
+            kputc(dereference(ent + 8 + k));
+            k = k + 1;
+        }
+    }
+    kputs("\n");
+}
+
+function vfs_list(): void {
+    let cluster: u32 = g_fat32_root_cluster;
+    let done: i32 = 0;
+    while (done == 0) {
+        if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
+        let lba: u32 = fat32_cluster_lba(cluster);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster && done == 0) {
+            ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let e: i32 = 0;
+            while (e < 16 && done == 0) {
+                let off: i32 = e * 32;
+                let first: u8 = dereference(buf + off);
+                if (first == cast(u8, 0)) {
+                    done = 1;
+                } elseif (first != cast(u8, 0xE5)) {
+                    let attr: u8 = dereference(buf + off + 11);
+                    if ((cast(i32, attr) & 0x0F) != 0x0F) {
+                        if ((cast(i32, attr) & 0x08) == 0) {
+                            if (first != cast(u8, 46)) {
+                                fat32_print_name(buf + off);
+                            }
+                        }
+                    }
+                }
+                e = e + 1;
+            }
+            s = s + 1;
+        }
+        if (done == 0) {
+            cluster = fat32_next_cluster(cluster);
+        }
+    }
+}
+
+function fat32_name_eq(ent: pointer(u8), target: pointer(u8)): i32 {
+    let i: i32 = 0;
+    while (i < 11) {
+        if (dereference(ent + i) != dereference(target + i)) { return 0; }
+        i = i + 1;
+    }
+    return 1;
+}
+
+function fat32_find(target: pointer(u8)): u32 {
+    let cluster: u32 = g_fat32_root_cluster;
+    let done: i32 = 0;
+    while (done == 0) {
+        if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
+        let lba: u32 = fat32_cluster_lba(cluster);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster && done == 0) {
+            ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let e: i32 = 0;
+            while (e < 16 && done == 0) {
+                let off: i32 = e * 32;
+                let first: u8 = dereference(buf + off);
+                if (first == cast(u8, 0)) {
+                    done = 1;
+                } elseif (first != cast(u8, 0xE5)) {
+                    let attr: u8 = dereference(buf + off + 11);
+                    if ((cast(i32, attr) & 0x0F) != 0x0F) {
+                        if (fat32_name_eq(buf + off, target) != 0) {
+                            g_fat32_file_size = read_u32_le(buf, off + 28);
+                            let hi: u32 = read_u16_le(buf, off + 20);
+                            let lo: u32 = read_u16_le(buf, off + 26);
+                            return (hi << cast(u32, 16)) | lo;
+                        }
+                    }
+                }
+                e = e + 1;
+            }
+            s = s + 1;
+        }
+        if (done == 0) {
+            cluster = fat32_next_cluster(cluster);
+        }
+    }
+    return cast(u32, 0);
+}
+
+function fat32_encode_83(name: pointer(u8), n: i32, out11: pointer(u8)): void {
+    let i: i32 = 0;
+    while (i < 11) {
+        dereference(out11 + i) = cast(u8, 32);
+        i = i + 1;
+    }
+    let dot: i32 = -1;
+    let j: i32 = 0;
+    while (j < n) {
+        if (dereference(name + j) == cast(u8, 46)) { dot = j; break; }
+        j = j + 1;
+    }
+    let base: i32 = n;
+    if (dot >= 0) { base = dot; }
+    let k: i32 = 0;
+    while (k < base && k < 8) {
+        let c: u8 = dereference(name + k);
+        if (c >= cast(u8, 97)) {
+            if (c <= cast(u8, 122)) { c = cast(u8, cast(i32, c) - 32); }
+        }
+        dereference(out11 + k) = c;
+        k = k + 1;
+    }
+    if (dot >= 0) {
+        let m: i32 = 0;
+        while (m < 3) {
+            let idx: i32 = dot + 1 + m;
+            if (idx >= n) { break; }
+            let c2: u8 = dereference(name + idx);
+            if (c2 >= cast(u8, 97)) {
+                if (c2 <= cast(u8, 122)) { c2 = cast(u8, cast(i32, c2) - 32); }
+            }
+            dereference(out11 + 8 + m) = c2;
+            m = m + 1;
+        }
+    }
+}
+
+function vfs_cat(cluster: u32, size: u32): void {
+    let remaining: u32 = size;
+    let clu: u32 = cluster;
+    while (remaining > cast(u32, 0)) {
+        if (clu < cast(u32, 2) || clu >= cast(u32, 0x0FFFFFF8)) {
+            panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
+            return;
+        }
+        let lba: u32 = fat32_cluster_lba(clu);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster && remaining > cast(u32, 0)) {
+            ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let i: i32 = 0;
+            while (i < 512 && remaining > cast(u32, 0)) {
+                kputc(dereference(buf + i));
+                remaining = remaining - cast(u32, 1);
+                i = i + 1;
+            }
+            s = s + 1;
+        }
+        clu = fat32_next_cluster(clu);
+    }
+    kputs("\n");
+}
+
+function cmd_cat(): void {
+    let start: i32 = 4;
+    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
+    if (start < g_cmd_len && g_cmd[start] == 47) { start = start + 1; }
+    let s2: i32 = start;
+    let n: i32 = 0;
+    while (s2 < g_cmd_len && g_cmd[s2] != 32) {
+        n = n + 1;
+        s2 = s2 + 1;
+    }
+    if (n == 0) {
+        kputs("cat: missing path\n");
+        return;
+    }
+    fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
+    let clu: u32 = fat32_find(cast(pointer(u8), address(g_fat32_target[0])));
+    if (clu == cast(u32, 0)) {
+        kputs("cat: file not found\n");
+        return;
+    }
+    vfs_cat(clu, g_fat32_file_size);
+}
+
 // ---- Command Line Interpreter (Shell) ----
 function cmd_eq(p: pointer(u8)): i32 {
     let slen: i64 = str_len_raw(p);
@@ -775,7 +1103,7 @@ function shell_exec(): void {
     }
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo mem info halt reboot ud pf pmmtest vmmtest\n");
+        kputs("Commands: help clear echo mem info halt reboot ud pf pmmtest vmmtest ls cat\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -783,7 +1111,15 @@ function shell_exec(): void {
         return;
     }
     if (cmd_eq("info")) {
-        kputs("Matum x64 OS | Long Mode (64-bit) | PIC+IDT+VGA+COM1+PS/2\n");
+        kputs("Matum x64 OS | Long Mode (64-bit) | PIC+IDT+VGA+COM1+PS/2+ATA+FAT32\n");
+        return;
+    }
+    if (cmd_eq("ls") || cmd_starts_with("ls ")) {
+        vfs_list();
+        return;
+    }
+    if (cmd_starts_with("cat ")) {
+        cmd_cat();
         return;
     }
     if (cmd_eq("mem")) {
@@ -880,6 +1216,9 @@ function kernel_main(boot_info: pointer(byte)): void {
     idt_init();
     panic_desc_init();
     cpu_sti();
+
+    fat32_mount();
+    kputs("Mounted read-only FAT32 volume at /\n");
 
     kputs("Matum x64 OS booted in 64-bit Long Mode!\n");
     kputs("Type 'help' for available commands.\n");
