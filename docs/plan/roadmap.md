@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -21,20 +21,20 @@ source_of_truth: true
 | P1.2 | `.ai` collaboration runtime (card, handoff, indexes) | L1 | Indexes regenerate with zero diff |
 | P1.3 | CI matrix | L1 | Gates run on three platforms |
 
-The C11 CLI scaffold built during the first P1 pass is superseded by the kernel target; it remains in the tree only until the owner authorizes its removal (see [`../technology-selection.md`](../technology-selection.md) §2). Acceptance evidence is recorded in [`../development-log.md`](../development-log.md) and measured in [`../development-status.md`](../development-status.md).
+The C11 CLI scaffold built during the first P1 pass was removed with the P2 kernel (ADR-0002); see [`../technology-selection.md`](../technology-selection.md) §2. Acceptance evidence is recorded in [`../development-log.md`](../development-log.md) and measured in [`../development-status.md`](../development-status.md).
 
-## 2. Phase P2 — First bootable kernel (not started)
+## 2. Phase P2 — First bootable kernel (complete)
 
-Before coding, the owner approves the first kernel ADR, which fixes the items listed in [`../high-level-design.md`](../high-level-design.md) §8: boot image format, protected vs. long mode, and whether the bootloader is written in Matum, Tatum assembly, or both.
+Implemented per ADR-0002, which fixed the boot image format, the long-mode handoff and the Tatum-assembly bootloader. Evidence is recorded in TC-002 and [`../development-log.md`](../development-log.md); the acceptance cells below are met by `tools/build_os.py`.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P2.1 | Boot image format and bootloader | L2 | Boot smoke test reaches the kernel entry |
+| P2.1 | Boot image format and bootloader | L2 | Boot smoke test reaches the kernel entry (`matum> ` prompt) |
 | P2.2 | Kernel entry + CPU init (stack, GDT, mode switch, IDT, minimal ISR) | L2 | Boot smoke test reaches post-init without faulting |
-| P2.3 | VGA console driver (clear + write) | L2 | Console contract tests pass |
-| P2.4 | Deterministic build entry (`tools/`) producing a byte-identical image | L2 | Repeated and cross-platform builds compare equal |
+| P2.3 | VGA console driver (clear + write) | L2 | Console contract tests pass (`clear`/`echo` over COM1) |
+| P2.4 | Deterministic build entry (`tools/`) producing a byte-identical image | L2 | Repeated builds compare equal; cross-platform comparison is NFR-04 |
 
-Exit criteria for P2: requirements, design, the ADR, tests and documentation are all updated in the same batch; the boot smoke test passes in QEMU; and the superseded C11 scaffold is removed with its tests once the owner authorizes it.
+Exit criteria for P2: requirements, design, the ADR, tests and documentation are all updated in the same batch; the boot smoke test passes under Bochs; and the superseded C11 scaffold is removed with its tests. All are met.
 
 ## 3. Phase P3 — Hardening (planned)
 

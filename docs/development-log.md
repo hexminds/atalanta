@@ -1,7 +1,7 @@
 ---
 title: Development Log
 doc_id: LOG
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -53,3 +53,27 @@ source_of_truth: true
 - Kept the append-only entries above intact; C11 scaffold removal, Git initialization and new task cards remain deferred pending owner approval.
 
 **Verification**: documentation gates re-run; generated indexes regenerated.
+
+## 2026-12-18 — P2 first bootable kernel (TC-002 / ADR-0002)
+
+**Scope**: implement the first bootable kernel per ADR-0002.
+
+- Accepted ADR-0002, which fixes the boot image format, the long-mode handoff, the Tatum-assembly bootloader and the Bochs verification harness.
+- Migrated the x64 boot chain and kernel from the sibling Matum repository and converted the assembly to the Tatum `lang` frontend (`boot/mbr.ttm`, `boot/loader.ttm`, `kernel/isr.ttm`).
+- Implemented the kernel (`kernel/kernel.mtm`): VGA/COM1 console, PIC+IDT with `#UD`/`#PF` dispatch, bitmap PMM, 4-level VMM, PS/2 + serial input and a shell CLI.
+- Built the deterministic pipeline in `tools/build_os.py`: `mbr.bin` + `loader.bin` + PE64 kernel → 10 MiB flat image, with the Bochs boot smoke test.
+- Removed the superseded C11 scaffold and its unit tests; CTest now registers 6 document gates.
+
+**Verification**: `python tools/build_os.py` reports 8 passed / 0 failed (build + long-mode banner, shell CLI, PMM stats, `#UD`, `#PF`, PMM self-test, VMM self-test).
+
+**Open items**: NFR-04 (three-OS CI matrix) is not yet implemented; P3 hardening is next.
+
+## 2026-12-18 — P2 tracking reconciliation (SESSION-20261218-03)
+
+**Scope**: reconcile the tracking documents with the already-committed P2 boot kernel.
+
+- Recorded the P2 boot work as TC-002 and this session as SESSION-20261218-03 (FR-07).
+- Rewrote `development-status.md` (P2 complete, 2 ADRs, kernel FRs implemented), marked P2 complete in the roadmap, and fixed the stale C11-scaffold and "kernel not implemented" notes in `.ai/bug-log.md`.
+- Regenerated the `.ai` indexes and the context map.
+
+**Verification**: document gates re-run and the `.ai` indexes regenerate with no diff.

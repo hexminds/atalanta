@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 139 | 0.8 |
 | `## 5. Maintenance rules` | 163 | 0.6 |
 
-### `docs/development-status.md` — 4 KB / 66 lines
+### `docs/development-status.md` — 4 KB / 64 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P1 Foundation complete; P2 first bootable kernel not started` | 16 | 0.7 |
-| `## Status highlights` | 27 | 0.6 |
+| `## Current phase: P2 first bootable kernel complete; P3 hardening next` | 16 | 0.7 |
+| `## Status highlights` | 27 | 0.8 |
 | `## Next steps (recommended order)` | 35 | 0.3 |
-| `## Open items and known issues` | 42 | 0.6 |
-| `## Key numbers (measured 2026-12-18)` | 51 | 0.4 |
-| `## Document map and maintenance` | 61 | 0.3 |
+| `## Open items and known issues` | 41 | 0.4 |
+| `## Key numbers (measured 2026-12-18)` | 48 | 0.4 |
+| `## Document map and maintenance` | 59 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -158,7 +158,7 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Phase P1 — Foundation (complete)` | 16 | 0.7 |
-| `## 2. Phase P2 — First bootable kernel (not started)` | 26 | 1.1 |
+| `## 2. Phase P2 — First bootable kernel (complete)` | 26 | 1.1 |
 | `## 3. Phase P3 — Hardening (planned)` | 39 | 0.5 |
 | `## 4. Sequencing rules` | 48 | 0.3 |
 

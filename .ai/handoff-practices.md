@@ -40,6 +40,8 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: ending a session. **Symptom**: the next session cannot tell what is done or why. **Criterion**: write the handoff, update the status and log, and sync this file. **Source**: `docs/process/session-handoff.md`.
 
+- **Trigger**: committing code and an `Accepted` ADR without rewriting `development-status.md`, `development-log.md` and `plan/roadmap.md`. **Symptom**: the tracking documents still say the phase is "not started" while the code and requirements are `Implemented`; the mechanical gates pass because they check structure, not prose. **Criterion**: before closing a session, reconcile the status snapshot, the roadmap phase and the `.ai` cards/handoffs with the committed reality. **Source**: `docs/process/session-handoff.md`, `docs/process/change-control.md`.
+
 ## 5. Maintenance
 
 - Add an entry when this session hit a pitfall that the next session will likely hit again.

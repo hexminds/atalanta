@@ -20,9 +20,8 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 
 ## Known limitations (not bugs)
 
-- The kernel is not implemented yet; the boot image is P2 work and is not yet produced (roadmap P2).
-- The superseded C11 scaffold (including `greet`) remains in the tree until the owner authorizes its removal; it is not traced to any current requirement.
-- `format_check` skips when the configured formatter is not installed; this is an environment condition, not a product defect.
+- NFR-04 is in progress: the CI matrix runs the document gates but does not yet build and compare the kernel image on all three OS ([`docs/traceability.md`](../docs/traceability.md) NFR-04).
+- A source-format gate for Matum/Tatum is not yet wired up; the former C11 `format.py` was removed with the scaffold. This is deferred, not a product defect.
 
 ---
 
