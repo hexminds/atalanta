@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-18
@@ -44,6 +44,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0004](0004-boot-panic-protocol.md) | Boot-time panic report protocol | Accepted |
 | [ADR-0005](0005-documentation-site-vitepress.md) | Documentation site with VitePress (optional derived view) | Accepted |
 | [ADR-0006](0006-floppy-boot-fat32-root.md) | Floppy boot with a full-disk FAT32 root mounted at / | Accepted |
+| [ADR-0007](0007-golden-image-comparison.md) | Golden image comparison for build determinism | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.
