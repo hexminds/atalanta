@@ -968,9 +968,6 @@ function fat32_encode_83(name: pointer(u8), n: i32, out11: pointer(u8)): void {
     let k: i32 = 0;
     while (k < base && k < 8) {
         let c: u8 = dereference(name + k);
-        if (c >= cast(u8, 97)) {
-            if (c <= cast(u8, 122)) { c = cast(u8, cast(i32, c) - 32); }
-        }
         dereference(out11 + k) = c;
         k = k + 1;
     }
@@ -980,9 +977,6 @@ function fat32_encode_83(name: pointer(u8), n: i32, out11: pointer(u8)): void {
             let idx: i32 = dot + 1 + m;
             if (idx >= n) { break; }
             let c2: u8 = dereference(name + idx);
-            if (c2 >= cast(u8, 97)) {
-                if (c2 <= cast(u8, 122)) { c2 = cast(u8, cast(i32, c2) - 32); }
-            }
             dereference(out11 + 8 + m) = c2;
             m = m + 1;
         }

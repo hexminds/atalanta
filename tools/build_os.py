@@ -536,6 +536,7 @@ def main() -> int:
             (b"ls\n", "HELLO.TXT", 3.0),
             (b"ls /\n", "HELLO.TXT", 3.0),
             (b"cat /HELLO.TXT\n", "Hello Atalanta FAT32!", 3.0),
+            (b"cat /hello.txt\n", "cat: file not found", 3.0),
             (b"cat /MISSING.TXT\n", "cat: file not found", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
