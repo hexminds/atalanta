@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.13
+version: 0.14
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -21,8 +21,8 @@ source_of_truth: true
 | Kernel | CPU and machine initialization: stack, GDT, mode switch, IDT, ISR and the console. | `kernel/` (Matum) |
 | Console driver | VGA text-mode output: clear and write string. | `kernel/kernel.mtm` (Matum) |
 | Block device driver | ATA PIO LBA28 read of 512-byte sectors from the ATA primary master, polled with a bounded timeout; errors panic with stable codes. | `kernel/kernel.mtm` (Matum) |
-| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create a new single-cluster file, overwrite an existing single-cluster 8.3 file in place and append to an existing single-cluster 8.3 file (ADR-0008, ADR-0010, ADR-0013). | `kernel/kernel.mtm` (Matum) |
-| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates, overwrites or appends to a single-cluster file. | `kernel/kernel.mtm` (Matum) |
+| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create a new single-cluster file, overwrite an existing single-cluster 8.3 file in place, append to an existing single-cluster 8.3 file and delete an existing 8.3 regular file by freeing its cluster chain (ADR-0008, ADR-0010, ADR-0013, ADR-0014). | `kernel/kernel.mtm` (Matum) |
+| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates, overwrites, appends to or deletes an 8.3 file. | `kernel/kernel.mtm` (Matum) |
 | Debugger monitor | Interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with a fixed `DEBUG stop=<reason> rip=0x<hex>` / `dbg> ` contract; reads/writes identity-mapped memory and drives software breakpoints and single-step (ADR-0011). | `kernel/kernel.mtm` (Matum) |
 
 Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
@@ -81,8 +81,8 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
 | Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
-| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite and single-cluster append; owns no path policy. |
-| VFS | The single `/` mount, 8.3 path resolution and create-overwrite-or-append of a single-cluster file; owns no on-disk format. |
+| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append and delete (cluster-chain free); owns no path policy. |
+| VFS | The single `/` mount, 8.3 path resolution and create-overwrite-append-or-delete of an 8.3 file; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 
 ## 7. Host build (Windows-first)
@@ -160,3 +160,12 @@ The full decision is in [`adr/0011-interactive-debugger.md`](adr/0011-interactiv
 - Verification: the `fat32_append` boot check (inside the Boot 6 FAT32 round) asserts `append ok`, the original+appended `cat` output and the two rejection messages; the default build flow now runs 17 checks (18 with `--check-golden`).
 
 The full decision is in [`adr/0013-fat32-append.md`](adr/0013-fat32-append.md).
+
+## 16. Decided by ADR-0014
+
+- Shell: `rm /NAME` deletes an existing single-cluster or multi-cluster 8.3 regular file and prints `rm ok`; fixed messages are `rm: no such file` (name absent), `rm: not a file` (directory or otherwise non-regular entry) and `rm: missing path` (no path). `rm` completes the CRUD surface (create `>`, read `ls`/`cat`, update `>`/`>>`, delete `rm`).
+- FAT32 driver: `fat32_delete_file(name11)` returns `0` deleted, `1` no such file, `2` not a regular file; it runs `fat32_find` first and rejects a missing name or a non-regular entry (first cluster below 2, or `attr & 0x18`) before any write, then frees the whole cluster chain — `next = fat32_next_cluster(cur)`, `fat32_write_fat_entry(cur, 0)`, `cur = next`, while `2 <= cur < 0x0FFFFFF8` — updating both FAT copies, and tags the matched directory entry free by setting its first byte to `0xE5` through one read-modify-write of the entry sector. The FSInfo free-count/next-free are left untouched (the kernel allocates by linear FAT scan and never reads FSInfo, ADR-0008).
+- Fixture: no new fixture — the two-cluster `BIG.TXT` exercises the multi-cluster delete, and a `>`-created single-cluster file exercises the single-cluster delete; the root image is unchanged, only the floppy hash is regenerated (INV-08).
+- Verification: the `fat32_delete` boot check (inside the Boot 6 FAT32 round) asserts `rm ok` (twice), `cat: file not found` for both deleted files, `rm: no such file` and a follow-up create/read-back; the default build flow now runs 18 checks (19 with `--check-golden`).
+
+The full decision is in [`adr/0014-fat32-delete.md`](adr/0014-fat32-delete.md).

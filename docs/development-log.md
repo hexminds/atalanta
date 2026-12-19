@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.16
+version: 0.17
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -229,3 +229,14 @@ source_of_truth: true
 - Synced `requirements.md` (FR-14 Implemented), `traceability.md`, `high-level-design.md` §15, `testing.md` §3, `plan/roadmap.md` (P7 done), `development-status.md` and the `.ai` card/index; no glossary change (the `Append` entry already exists).
 
 **Verification**: TDD red phase — the `fat32_append` check against the pre-kernel-change build failed (`[FAIL] fat32_append`, 16 passed / 1 failed, exit 1). Green phase — `python tools/build_os.py` reported `17 passed, 0 failed` (1 build + 1 `persist_disk` + 15 boot); `python tools/build_os.py --check-golden` reported `18 passed, 0 failed` including `fat32_append` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run; the root hash is unchanged. Document gates re-run green.
+
+## 2026-12-19 — FAT32 delete through the `rm` command (TC-014 / ADR-0014)
+
+**Scope**: delete an existing single-cluster or multi-cluster 8.3 regular file through the `rm` shell command per ADR-0014 / FR-15, freeing its whole cluster chain in both FAT copies and tagging its directory entry free; `>`/`>>`/`ls`/`cat` stay unchanged.
+
+- `kernel/kernel.mtm`: added `fat32_delete_file(name11) -> i32` (`0` deleted, `1` no such file, `2` not a regular file) — `fat32_find` first (absent name -> 1, no write), reject a non-regular entry (first cluster below 2 or `g_fat32_found_attr & 0x18` -> 2) before any write, then free the whole cluster chain in a loop (`next = fat32_next_cluster(cur)`, `fat32_write_fat_entry(cur, 0)`, `cur = next` while `2 <= cur < 0x0FFFFFF8`), and tag the matched directory entry free by setting its first byte to `0xE5` through one read-modify-write of the entry sector. The FSInfo free-count/next-free are left untouched (the kernel allocates by linear FAT scan and never reads FSInfo). Added the `rm` branch to `shell_exec` mapping the result code to `rm ok` / `rm: no such file` / `rm: not a file` and printing `rm: missing path` when no path follows; `help` now lists `rm`.
+- `tools/build_os.py`: appended the delete round to Boot 6 (after the append round): `rm /WRITE.TXT` + `cat`, `rm /BIG.TXT` + `cat`, `rm /MISSING.TXT`, `echo reuse-after-delete > /REUSED.TXT` + `cat`; added the `fat32_delete` check asserting `rm ok` (twice), `cat: file not found` (twice), `rm: no such file` and the `reuse-after-delete` read-back.
+- `tools/golden-images.sha256`: floppy hash `3a50f01b…` -> `b61e4f37…` (kernel bytes changed); root image unchanged (INV-08).
+- Synced `requirements.md` (FR-15 Implemented), `traceability.md`, `high-level-design.md` §16, `testing.md` §3, `glossary.md` (added `Delete`), `plan/roadmap.md` (P8 done), `development-status.md` and the `.ai` card/index.
+
+**Verification**: TDD red phase — the `fat32_delete` check against the pre-kernel-change build failed (`[FAIL] fat32_delete`, 17 passed / 1 failed, exit 1). Green phase — `python tools/build_os.py` reported `18 passed, 0 failed` (1 build + 1 `persist_disk` + 16 boot); `python tools/build_os.py --check-golden` reported `19 passed, 0 failed` including `fat32_delete` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run; the root hash is unchanged. Document gates re-run green.

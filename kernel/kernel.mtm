@@ -1814,6 +1814,45 @@ function fat32_append_file(name11: pointer(u8), content: pointer(u8), size: u32)
     return 0;
 }
 
+// Delete an existing 8.3 regular file (ADR-0014 / FR-15). Result codes:
+//   0 deleted, 1 no such file, 2 not a regular file.
+// Frees the whole cluster chain in both FAT copies and tags the matched
+// directory entry as free (first byte 0xE5). The FSInfo free count is left
+// untouched: the kernel allocates by linear FAT scan and never reads it.
+function fat32_delete_file(name11: pointer(u8)): i32 {
+    let cluster: u32 = fat32_find(name11);
+    if (g_fat32_found == 0) {
+        return 1;
+    }
+
+    let attr: i32 = cast(i32, g_fat32_found_attr);
+    if (cluster < cast(u32, 2)) {
+        return 2;
+    }
+    if ((attr & 0x18) != 0) {
+        return 2;
+    }
+
+    // Free the whole cluster chain. Capture `next` before zeroing `cur`; both
+    // FAT copies are updated by fat32_write_fat_entry. The loop stops at the
+    // end-of-chain marker (or an out-of-range value, which it never panics on).
+    let cur: u32 = cluster;
+    while (cur >= cast(u32, 2) && cur < cast(u32, 0x0FFFFFF8)) {
+        let next: u32 = fat32_next_cluster(cur);
+        fat32_write_fat_entry(cur, cast(u32, 0));
+        cur = next;
+    }
+
+    // Tag the matched directory entry as free: first byte 0xE5, the remaining
+    // 31 bytes left untouched (find/list/find-free all treat 0xE5 as free).
+    let dir_lba: u32 = g_fat32_found_lba;
+    ata_read_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+    dereference(buf + g_fat32_found_off) = cast(u8, 0xE5);
+    ata_write_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    return 0;
+}
+
 function cmd_cat(): void {
     let start: i32 = 4;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
@@ -1835,6 +1874,31 @@ function cmd_cat(): void {
         return;
     }
     vfs_cat(clu, g_fat32_file_size);
+}
+
+function cmd_rm(): void {
+    let start: i32 = 3;
+    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
+    if (start < g_cmd_len && g_cmd[start] == 47) { start = start + 1; }
+    let s2: i32 = start;
+    let n: i32 = 0;
+    while (s2 < g_cmd_len && g_cmd[s2] != 32) {
+        n = n + 1;
+        s2 = s2 + 1;
+    }
+    if (n == 0) {
+        kputs("rm: missing path\n");
+        return;
+    }
+    fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
+    let result: i32 = fat32_delete_file(cast(pointer(u8), address(g_fat32_target[0])));
+    if (result == 0) {
+        kputs("rm ok\n");
+    } elseif (result == 1) {
+        kputs("rm: no such file\n");
+    } else {
+        kputs("rm: not a file\n");
+    }
 }
 
 // ---- Command Line Interpreter (Shell) ----
@@ -2014,7 +2078,7 @@ function shell_exec(): void {
 function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo mem info halt reboot ud pf santest pmmtest vmmtest ls cat dbg\n");
+        kputs("Commands: help clear echo mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm dbg\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -2031,6 +2095,14 @@ function shell_exec_body(): void {
     }
     if (cmd_starts_with("cat ")) {
         cmd_cat();
+        return;
+    }
+    if (cmd_starts_with("rm ")) {
+        cmd_rm();
+        return;
+    }
+    if (cmd_eq("rm")) {
+        kputs("rm: missing path\n");
         return;
     }
     if (cmd_eq("mem")) {

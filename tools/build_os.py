@@ -728,6 +728,13 @@ def main() -> int:
             (b"echo x >> /MISSING.TXT\n", "append: no such file", 3.0),
             (b"echo x >> /BIG.TXT\n", "append: file too large", 3.0),
             (b"cat /BIG.TXT\n", "BIGEND", 5.0),
+            (b"rm /WRITE.TXT\n", "rm ok", 3.0),
+            (b"cat /WRITE.TXT\n", "cat: file not found", 3.0),
+            (b"rm /BIG.TXT\n", "rm ok", 3.0),
+            (b"cat /BIG.TXT\n", "cat: file not found", 3.0),
+            (b"rm /MISSING.TXT\n", "rm: no such file", 3.0),
+            (b"echo reuse-after-delete > /REUSED.TXT\n", "write ok", 3.0),
+            (b"cat /REUSED.TXT\n", "reuse-after-delete\n", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("fat32_mount", "Mounted read-only FAT32 volume at /" in serial_fat,
@@ -767,6 +774,17 @@ def main() -> int:
             and "BIGEND" in serial_fat[append_at:]
         )
         check("fat32_append", fat_append_ok,
+              f"serial_tail={serial_fat[-600:]!r}")
+        rm_at = serial_fat.find("rm ok")
+        after_rm = serial_fat[rm_at:] if rm_at >= 0 else ""
+        fat_delete_ok = (
+            rm_at >= 0
+            and after_rm.count("rm ok") == 2
+            and after_rm.count("cat: file not found") == 2
+            and "rm: no such file" in after_rm
+            and "reuse-after-delete\n" in after_rm
+        )
+        check("fat32_delete", fat_delete_ok,
               f"serial_tail={serial_fat[-600:]!r}")
 
         # Boot 7: runtime guard panic via 'santest' (ADR-0009).

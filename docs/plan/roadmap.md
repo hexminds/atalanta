@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.15
+version: 0.16
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -97,7 +97,17 @@ P7.1 is implemented per ADR-0013 (TC-013). Out of P7 scope and still deferred: d
 
 Exit criteria for P7: FR-14, the design documents, ADR-0013, the `fat32_append` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 8. Sequencing rules
+## 8. Phase P8 — FAT32 delete (`rm`) (done)
+
+P8.1 is implemented per ADR-0014 (TC-014). Out of P8 scope and still deferred: append to multi-cluster files, long file names, subdirectories, writable multi-cluster files and the `|` pipeline.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P8.1 | FAT32 delete through the `rm` shell command (TC-014 / ADR-0014) — delete an existing single-cluster or multi-cluster 8.3 regular file by freeing its whole cluster chain in both FAT copies and tagging its directory entry free, stable `rm ok`/`rm: no such file`/`rm: not a file`/`rm: missing path` messages, no FSInfo update | L2 | The boot smoke test deletes a `>`-created single-cluster file and the two-cluster `/BIG.TXT` (`rm ok` for both) and reads back `cat: file not found` for each; `rm /MISSING.TXT` reports `rm: no such file`; a follow-up `echo reuse-after-delete > /REUSED.TXT` prints `write ok` and `cat` reads it back; the `fat32_delete` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P8: FR-15, the design documents, ADR-0014, the `fat32_delete` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 9. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.
