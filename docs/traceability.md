@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.13
+version: 0.14
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -30,6 +30,7 @@ source_of_truth: true
 | FR-13 | [`operations.md`](operations.md) §2, [`high-level-design.md`](high-level-design.md) §5, §13 | ADR-0012 | `tools/build_os.py` (`--persist`, `prepare_gui_disks`, `cleanup_gui_disks`), `run.bat` | Build check (`persist_disk`) | Implemented |
 | FR-14 | [`high-level-design.md`](high-level-design.md) §1, §6, §15 (FAT32 driver / VFS append, shell `>>`) | ADR-0013 | `kernel/kernel.mtm` (`fat32_append_file`, shell `>>` redirection) | Boot smoke test (`fat32_append`) | Implemented |
 | FR-15 | [`high-level-design.md`](high-level-design.md) §1, §6, §16 (FAT32 driver / VFS delete, shell `rm`) | ADR-0014 | `kernel/kernel.mtm` (`fat32_delete_file`, `cmd_rm`, shell `rm` command) | Boot smoke test (`fat32_delete`) | Implemented |
+| FR-16 | [`high-level-design.md`](high-level-design.md) §1, §6, §17 (FAT32 driver / VFS multi-cluster write and append, shell `emit`) | ADR-0015 | `kernel/kernel.mtm` (`fat32_write_file`, `fat32_append_file`, `emit` command, `g_capture_buf`) | Boot smoke test (`fat32_multicluster`) | Not started |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
