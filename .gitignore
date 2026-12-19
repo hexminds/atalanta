@@ -25,6 +25,7 @@ __pycache__/
 !.vscode/settings.json
 .venv/
 venv/
+.workbuddy/
 
 # Local outputs
 out/
