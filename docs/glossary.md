@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -64,9 +64,10 @@ source_of_truth: true
 | **Data medium** | The 64 MB full-disk FAT32 volume mounted at the path root `/` | "data disk" (when contrasting with the boot floppy), "drive" |
 | **Block device driver** | The kernel module that reads/writes 512-byte sectors from the ATA primary master via PIO | "disk driver", "IDE driver" |
 | **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters), reads files and creates a single-cluster file | "filesystem module", "fs layer" |
-| **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new or existing single-cluster file on the FAT32 volume | "pipe to file", "append" |
+| **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new or existing single-cluster file on the FAT32 volume | "pipe to file" |
 | **Single-cluster file** | A file whose data fits in one cluster (4096 bytes); the write path creates and overwrites only single-cluster files (no delete/multi-cluster) | "big file", "streamed file" |
 | **Overwrite** | The `>` path that replaces the content of an existing single-cluster 8.3 file in place, updating its directory-entry size without allocating, freeing or re-chaining clusters (ADR-0010) | "delete+create", "recreate" |
+| **Append** | The `>>` path that writes captured stdout to the end of an existing single-cluster 8.3 file, preserving the previous bytes and updating the directory-entry size without allocating, freeing or re-chaining clusters (ADR-0013) | "add to file" (it does not create a missing file), "write at end" |
 | **Multi-cluster file** | A file whose FAT32 cluster chain has more than one cluster; readable by `cat`, rejected by the write/overwrite path with `write: file too large` | "chained file", "large file" |
 | **VFS** | The single-mount layer that maps the FAT32 root directory to the path root `/`; a naming convention, not POSIX | "path layer", "mount manager" |
 | **Mount** | The one mapping of the FAT32 root directory to `/`; there is exactly one | "attach", "assign drive letter" |

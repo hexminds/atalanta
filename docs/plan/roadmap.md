@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.14
+version: 0.15
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -68,7 +68,7 @@ Exit criteria for P4: requirements, design, the ADR, tests and documentation are
 
 ## 5. Phase P5 — FAT32 overwrite and interactive debugger (done)
 
-P5.1 is implemented per ADR-0010 (TC-010); P5.2 is implemented per ADR-0011 (TC-011). Out of P5 scope and still deferred: delete, append (`>>`), long file names, subdirectories, writable multi-cluster files and the `|` pipeline.
+P5.1 is implemented per ADR-0010 (TC-010); P5.2 is implemented per ADR-0011 (TC-011). Out of P5 scope and still deferred: delete, long file names, subdirectories, writable multi-cluster files and the `|` pipeline.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
@@ -83,11 +83,21 @@ P6.1 landed ahead of P5.2 per ADR-0012 (TC-012) so interactive `run.bat` / `--ru
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P6.1 | Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012) — Done: `--run-gui --persist` creates/reuses/keeps `<out_dir>/atalanta-persist-root.img`, `run.bat` enables it, `persist_disk` build check | L2 | `python tools/build_os.py --check-golden` reports `[PASS] persist_disk` with 17 passed / 0 failed; a non-persistent launch still removes both per-launch copies; golden image hashes are unchanged (`persist_disk` also passes under `--build-only --check-golden`, 3 passed / 0 failed) |
+| P6.1 | Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012) — Done: `--run-gui --persist` creates/reuses/keeps `<out_dir>/atalanta-persist-root.img`, `run.bat` enables it, `persist_disk` build check | L2 | `python tools/build_os.py --check-golden` reports `[PASS] persist_disk` with 18 passed / 0 failed; a non-persistent launch still removes both per-launch copies; golden image hashes are unchanged (`persist_disk` also passes under `--build-only --check-golden`, 3 passed / 0 failed) |
 
 Exit criteria for P6: FR-13, the design documents, ADR-0012, the `persist_disk` check and the documentation are updated in the same batch; golden hashes are unchanged. All are met.
 
-## 7. Sequencing rules
+## 7. Phase P7 — FAT32 append (`>>`) redirection (done)
+
+P7.1 is implemented per ADR-0013 (TC-013). Out of P7 scope and still deferred: delete, append to multi-cluster files, long file names, subdirectories, writable multi-cluster files and the `|` pipeline.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P7.1 | FAT32 append through `>>` redirection (TC-013 / ADR-0013) — append to an existing single-cluster 8.3 file, stable `append ok`/`append: no such file`/`append: file too large`/`append: not a file` messages, no cluster allocation or FAT write | L2 | The boot smoke test appends to a `>`-created file and to `/HELLO.TXT` and reads back original+appended with `cat`; `>>` to a missing name, a multi-cluster target and a directory reports the stable messages; the `fat32_append` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P7: FR-14, the design documents, ADR-0013, the `fat32_append` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 8. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

@@ -721,6 +721,13 @@ def main() -> int:
             (b"cat /BIG.TXT\n", "BIGEND", 5.0),
             (b"echo after-reject > /DONE.TXT\n", "write ok", 3.0),
             (b"cat /DONE.TXT\n", "after-reject\n", 3.0),
+            (b"echo -more >> /WRITE.TXT\n", "append ok", 3.0),
+            (b"cat /WRITE.TXT\n", "longer-second-content\n-more\n", 3.0),
+            (b"echo -tail >> /HELLO.TXT\n", "append ok", 3.0),
+            (b"cat /HELLO.TXT\n", "replaced-hello\n-tail\n", 3.0),
+            (b"echo x >> /MISSING.TXT\n", "append: no such file", 3.0),
+            (b"echo x >> /BIG.TXT\n", "append: file too large", 3.0),
+            (b"cat /BIG.TXT\n", "BIGEND", 5.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("fat32_mount", "Mounted read-only FAT32 volume at /" in serial_fat,
@@ -748,6 +755,18 @@ def main() -> int:
             and "BIGEND" in serial_fat[reject_at:]
         )
         check("fat32_overwrite", fat_overwrite_ok,
+              f"serial_tail={serial_fat[-600:]!r}")
+        append_at = serial_fat.find("append ok")
+        fat_append_ok = (
+            "append ok" in serial_fat
+            and "longer-second-content\n-more\n" in serial_fat
+            and "replaced-hello\n-tail\n" in serial_fat
+            and "append: no such file" in serial_fat
+            and "append: file too large" in serial_fat
+            and append_at >= 0
+            and "BIGEND" in serial_fat[append_at:]
+        )
+        check("fat32_append", fat_append_ok,
               f"serial_tail={serial_fat[-600:]!r}")
 
         # Boot 7: runtime guard panic via 'santest' (ADR-0009).

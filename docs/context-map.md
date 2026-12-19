@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 10 KB / 78 lines
+### `docs/development-status.md` — 10 KB / 79 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P5 done — FAT32 overwrite (TC-010 / ADR-0010) and interactive debugger monitor (TC-011 / ADR-0011); P6.1 persistent interactive root disk done (TC-012 / ADR-0012)` | 16 | 4.3 |
-| `## Status highlights` | 36 | 2.0 |
-| `## Next steps (recommended order)` | 45 | 0.4 |
-| `## Open items and known issues` | 51 | 1.5 |
-| `## Key numbers (measured 2026-12-19)` | 61 | 0.6 |
-| `## Document map and maintenance` | 73 | 0.3 |
+| `## Current phase: P7.1 done — FAT32 append (`>>`) redirection (TC-013 / ADR-0013)` | 16 | 4.7 |
+| `## Status highlights` | 37 | 2.1 |
+| `## Next steps (recommended order)` | 46 | 0.4 |
+| `## Open items and known issues` | 52 | 1.6 |
+| `## Key numbers (measured 2026-12-19)` | 62 | 0.6 |
+| `## Document map and maintenance` | 74 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,20 +67,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 6 KB / 57 lines
+### `docs/requirements.md` — 7 KB / 58 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 4.5 |
-| `## 2. Non-functional requirements` | 34 | 0.8 |
-| `## 3. Users` | 43 | 0.3 |
-| `## 4. Rules` | 51 | 0.4 |
+| `## 1. Functional requirements` | 16 | 5.2 |
+| `## 2. Non-functional requirements` | 35 | 0.8 |
+| `## 3. Users` | 44 | 0.3 |
+| `## 4. Rules` | 52 | 0.4 |
 
-### `docs/high-level-design.md` — 14 KB / 154 lines
+### `docs/high-level-design.md` — 16 KB / 163 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Layers` | 16 | 1.5 |
+| `## 1. Layers` | 16 | 1.6 |
 | `## 2. Boot chain` | 30 | 1.0 |
 | `## 3. Kernel contract (INV-07)` | 40 | 1.3 |
 | `## 4. Console driver` | 51 | 0.3 |
@@ -94,6 +94,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 12. Decided by ADR-0010` | 129 | 1.1 |
 | `## 13. Decided by ADR-0012` | 137 | 1.3 |
 | `## 14. Decided by ADR-0011` | 145 | 1.6 |
+| `## 15. Decided by ADR-0013` | 155 | 1.6 |
 
 ### `docs/testing.md` — 7 KB / 84 lines
 
@@ -101,7 +102,7 @@ This file answers one question: **which sections should I read for this task**. 
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 3.4 |
+| `## 3. Tests` | 47 | 3.7 |
 | `## 4. External dependencies` | 62 | 0.3 |
 | `## 5. Golden policy` | 66 | 0.4 |
 | `## 6. Test data` | 70 | 0.1 |
@@ -129,11 +130,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 5 KB / 39 lines
+### `docs/traceability.md` — 5 KB / 40 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 36 | 1.1 |
+| `## Gaps` | 37 | 1.1 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -159,7 +160,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 8 KB / 97 lines
+### `docs/plan/roadmap.md` — 9 KB / 107 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -169,7 +170,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Phase P4 — Filesystem (complete)` | 56 | 1.4 |
 | `## 5. Phase P5 — FAT32 overwrite and interactive debugger (done)` | 69 | 1.5 |
 | `## 6. Phase P6 — Persistent interactive root disk (complete)` | 80 | 1.0 |
-| `## 7. Sequencing rules` | 90 | 0.5 |
+| `## 7. Phase P7 — FAT32 append (`>>`) redirection (done)` | 90 | 1.1 |
+| `## 8. Sequencing rules` | 100 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

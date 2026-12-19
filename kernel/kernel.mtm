@@ -1755,6 +1755,65 @@ function fat32_write_file(name11: pointer(u8), content: pointer(u8), size: u32):
     return 1;
 }
 
+// Append to an existing single-cluster regular file (ADR-0013 / FR-14).
+// Result codes: 0 appended, 2 too large (multi-cluster or > one cluster),
+//               3 not a regular file, 4 no such file.
+function fat32_append_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+    let cluster: u32 = fat32_find(name11);
+    if (g_fat32_found == 0) {
+        return 4;
+    }
+
+    let attr: i32 = cast(i32, g_fat32_found_attr);
+    if (cluster < cast(u32, 2)) {
+        return 3;
+    }
+    if ((attr & 0x18) != 0) {
+        return 3;
+    }
+    let cluster_bytes: u32 = g_fat32_sectors_per_cluster * cast(u32, 512);
+    let next: u32 = fat32_next_cluster(cluster);
+    if (next < cast(u32, 0x0FFFFFF8)) {
+        return 2;
+    }
+    let new_size: u32 = g_fat32_file_size + size;
+    if (new_size > cluster_bytes) {
+        return 2;
+    }
+
+    // Overlay the appended bytes at byte offset g_fat32_file_size of the
+    // existing cluster, sector by sector. Prior bytes stay untouched; no
+    // zero-padding, no FAT write and no cluster allocation.
+    let lba: u32 = fat32_cluster_lba(cluster);
+    let s: u32 = 0;
+    while (s < g_fat32_sectors_per_cluster) {
+        let sector_base: u32 = s * cast(u32, 512);
+        if (sector_base < new_size && sector_base + cast(u32, 512) > g_fat32_file_size) {
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            ata_read_sector(lba + s, buf);
+            let i: i32 = 0;
+            while (i < 512) {
+                let dst_off: u32 = sector_base + cast(u32, i);
+                if (dst_off >= g_fat32_file_size && dst_off < new_size) {
+                    let src_off: u32 = dst_off - g_fat32_file_size;
+                    dereference(buf + i) = dereference(content + cast(i32, src_off));
+                }
+                i = i + 1;
+            }
+            ata_write_sector(lba + s, buf);
+        }
+        s = s + 1;
+    }
+
+    // Update only the matched directory entry's size field; the cluster number
+    // and its end-of-chain FAT entry stay unchanged.
+    let dir_lba: u32 = g_fat32_found_lba;
+    ata_read_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    write_u32_le(cast(pointer(u8), address(g_ata_buf[0])), g_fat32_found_off + 28, new_size);
+    ata_write_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    return 0;
+}
+
 function cmd_cat(): void {
     let start: i32 = 4;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
@@ -1869,8 +1928,9 @@ function shell_exec(): void {
     }
     if (g_cmd_len == 0) { return; }
 
-    // Locate the `>` redirection operator (62 = '>').
+    // Locate the `>` (or `>>`) redirection operator (62 = '>').
     let gt: i32 = -1;
+    let append: i32 = 0;
     let i: i32 = 0;
     while (i < g_cmd_len) {
         if (g_cmd[i] == 62) {
@@ -1878,6 +1938,9 @@ function shell_exec(): void {
             break;
         }
         i = i + 1;
+    }
+    if (gt >= 0 && gt + 1 < g_cmd_len && g_cmd[gt + 1] == 62) {
+        append = 1;
     }
     if (gt < 0) {
         shell_exec_body();
@@ -1889,6 +1952,9 @@ function shell_exec(): void {
         cmd_end = cmd_end - 1;
     }
     let path_start: i32 = gt + 1;
+    if (append != 0) {
+        path_start = gt + 2;
+    }
     while (path_start < g_cmd_len && g_cmd[path_start] == 32) {
         path_start = path_start + 1;
     }
@@ -1919,15 +1985,29 @@ function shell_exec(): void {
     g_cmd_len = saved_len;
 
     fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + path_start, path_len, cast(pointer(u8), address(g_fat32_target[0])));
-    let result: i32 = fat32_write_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
-    if (result == 0 || result == 1) {
-        kputs("write ok\n");
-    } elseif (result == 2) {
-        kputs("write: file too large\n");
-    } elseif (result == 3) {
-        kputs("write: not a file\n");
+    let result: i32 = 0;
+    if (append != 0) {
+        result = fat32_append_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
+        if (result == 0) {
+            kputs("append ok\n");
+        } elseif (result == 2) {
+            kputs("append: file too large\n");
+        } elseif (result == 3) {
+            kputs("append: not a file\n");
+        } else {
+            kputs("append: no such file\n");
+        }
     } else {
-        kputs("write: no space\n");
+        result = fat32_write_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
+        if (result == 0 || result == 1) {
+            kputs("write ok\n");
+        } elseif (result == 2) {
+            kputs("write: file too large\n");
+        } elseif (result == 3) {
+            kputs("write: not a file\n");
+        } else {
+            kputs("write: no space\n");
+        }
     }
 }
 

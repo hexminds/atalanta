@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.15
+version: 0.16
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -218,3 +218,14 @@ source_of_truth: true
 - Synced `requirements.md` (FR-12 Implemented), `traceability.md`, `high-level-design.md` §1/§3/§6/§14, `testing.md` §3, `security-privacy.md` §5, `plan/roadmap.md` (P5.2 done), `development-status.md`, the `.ai` card/index and the session handoff.
 
 **Verification**: TDD red phase — Boot 8 plus the `interactive_debugger` check with a seeded wrong marker failed before the kernel change (per the card's plan). Green phase — `python tools/build_os.py --check-golden` reported `17 passed, 0 failed` (exit 0), including `interactive_debugger` and `golden_image`; the default flow is `16 passed, 0 failed` (1 build + 1 `persist_disk` + 14 boot) and `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run. Document gates re-run green.
+
+## 2026-12-19 — FAT32 append through `>>` redirection (TC-013 / ADR-0013)
+
+**Scope**: append a command's captured stdout to the end of an existing single-cluster 8.3 file through `>>` per ADR-0013 / FR-14, without cluster allocation or FAT writes; `>` create/overwrite stays unchanged.
+
+- `kernel/kernel.mtm`: added `fat32_append_file(name11, content, size)` — `fat32_find` first (absent name -> 4), reject non-file entries (`attr & 0x18` -> 3), reject multi-cluster chains and appends that would exceed one cluster (`fat32_next_cluster` -> 2), then overlay `content` at byte offset `g_fat32_file_size` sector by sector (read sector, copy only the overlapping append bytes, write back; prior bytes untouched, no zero-padding) and update only the directory-entry size field (offset +28) through one read-modify-write of the entry sector — the cluster number and its end-of-chain FAT entry stay unchanged, so no FAT write and no allocation. Added the `>>` branch to `shell_exec` (detect two consecutive `>` bytes, skip the second during path parsing) mapping the result code to `append ok` / `append: no such file` / `append: file too large` / `append: not a file`.
+- `tools/build_os.py`: appended the append round to Boot 6 (after the `DONE.TXT` step): `echo -more >> /WRITE.TXT` + `cat`, `echo -tail >> /HELLO.TXT` + `cat`, `echo x >> /MISSING.TXT`, `echo x >> /BIG.TXT` + `cat`; added the `fat32_append` check asserting `append ok`, both `cat` outputs (original+appended) and the two rejection messages.
+- `tools/golden-images.sha256`: floppy hash `ad0b98cd…` -> `3a50f01b…` (kernel bytes changed); root image unchanged (INV-08).
+- Synced `requirements.md` (FR-14 Implemented), `traceability.md`, `high-level-design.md` §15, `testing.md` §3, `plan/roadmap.md` (P7 done), `development-status.md` and the `.ai` card/index; no glossary change (the `Append` entry already exists).
+
+**Verification**: TDD red phase — the `fat32_append` check against the pre-kernel-change build failed (`[FAIL] fat32_append`, 16 passed / 1 failed, exit 1). Green phase — `python tools/build_os.py` reported `17 passed, 0 failed` (1 build + 1 `persist_disk` + 15 boot); `python tools/build_os.py --check-golden` reported `18 passed, 0 failed` including `fat32_append` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run; the root hash is unchanged. Document gates re-run green.

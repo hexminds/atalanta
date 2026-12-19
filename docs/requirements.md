@@ -1,7 +1,7 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.11
+version: 0.12
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -30,6 +30,7 @@ source_of_truth: true
 | FR-11 | The shell's `>` redirection creates a new file or overwrites an existing single-cluster 8.3 file in place on the FAT32 volume, truncating or extending its content within the 4096-byte cluster and updating the directory-entry size; targets that are not single-cluster regular files are rejected without being modified. | A redirect to a new name prints `write ok`; a redirect to an existing single-cluster file prints `write ok` and `cat` returns the new (shorter or longer) content with no duplicate directory entry; a multi-cluster target prints `write: file too large` and `cat` still returns its original bytes. | Implemented |
 | FR-12 | The kernel provides an interactive debugger monitor over COM1: the shell `dbg` command stops into it, `#BP`/`#DB` traps stop there instead of panicking, and the monitor prints the trap frame, reads/writes identity-mapped memory, sets/lists/clears software breakpoints, single-steps and continues with fixed `DEBUG stop=<reason> rip=0x<hex>` and `dbg> ` markers. | A boot smoke round enters the monitor via `dbg`, asserts the stop markers for entry, breakpoint and single-step, a memory write/read round-trip, breakpoint list/clear and the return to the shell; the panic and guard checks are unchanged. | Implemented |
 | FR-13 | The build entry point supports an opt-in persistent FAT32 root disk for interactive Bochs runs (`--run-gui --persist`): the first launch creates `<out_dir>/atalanta-persist-root.img` from the deterministic root template, later launches reuse it untouched, it survives Bochs exit, and `run.bat` enables it. | `python tools/build_os.py` reports `[PASS] persist_disk`: non-persistent launches still remove both per-launch copies; the first persistent launch creates the disk from the root template and cleanup keeps it; a second launch reuses it without overwriting; an existing wrong-size disk is rejected untouched (`[error]`, exit 2); `--persist` without `--run-gui` exits 2 with `[error] --persist requires --run-gui`. | Implemented |
+| FR-14 | The shell's `>>` redirection appends a command's captured stdout to the end of an existing single-cluster 8.3 file on the FAT32 volume, preserving the previous bytes and updating the directory-entry size; a missing name, a multi-cluster target, a non-regular entry or an append that would exceed one cluster is rejected with a stable `append: ...` message and the target is left unchanged. | A boot smoke round appends to a `>`-created file and to the pre-seeded `/HELLO.TXT` and reads back original+appended with `cat`; `echo x >> /MISSING.TXT` prints `append: no such file`; `echo x >> /BIG.TXT` prints `append: file too large` and `cat /BIG.TXT` returns its fixture marker (`fat32_append` check). | Implemented |
 
 ## 2. Non-functional requirements
 
