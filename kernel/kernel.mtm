@@ -687,6 +687,10 @@ function dbg_line_read(): void {
 }
 
 function dbg_loop(): void {
+    // The stop arrived through an interrupt gate (IF cleared), which masks IRQ1
+    // and would drop PS/2 keystrokes typed at the GUI. Re-enable interrupts so
+    // the keyboard ring buffer is filled and kgetc can serve both COM1 and PS/2.
+    cpu_sti();
     while (1) {
         kputs("dbg> ");
         g_dbg_len = 0;

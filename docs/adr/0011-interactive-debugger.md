@@ -1,7 +1,7 @@
 ---
 title: Interactive debugger monitor over COM1
 adr_id: ADR-0011
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -42,7 +42,7 @@ Add an **interactive debugger monitor** hosted on COM1, entered from two non-pan
 
 3. **I/O and response contract.**
    - Stop line: `DEBUG stop=<reason> rip=0x<hex>` followed by prompt `dbg> `; reason is `entry` (from `dbg`), `bp` (`0xCC` hit) or `step` (`#DB` single-step). Output goes through `kputc` (COM1 + VGA; capture is off while stopped).
-   - Line input uses the existing polled `kgetc` (COM1 receive register; keyboard IRQ is masked while stopped, so COM1 is the debugger channel). CR or LF ends a line; 8/127 erases; printable 32–126 appends to a 128-byte line buffer (`g_dbg_line`, `g_dbg_len`) guarded by `guard(g_dbg_len < 128, ...)`; input is echoed.
+   - Line input uses the existing polled `kgetc`, which reads both the COM1 receive register and the PS/2 keyboard ring buffer. On entry the monitor re-enables interrupts (`cpu_sti`) so IRQ1 keeps filling the ring buffer while stopped; the stop still arrived through an interrupt gate, but the saved `rflags` is left untouched so `continue`/`single-step` restore the original IF. CR or LF ends a line; 8/127 erases; printable 32–126 appends to a 128-byte line buffer (`g_dbg_line`, `g_dbg_len`) guarded by `guard(g_dbg_len < 128, ...)`; input is echoed.
    - Every command prints zero or more data lines and finishes with `OK` on success or `ERR <reason>` on failure; reasons are `unknown`, `range`, `bp-full`, `bp-dup`, `bp-missing`, `syntax`.
 
 4. **Commands.**
@@ -82,7 +82,7 @@ Positive:
 Negative and accepted trade-offs:
 
 - Debugging is address-based only: no symbols or `file:line` (Matum has no runtime primitive), no register writes, no hardware breakpoints or watchpoints, no post-mortem stop on panic — the panic path still halts after its report.
-- While stopped, the debugger is reachable from COM1 only in practice, because IRQ1 is masked inside the exception handler and the PS/2 keyboard ring buffer is not filled. Keyboard input while stopped would need a polled keyboard path (deferred).
+- While stopped, the monitor re-enables interrupts so both COM1 and the PS/2 keyboard are serviced. This is safe because the IRQ1 handler only appends to its own ring buffer (the consumer `kgetc` only advances the tail) and never re-enters the monitor.
 - `bp`/`bc` patch kernel text in place, which relies on the identity mapping being writable; if text becomes read-only the breakpoint mechanism must change.
 - Adding the monitor changes kernel bytes, so the floppy image hash in `tools/golden-images.sha256` is regenerated; the root image is unchanged.
 - A debugger bug could fault inside the trap path; the line-buffer guard and the address range check bound the two user-controlled inputs.
@@ -109,5 +109,5 @@ Obligations created by this decision:
 
 - Revisit when post-mortem (stop-on-panic) debugging is wanted, or when a runtime symbol/`file:line` primitive lands in Matum.
 - Revisit if kernel text becomes read-only or mapped differently (breakpoint patching and the 16 MiB identity window both depend on the current mapping).
-- Revisit when PS/2 keyboard input is required while stopped, or when register writes, watchpoints or port I/O commands are requested.
+- Revisit when register writes, watchpoints or port I/O commands are requested.
 - Revisit if a debugger test needs more than the fixed 8-entry breakpoint table or a larger memory window than 16 MiB.
