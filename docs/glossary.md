@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.8
+version: 0.9
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -73,6 +73,7 @@ source_of_truth: true
 | **Root directory** | The FAT32 root directory, stored at the root cluster (cluster 2) | "top folder", "C:\" |
 | **Path** | A `/`-separated name under the root, e.g. `/HELLO.TXT` | "file address", "full path" (it is not a POSIX path) |
 | **Superfloppy** | A full-disk FAT32 volume whose very first sector is the BPB (no MBR partition table) | "partitionless disk", "raw FAT" |
+| **Persistent root disk** | The fixed FAT32 data-disk image `<out_dir>/atalanta-persist-root.img` created from the deterministic root template on the first `--run-gui --persist` launch, reused untouched on later launches and kept after Bochs exits; deleting it is the reformat action (ADR-0012) | "save disk", "root snapshot", "disk override" |
 
 ## 5. Naming rules
 

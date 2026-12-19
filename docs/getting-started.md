@@ -1,10 +1,10 @@
 ---
 title: Getting Started — compile, configure Bochs, boot
 doc_id: GETTING-STARTED
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: overview
 source_of_truth: false
 ---
@@ -33,6 +33,7 @@ python tools/build_os.py              # compile, assemble, link, pack, then run 
 python tools/build_os.py --build-only # build only, skip the boot smoke test
 python tools/build_os.py --out DIR    # copy the images to DIR + print their sha256
 python tools/build_os.py --run-gui    # build + launch Bochs in a GUI window (one-click run)
+python tools/build_os.py --run-gui --persist  # same, but keep the FAT32 root disk across launches
 ```
 
 It compiles the kernel with Matum, assembles and links the MBR, loader and kernel with Tatum, and packs two deterministic images (ADR-0006): a **1.44 MiB boot floppy** (`atalanta-floppy.img`, C=80 H=2 S=18) and a **64 MiB FAT32 root disk** (`atalanta-root.img`, C=256 H=16 S=32). A per-build temp directory holds `mbr.bin`, `loader.bin` and `kernel.exe`; only the two final images are of interest.
@@ -49,11 +50,14 @@ The smoke test runs headless (`display_library: nogui`). To watch the kernel boo
 
 ```sh
 python tools/build_os.py --run-gui
+python tools/build_os.py --run-gui --persist
 ```
 
-On Windows you can also double-click `run.bat` in the repo root. This builds the two images, writes a GUI `bochsrc` under `dist/` and launches Bochs in the foreground from per-launch image copies (removed on exit); COM1 output is recorded to `dist/serial.log`.
+On Windows you can also double-click `run.bat` in the repo root, which runs `--run-gui --persist`. Each launch builds the two images, writes a GUI `bochsrc` under `dist/` and launches Bochs in the foreground; COM1 output is recorded to `dist/serial.log`.
 
-The `--run-gui` configuration is `floppya` = `atalanta-floppy.img`, `ata0-master` = `atalanta-root.img` (C=256 H=16 S=32), `boot: floppy`. It differs from the smoke-test configuration only in two ways: it keeps the GUI (no `display_library: nogui`) and it records COM1 to a file instead of a socket.
+By default `--run-gui` boots from per-launch copies of both images and removes them when Bochs exits, so files written in the guest are discarded. With `--persist` the boot floppy stays a per-launch copy but the FAT32 root disk becomes the fixed `dist/atalanta-persist-root.img` (or `<DIR>/atalanta-persist-root.img` with `--out DIR`): the first persistent launch creates it from the freshly formatted root template, later launches reuse it untouched and it is kept after Bochs exits, so files created with `echo <text> > /NAME` are still there on the next launch. Delete `atalanta-persist-root.img` to return to a pristine root disk; `--persist` without `--run-gui` is an error.
+
+The `--run-gui` configuration is `floppya` = the per-launch floppy copy, `ata0-master` = the per-launch root copy (or `atalanta-persist-root.img` with `--persist`, C=256 H=16 S=32), `boot: floppy`. It differs from the smoke-test configuration only in two ways: it keeps the GUI (no `display_library: nogui`) and it records COM1 to a file instead of a socket.
 
 The kernel boots from the floppy, mounts the FAT32 root at `/`, prints the banner to the VGA console and the COM1 log, and drops to the `matum> ` prompt. `help`, `info`, `mem`, `echo`, `ls`, `cat` and `halt` are available at the prompt. Pressing the power button or running `halt` ends the session.
 

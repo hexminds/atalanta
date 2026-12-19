@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.10
+version: 0.11
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -53,6 +53,7 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 | Panic contract tests | Boot 2/3/7 of the smoke test assert the ADR-0004 panic fields in order: a `PANIC code=<code> desc=<name>` first line, then for exceptions the 15-GPR dump, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` only for `#PF` (`code=6 desc=#UD` for `ud`; `code=14 desc=#PF cr2=0xDEADBEEF` for `pf`); storage errors and runtime guard violations reuse the same line with stable codes (`0x80` ATA, `0x81` FAT32, `0x90` guard) |
 | Runtime guard test | Boot 7 runs `santest`, which calls `guard(0, "santest")`, and asserts `PANIC code=144 desc=santest` over COM1 (ADR-0009); the three defensive guards (shell command buffer, PMM frame scan, FAT32 directory-entry offset) are not triggered by the smoke test |
 | Build determinism | `pack_floppy` + `fat32_format.format_fat32()` write two fixed images — a 1.44 MiB boot floppy and a 64 MiB FAT32 root — byte-identical across identical sources (INV-08) |
+| Persistent root disk launcher check | `persist_disk` (no Bochs) exercises `prepare_gui_disks`/`cleanup_gui_disks` per ADR-0012 in a temp directory: a non-persistent launch creates both per-launch copies and removes them on cleanup; the first `--persist` launch creates `atalanta-persist-root.img` from the root template and cleanup keeps it; a simulated guest write survives a second prepare and cleanup; an existing wrong-size disk raises `ValueError` and stays unchanged. It counts toward the build checks: 15 passed by default (build + persist + 13 boot), 16 with `--check-golden`, 3 with `--build-only --check-golden` |
 | Golden image comparison | `build_os.py --check-golden` parses the checked-in `tools/golden-images.sha256` manifest and fails on a missing manifest, an unknown image name or a hash mismatch (ADR-0007) |
 
 The build driver prints `N passed, M failed`; a non-zero exit code means failure. New behavior needs at least one normal-path and one error-path case.

@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.14
+version: 0.15
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -49,6 +49,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0009](0009-kernel-runtime-guards.md) | Kernel runtime guards as sanitizer equivalents | Accepted |
 | [ADR-0010](0010-fat32-overwrite.md) | In-place overwrite of a single-cluster FAT32 file through shell redirection | Accepted |
 | [ADR-0011](0011-interactive-debugger.md) | Interactive debugger monitor over COM1 | Accepted |
+| [ADR-0012](0012-persistent-root-disk.md) | Persistent FAT32 root disk for interactive runs | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

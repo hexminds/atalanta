@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.13
+version: 0.14
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -194,3 +194,14 @@ source_of_truth: true
 - Synced `requirements.md` (FR-11 Implemented), `traceability.md`, `high-level-design.md` §1/§6/§12, `glossary.md`, `testing.md` §3, `roadmap.md` (P5.1 done), `development-status.md`, `.ai` card/index and handoff.
 
 **Verification**: TDD red phase — with the new fixture and Boot 6 expectations in place but the old kernel, `python tools/build_os.py` reported `13 passed, 1 failed` (`[FAIL] fat32_overwrite`, exit 1) while `[PASS] fat32_cat` confirmed multi-cluster read; green phase — after the kernel change, `python tools/build_os.py` reported `14 passed, 0 failed`, and `python tools/build_os.py --check-golden` reported `15 passed, 0 failed` (exit 0). Determinism: a second `--build-only --check-golden` run reproduced both hashes. Document gates re-run green.
+
+## 2026-12-19 — Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012)
+
+**Scope**: keep the FAT32 root disk across `--run-gui` launches through an opt-in `--persist` flag (ADR-0012 / FR-13), enabled by `run.bat`.
+
+- Added ADR-0012 (Accepted on the owner's instruction in the same session) and TC-012 (Confirmed -> Done); added FR-13 with its traceability row, roadmap phase P6 / P6.1, RISK-09 and the glossary term `Persistent root disk`.
+- `tools/build_os.py`: added `PERSIST_ROOT_NAME = "atalanta-persist-root.img"`, `prepare_gui_disks` / `cleanup_gui_disks` and `run_gui(..., persist=False)`; `--persist` requires `--run-gui` (otherwise `[error] --persist requires --run-gui`, exit 2); the first persistent launch copies the freshly built root template to `<out_dir>/atalanta-persist-root.img`, later launches validate the size (67108864 bytes) and reuse it untouched; cleanup removes only the floppy copy and keeps the persistent root disk; a wrong-size disk prints `[error] persistent root disk ... delete it to reformat`, exits 2 and stays unchanged; a new non-Bochs `persist_disk` check runs before the `--build-only` / smoke branches.
+- `run.bat`: passes `--run-gui --persist`.
+- Synced `operations.md` §2/§3, `getting-started.md` §2/§4, `testing.md` §3, `high-level-design.md` §5/§13, `glossary.md`, `plan/roadmap.md` (P6), `plan/risks.md` (RISK-09), `development-status.md`; `tools/golden-images.sha256` unchanged.
+
+**Verification**: TDD red phase — check plus stub helpers keeping the old ephemeral copies: `python tools/build_os.py` reported `14 passed, 1 failed` (`[FAIL] persist_disk (persist: first run did not create the persistent disk)`, exit 1). Green phase — real helpers: `python tools/build_os.py` reported `15 passed, 0 failed` (exit 0); `python tools/build_os.py --check-golden` reported `16 passed, 0 failed` (exit 0); `python tools/build_os.py --build-only --check-golden` reported `3 passed, 0 failed` (exit 0). Failure paths: `python tools/build_os.py --persist` printed `[error] --persist requires --run-gui` (exit 2); a wrong-size persistent disk made `run_gui` report `[error] persistent root disk <path> has size 6, expected 4096; delete it to reformat`, return 2 and leave the file untouched. Document gates re-run green.

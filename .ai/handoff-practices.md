@@ -28,6 +28,8 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: running two Bochs boot rounds against one disk image path. **Symptom**: Bochs `>>PANIC<< image locked: <img>`. **Criterion**: Bochs opens disk images exclusively; give each round its own copy. **Source**: `.ai/bug-log.md` BUG-001, `tools/build_os.py`.
 
+- **Trigger**: expecting a file written in an interactive `--run-gui` Bochs session to survive a relaunch. **Symptom**: `/NAME` disappears after closing the window and starting the launcher again. **Criterion**: default interactive runs boot from per-launch root copies removed on exit; pass `--persist` (run.bat does) so `<out_dir>/atalanta-persist-root.img` is created once and reused, and delete that file to reformat; a leftover Bochs process holding it fails with `image locked` (BUG-001). **Source**: ADR-0012, `tools/build_os.py` `prepare_gui_disks`.
+
 ## 3. Kernel and boot
 
 - **Trigger**: adding a boot-chain step. **Symptom**: the boot smoke test does not reach the expected post-boot state. **Criterion**: assert the documented post-boot console state; a fault must panic, not loop silently (INV-06). **Source**: `docs/high-level-design.md` §2–§3.

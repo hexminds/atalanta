@@ -10,6 +10,7 @@ Usage:
     python tools/build_os.py --build-only    # build, skip the boot smoke test
     python tools/build_os.py --out DIR       # copy the image to DIR + print sha256
     python tools/build_os.py --run-gui       # build + launch Bochs in a GUI window
+    python tools/build_os.py --run-gui --persist  # keep the FAT32 root disk across launches
     python tools/build_os.py --check-golden  # also assert hashes against tools/golden-images.sha256
 
 Toolchain resolution order for each tool (matumc, tatum, tatum-link, bochs):
@@ -48,6 +49,10 @@ TMP_BASE = ROOT / "tmp"
 # One-click run output (--run-gui) lives in a repo-local, gitignored `dist/`
 # directory: the GUI bochsrc, the COM1 serial.log and per-launch image copies.
 DIST_DIR = ROOT / "dist"
+
+# Fixed name of the persistent FAT32 root disk kept across --run-gui launches
+# with --persist (ADR-0012). Never a build artifact: it holds guest state.
+PERSIST_ROOT_NAME = "atalanta-persist-root.img"
 
 passed = 0
 failed = 0
@@ -367,24 +372,123 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
     return serial_out, e9_text, booted
 
 
-def run_gui(out_dir, os_img: Path, root_img: Path) -> int:
-    """Launch Bochs with a GUI from per-launch image copies.
+def prepare_gui_disks(out_dir: Path, os_img: Path, root_img: Path, persist: bool = False):
+    """Prepare the images for a --run-gui launch; return (floppy, root, created).
 
-    Bochs takes an exclusive lock on every image it opens (BUG-001), so a
-    lingering instance would otherwise make the next launch panic with
-    ``image locked``. Each launch therefore boots from its own copies under
-    ``out_dir`` (default ``dist``, gitignored); they are removed when
-    Bochs exits. Bochs runs in the foreground and returns when the user
-    closes the window or runs ``halt``.
+    Bochs takes an exclusive lock on every image it opens (BUG-001), so the
+    boot floppy is always a per-launch copy. Without ``persist`` the FAT32 root
+    disk is a per-launch copy too (removed on exit). With ``persist`` (ADR-0012)
+    the root disk is the fixed ``atalanta-persist-root.img`` under ``out_dir``:
+    created from the freshly built root template on first use, then reused
+    untouched on later launches after its size is checked against the template.
     """
-    if out_dir is None:
-        out_dir = DIST_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     tag = f"run_{os.getpid()}"
     launch_os = out_dir / f"{tag}_atalanta-floppy.img"
+    if persist:
+        launch_root = out_dir / PERSIST_ROOT_NAME
+        if launch_root.exists():
+            expected = root_img.stat().st_size
+            actual = launch_root.stat().st_size
+            if actual != expected:
+                raise ValueError(
+                    f"persistent root disk {launch_root} has size {actual}, "
+                    f"expected {expected}; delete it to reformat"
+                )
+            shutil.copyfile(os_img, launch_os)
+            return launch_os, launch_root, False
+        shutil.copyfile(root_img, launch_root)
+        shutil.copyfile(os_img, launch_os)
+        return launch_os, launch_root, True
     launch_root = out_dir / f"{tag}_atalanta-root.img"
     shutil.copyfile(os_img, launch_os)
     shutil.copyfile(root_img, launch_root)
+    return launch_os, launch_root, False
+
+
+def cleanup_gui_disks(launch_os: Path, launch_root: Path, persist: bool = False) -> None:
+    """Remove the per-launch copies; with ``persist`` the root disk is kept."""
+    paths = (launch_os,) if persist else (launch_os, launch_root)
+    for path in paths:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def check_persist_disk(tmp: Path, os_img: Path, root_img: Path) -> tuple[bool, str]:
+    """Verify the interactive launcher disk lifecycle without Bochs (ADR-0012)."""
+    work = tmp / "persist_check"
+    if work.exists():
+        shutil.rmtree(work)
+    try:
+        # (a) non-persistent run: per-launch copies, both removed on cleanup
+        a_os, a_root, a_created = prepare_gui_disks(work, os_img, root_img, False)
+        if a_created or not a_os.is_file() or not a_root.is_file():
+            return False, "non-persist: per-launch copies missing"
+        if a_root.name == PERSIST_ROOT_NAME:
+            return False, "non-persist: root disk reused the persistent path"
+        cleanup_gui_disks(a_os, a_root, False)
+        if a_os.exists() or a_root.exists():
+            return False, "non-persist: cleanup left copies"
+
+        # (b) first persistent run: created from the template, only floppy removed
+        b_os, b_root, b_created = prepare_gui_disks(work, os_img, root_img, True)
+        if not b_created or b_root != work / PERSIST_ROOT_NAME or not b_root.is_file():
+            return False, "persist: first run did not create the persistent disk"
+        if b_root.read_bytes() != root_img.read_bytes():
+            return False, "persist: created disk differs from the root template"
+        marker = b"PERSIST-MARKER"
+        with open(b_root, "r+b") as handle:  # simulate a guest write
+            handle.seek(0)
+            handle.write(marker)
+        cleanup_gui_disks(b_os, b_root, True)
+        if b_os.exists() or not b_root.is_file():
+            return False, "persist: cleanup removed the persistent disk"
+
+        # (c) second persistent run: the existing disk is reused untouched
+        c_os, c_root, c_created = prepare_gui_disks(work, os_img, root_img, True)
+        if c_created or c_root != b_root or not c_root.is_file():
+            return False, "persist: second run did not reuse the disk"
+        with open(c_root, "rb") as handle:
+            head = handle.read(len(marker))
+        cleanup_gui_disks(c_os, c_root, True)
+        if head != marker:
+            return False, "persist: second run overwrote the persistent disk"
+
+        # (d) wrong-size existing persistent disk is rejected untouched
+        b_root.write_bytes(b"broken")
+        try:
+            prepare_gui_disks(work, os_img, root_img, True)
+        except ValueError:
+            pass
+        else:
+            return False, "persist: wrong-size disk was not rejected"
+        if b_root.read_bytes() != b"broken":
+            return False, "persist: wrong-size disk was rewritten"
+        return True, ""
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def run_gui(out_dir, os_img: Path, root_img: Path, persist: bool = False) -> int:
+    """Launch Bochs with a GUI from per-launch floppy copies and a data disk.
+
+    Bochs takes an exclusive lock on every image it opens (BUG-001), so each
+    launch gets its own floppy copy. By default the FAT32 root disk is a
+    per-launch copy removed on exit; with ``persist`` (ADR-0012) the fixed
+    ``atalanta-persist-root.img`` under ``out_dir`` is created from the root
+    template on first use, reused untouched afterwards and kept on exit.
+    """
+    if out_dir is None:
+        out_dir = DIST_DIR
+    try:
+        launch_os, launch_root, root_created = prepare_gui_disks(
+            out_dir, os_img, root_img, persist
+        )
+    except (OSError, ValueError) as exc:
+        print(f"[error] {exc}")
+        return 2
 
     bios_rom, vga_rom = bochs_roms()
     serial_log = out_dir / "serial.log"
@@ -402,13 +506,16 @@ def run_gui(out_dir, os_img: Path, root_img: Path) -> int:
             f"port_e9_hack: enabled=1, all_rings=1\n"
         )
     print(f"[run-gui] images -> {out_dir}")
+    if persist:
+        state = "created" if root_created else "reused"
+        print(f"[run-gui] persistent root disk {state}: {launch_root}")
     print("[run-gui] launching Bochs GUI (close the window or run 'halt' to exit)")
-    rc = subprocess.run([BOCHS, "-q", "-f", str(bochsrc)]).returncode
-    for p in (launch_os, launch_root):
-        try:
-            p.unlink()
-        except OSError:
-            pass
+    try:
+        rc = subprocess.run([BOCHS, "-q", "-f", str(bochsrc)]).returncode
+    finally:
+        cleanup_gui_disks(launch_os, launch_root, persist)
+    if rc != 0 and persist:
+        print(f"[run-gui] Bochs exited with code {rc}; persistent root disk kept at {launch_root}")
     return rc
 
 
@@ -454,7 +561,11 @@ def check_golden(images):
 def main() -> int:
     build_only = "--build-only" in sys.argv[1:]
     run_gui_flag = "--run-gui" in sys.argv[1:]
+    persist_flag = "--persist" in sys.argv[1:]
     check_golden_flag = "--check-golden" in sys.argv[1:]
+    if persist_flag and not run_gui_flag:
+        print("[error] --persist requires --run-gui")
+        return 2
     out_dir = None
     if "--out" in sys.argv:
         idx = sys.argv.index("--out")
@@ -512,7 +623,11 @@ def main() -> int:
             if not BOCHS:
                 print("[error] --run-gui requires Bochs (set MATUM_BOCHS or install Bochs)")
                 return 2
-            return run_gui(out_dir, os_img, root_img)
+            return run_gui(out_dir, os_img, root_img, persist=persist_flag)
+
+        # Launcher disk lifecycle (ADR-0012): per-launch copies vs persistent root.
+        ok_persist, persist_detail = check_persist_disk(tmp, os_img, root_img)
+        check("persist_disk", ok_persist, persist_detail)
 
         if build_only:
             print(f"build_os: {passed} passed, {failed} failed")

@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -27,6 +27,7 @@ source_of_truth: true
 | FR-10 | [`high-level-design.md`](high-level-design.md) §1, §6, §10 (FAT32 write and shell redirection) | ADR-0008 | `kernel/kernel.mtm` (ATA write, FAT32 create, `>` redirection) | Boot smoke test (`fat32_write`) | Implemented |
 | FR-11 | [`high-level-design.md`](high-level-design.md) §1, §6, §12 (FAT32 driver / VFS overwrite) | ADR-0010 | `kernel/kernel.mtm` (`fat32_write_file`, `fat32_create_new`, shell `>` redirection) | Boot smoke test (`fat32_cat` with `BIG.TXT`, `fat32_write`, `fat32_overwrite`) | Implemented |
 | FR-12 | [`high-level-design.md`](high-level-design.md) §3, §6 (planned debugger monitor duty) | ADR-0011 | planned: `kernel/kernel.mtm` (debugger monitor), `kernel/isr.ttm` (`trigger_int3`) | Boot smoke test (`interactive_debugger`, planned) | Not started |
+| FR-13 | [`operations.md`](operations.md) §2, [`high-level-design.md`](high-level-design.md) §5, §13 | ADR-0012 | `tools/build_os.py` (`--persist`, `prepare_gui_disks`, `cleanup_gui_disks`), `run.bat` | Build check (`persist_disk`) | Implemented |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
@@ -34,4 +35,4 @@ source_of_truth: true
 
 ## Gaps
 
-NFR-04 is `Deferred` (ADR-0003): the Windows host build and CI byte-compare are implemented, but the Linux/macOS hosts wait on the Matum `x64-freestanding` port, so the cross-host CI matrix is not yet verifiable. FAT32 delete/append/LFN/subdirectories/writable multi-cluster files and the `|` pipeline remain out of scope (ADR-0008, ADR-0010); all other requirements are traced to the implemented boot chain, kernel, block driver, FAT32, VFS, shell redirection and overwrite; the C11 scaffold has been removed (ADR-0002). FR-12 (interactive debugger, ADR-0011 Accepted) is planned for P5.2: task card `TC-011` is `Confirmed` (implementation not started), so its design, implementation and test entries are still marked planned and it remains `Not started`.
+NFR-04 is `Deferred` (ADR-0003): the Windows host build and CI byte-compare are implemented, but the Linux/macOS hosts wait on the Matum `x64-freestanding` port, so the cross-host CI matrix is not yet verifiable. FAT32 delete/append/LFN/subdirectories/writable multi-cluster files and the `|` pipeline remain out of scope (ADR-0008, ADR-0010); all other requirements are traced to the implemented boot chain, kernel, block driver, FAT32, VFS, shell redirection, overwrite and persistent interactive root disk (FR-13, ADR-0012; verified by the `persist_disk` build check); the C11 scaffold has been removed (ADR-0002). FR-12 (interactive debugger, ADR-0011 Accepted) is planned for P5.2: task card `TC-011` is `Confirmed` (implementation not started), so its design, implementation and test entries are still marked planned and it remains `Not started`.

@@ -1,7 +1,7 @@
 ---
 title: Risk Register
 doc_id: PLAN-RISKS
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -23,6 +23,7 @@ source_of_truth: true
 | RISK-06 | Cross-platform determinism of the image fails only in CI, not locally. | Medium | Byte-compare the image as part of the matrix; local deterministic-build check covers the common path. | Active |
 | RISK-07 | Version bumps become mechanical and stop carrying meaning. | Low | The bump rule is deliberately binary; `last_reviewed` records actual review. | Mitigated |
 | RISK-08 | The interactive debugger adds `#BP`/`#DB` branches to the exception path and patches kernel text, which can destabilize exception handling or drift the golden bytes. | Medium | Only vectors 1 and 3 divert to the monitor; panic/guard vectors keep the ADR-0004 path and the existing 12 boot checks run unchanged; memory commands range-check before dereference; the golden floppy hash is regenerated in the same batch (ADR-0011). | Active |
+| RISK-09 | The persistent root disk outlives fixture or format changes, so an interactive `--persist` run sees stale content that no longer matches `tools/fat32_format.py`, or a second concurrent instance fails on the locked image. | Medium | The size check rejects truncated/corrupt disks with a delete-to-reformat message; operations and getting-started document deletion as the reset; the smoke test and golden checks keep using per-boot copies; review trigger in ADR-0012 §5. | Active |
 
 ## Review rules
 

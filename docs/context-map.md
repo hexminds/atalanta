@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 8 KB / 77 lines
+### `docs/development-status.md` — 10 KB / 79 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P5.1 FAT32 overwrite done (TC-010 / ADR-0010); P5.2 interactive debugger confirmed, pending implementation (TC-011 / ADR-0011)` | 16 | 3.4 |
-| `## Status highlights` | 35 | 1.6 |
-| `## Next steps (recommended order)` | 44 | 0.6 |
-| `## Open items and known issues` | 51 | 1.3 |
-| `## Key numbers (measured 2026-12-19)` | 60 | 0.6 |
-| `## Document map and maintenance` | 72 | 0.3 |
+| `## Current phase: P5.1 FAT32 overwrite done (TC-010 / ADR-0010); P6.1 persistent interactive root disk done (TC-012 / ADR-0012); P5.2 interactive debugger confirmed, pending implementation (TC-011 / ADR-0011)` | 16 | 3.8 |
+| `## Status highlights` | 36 | 1.9 |
+| `## Next steps (recommended order)` | 45 | 0.7 |
+| `## Open items and known issues` | 52 | 1.6 |
+| `## Key numbers (measured 2026-12-19)` | 62 | 0.7 |
+| `## Document map and maintenance` | 74 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,16 +67,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 6 KB / 56 lines
+### `docs/requirements.md` — 6 KB / 57 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 3.8 |
-| `## 2. Non-functional requirements` | 33 | 0.8 |
-| `## 3. Users` | 42 | 0.3 |
-| `## 4. Rules` | 50 | 0.4 |
+| `## 1. Functional requirements` | 16 | 4.5 |
+| `## 2. Non-functional requirements` | 34 | 0.8 |
+| `## 3. Users` | 43 | 0.3 |
+| `## 4. Rules` | 51 | 0.4 |
 
-### `docs/high-level-design.md` — 10 KB / 131 lines
+### `docs/high-level-design.md` — 12 KB / 141 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -84,38 +84,39 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 2. Boot chain` | 29 | 1.0 |
 | `## 3. Kernel contract (INV-07)` | 39 | 1.1 |
 | `## 4. Console driver` | 49 | 0.3 |
-| `## 5. Build pipeline` | 57 | 0.8 |
-| `## 6. Module duties` | 71 | 0.7 |
-| `## 7. Host build (Windows-first)` | 83 | 0.3 |
-| `## 8. Decided by ADR-0002` | 87 | 0.5 |
-| `## 9. Decided by ADR-0006` | 95 | 0.7 |
-| `## 10. Decided by ADR-0008` | 106 | 0.9 |
-| `## 11. Decided by ADR-0009` | 115 | 1.0 |
-| `## 12. Decided by ADR-0010` | 124 | 1.1 |
+| `## 5. Build pipeline` | 57 | 1.1 |
+| `## 6. Module duties` | 73 | 0.7 |
+| `## 7. Host build (Windows-first)` | 85 | 0.3 |
+| `## 8. Decided by ADR-0002` | 89 | 0.5 |
+| `## 9. Decided by ADR-0006` | 97 | 0.7 |
+| `## 10. Decided by ADR-0008` | 108 | 0.9 |
+| `## 11. Decided by ADR-0009` | 117 | 1.0 |
+| `## 12. Decided by ADR-0010` | 126 | 1.1 |
+| `## 13. Decided by ADR-0012` | 134 | 1.3 |
 
-### `docs/testing.md` — 6 KB / 82 lines
+### `docs/testing.md` — 6 KB / 83 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 2.3 |
-| `## 4. External dependencies` | 60 | 0.3 |
-| `## 5. Golden policy` | 64 | 0.4 |
-| `## 6. Test data` | 68 | 0.1 |
-| `## 7. Forbidden practices` | 72 | 0.2 |
-| `## 8. Reporting` | 79 | 0.2 |
+| `## 3. Tests` | 47 | 2.9 |
+| `## 4. External dependencies` | 61 | 0.3 |
+| `## 5. Golden policy` | 65 | 0.4 |
+| `## 6. Test data` | 69 | 0.1 |
+| `## 7. Forbidden practices` | 73 | 0.2 |
+| `## 8. Reporting` | 80 | 0.2 |
 
-### `docs/operations.md` — 3 KB / 75 lines
+### `docs/operations.md` — 5 KB / 81 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 1.1 |
-| `## 3. Environment pitfalls` | 54 | 0.6 |
-| `## 4. Temporary outputs` | 61 | 0.1 |
-| `## 5. Release and rollback` | 65 | 0.3 |
-| `## 6. Backup and recovery` | 72 | 0.2 |
+| `## 2. Build and test` | 27 | 2.0 |
+| `## 3. Environment pitfalls` | 59 | 1.1 |
+| `## 4. Temporary outputs` | 67 | 0.1 |
+| `## 5. Release and rollback` | 71 | 0.3 |
+| `## 6. Backup and recovery` | 78 | 0.2 |
 
 ### `docs/security-privacy.md` — 3 KB / 52 lines
 
@@ -127,11 +128,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.3 |
 
-### `docs/traceability.md` — 4 KB / 38 lines
+### `docs/traceability.md` — 4 KB / 39 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 35 | 0.7 |
+| `## Gaps` | 36 | 0.8 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -157,7 +158,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 7 KB / 87 lines
+### `docs/plan/roadmap.md` — 8 KB / 97 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -166,13 +167,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Phase P3 — Hardening (complete; cross-host byte-identity deferred)` | 39 | 1.7 |
 | `## 4. Phase P4 — Filesystem (complete)` | 56 | 1.4 |
 | `## 5. Phase P5 — FAT32 overwrite (done) and interactive debugger (planned)` | 69 | 1.5 |
-| `## 6. Sequencing rules` | 80 | 0.5 |
+| `## 6. Phase P6 — Persistent interactive root disk (complete)` | 80 | 1.0 |
+| `## 7. Sequencing rules` | 90 | 0.5 |
 
-### `docs/plan/risks.md` — 3 KB / 32 lines
+### `docs/plan/risks.md` — 3 KB / 33 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Review rules` | 27 | 0.3 |
+| `## Review rules` | 28 | 0.3 |
 
 ### `docs/process/ai-workflow.md` — 5 KB / 97 lines
 

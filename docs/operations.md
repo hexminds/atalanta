@@ -1,10 +1,10 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: process
 source_of_truth: true
 ---
@@ -32,7 +32,11 @@ The single build entry point is `tools/build_os.py`:
 python tools/build_os.py              # compile, assemble, link, pack, boot smoke test
 python tools/build_os.py --build-only # build only, skip the boot smoke test
 python tools/build_os.py --out DIR    # copy the image to DIR and print its sha256
+python tools/build_os.py --run-gui    # build + launch Bochs GUI from per-launch image copies
+python tools/build_os.py --run-gui --persist  # GUI run that keeps the FAT32 root disk across launches (ADR-0012)
 ```
+
+`--persist` requires `--run-gui` (otherwise `[error] --persist requires --run-gui`, exit 2). With `--persist` the FAT32 root disk is `<out_dir>/atalanta-persist-root.img` (`out_dir` = `--out DIR` or `dist/`): created from the deterministic root template on first use, reused untouched afterwards and kept when Bochs exits; the floppy stays a per-launch copy. Delete the file to reformat it. `run.bat` passes `--run-gui --persist`.
 
 The boot smoke test SKIPs when Bochs is not installed.
 
@@ -49,6 +53,7 @@ Outputs:
 | Path | Content |
 | --- | --- |
 | `atalanta-floppy.img` + `atalanta-root.img` (via `--out DIR`) | 1.44 MiB boot floppy + 64 MiB FAT32 root disk; sha256 printed on every build |
+| `<out_dir>/atalanta-persist-root.img` (with `--run-gui --persist`) | Persistent 64 MiB FAT32 root disk holding guest state; created on first persistent launch, reused untouched afterwards, never removed on exit; delete it to reformat |
 | `<tmp>/mbr.bin`, `<tmp>/loader.bin`, `<tmp>/kernel.exe` | Intermediate Matum/Tatum outputs under a per-build temp dir, never committed |
 
 ## 3. Environment pitfalls
@@ -57,6 +62,7 @@ Outputs:
 2. **An injected `PYTHONPATH`** pointing at a sandbox shim can make Python gates fail on temporary file cleanup. Clear `PYTHONPATH` before running the gates.
 3. **Missing `-C <Config>`** makes every multi-config CTest entry report `Not Run`; this is a usage error, not a regression.
 4. **A stale image under `--out DIR`** may be from an older source; rebuild with `--out` to refresh it when behavior looks impossible.
+5. **A persistent root disk that outlives fixture or format changes.** `--run-gui --persist` (and `run.bat`) reuses `<out_dir>/atalanta-persist-root.img` across launches, so files seeded by an older `tools/fat32_format.py` are absent from it; a truncated or wrong-size file is rejected with `[error] ... delete it to reformat` and exit 2. Delete the file to reformat; a second concurrent Bochs using the same disk fails with `image locked` (BUG-001). Plain `--run-gui` without `--persist` remains ephemeral.
 
 ## 4. Temporary outputs
 

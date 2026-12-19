@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.12
+version: 0.13
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -77,7 +77,17 @@ P5.1 is implemented per ADR-0010 (TC-010); P5.2 is planned per ADR-0011 (Accepte
 
 Exit criteria for P5: requirements, design, ADRs, tests and documentation are all updated in the same batch; the two-image build stays deterministic (INV-08) with `tools/golden-images.sha256` regenerated; and the boot smoke test passes under Bochs.
 
-## 6. Sequencing rules
+## 6. Phase P6 — Persistent interactive root disk (complete)
+
+P6.1 landed ahead of P5.2 per ADR-0012 (TC-012) so interactive `run.bat` / `--run-gui --persist` sessions keep their FAT32 files across launches; P5.2 (TC-011 / ADR-0011) remains `Confirmed`, implementation pending.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P6.1 | Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012) — Done: `--run-gui --persist` creates/reuses/keeps `<out_dir>/atalanta-persist-root.img`, `run.bat` enables it, `persist_disk` build check | L2 | `python tools/build_os.py --check-golden` reports `[PASS] persist_disk` with 16 passed / 0 failed; a non-persistent launch still removes both per-launch copies; golden image hashes are unchanged (`persist_disk` also passes under `--build-only --check-golden`, 3 passed / 0 failed) |
+
+Exit criteria for P6: FR-13, the design documents, ADR-0012, the `persist_disk` check and the documentation are updated in the same batch; golden hashes are unchanged. All are met.
+
+## 7. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.
