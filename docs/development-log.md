@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.10
+version: 0.11
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: overview
 source_of_truth: true
 ---
@@ -158,3 +158,16 @@ source_of_truth: true
 - Wrote `tools/golden-images.sha256` with the measured sha256 of both images; updated the CI `build-image` job to check the manifest on pass 1 and byte-compare `atalanta-floppy.img` + `atalanta-root.img` across the two passes (removing the stale `atalanta.img` reference).
 
 **Verification**: TDD red phase — an intentionally wrong root hash reported `[FAIL] golden_image` and exited 1; green phase — the measured hashes report `[PASS] golden_image` and `build_os: 2 passed, 0 failed` with exit 0; the three failure paths (missing manifest / unknown image / mismatch) each fail and the green path passes. Full smoke remains 12 passed / 0 failed; document gates re-run.
+
+## 2026-12-19 — P3 kernel runtime guards (TC-009 / ADR-0009)
+
+**Scope**: add the `guard(cond, desc)` primitive, three guarded invariants and the `santest`/`sanity_guard` test hook per ADR-0009.
+
+- Added `guard(cond, desc)` in `kernel/kernel.mtm`: when `cond == 0` it prints `PANIC code=144 desc=<desc>` (stable code `0x90`) and halts via `cpu_halt_loop`, reusing the existing console helpers (INV-05/INV-06).
+- Guarded three invariants without changing existing truncation behavior: `g_cmd_len < 128` before appending a shell command byte, `f < g_pmm_total_frames` after the wrap in `pmm_alloc_page`, and `ent_off + 32 <= 512` in `fat32_find_free_dir_entry`.
+- Added the `santest` shell command (`guard(0, "santest")`) and listed it in `help`.
+- Extended `tools/build_os.py` with Boot 7 (`santest`) and the `sanity_guard` check asserting `PANIC code=144 desc=santest`; the existing 12 checks run first unchanged.
+- Regenerated `tools/golden-images.sha256`: `atalanta-floppy.img` `310d31d8…` → `6a972e26…`; `atalanta-root.img` unchanged.
+- Updated `docs/testing.md`, `docs/high-level-design.md` (contract + §11), `docs/glossary.md` (Guard), `docs/plan/roadmap.md` (P3 sanitizer equivalents Done), `docs/development-status.md` and `.ai` records.
+
+**Verification**: TDD red phase — with the `sanity_guard` expectation seeded to `desc=santest_red`, `python tools/build_os.py` reported `build_os: 12 passed, 1 failed` (`[FAIL] sanity_guard`) while COM1 showed `PANIC code=144 desc=santest`; green phase — corrected expectation, `python tools/build_os.py --check-golden` reported `14 passed, 0 failed` (`build_image`, `golden_image`, 12 boot checks including `sanity_guard`), exit 0; the floppy hash was identical across two builds. Document gates re-run.

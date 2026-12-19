@@ -2,7 +2,7 @@
 card_id: TC-009
 title: Kernel runtime guards (sanitizer equivalents)
 level: L2
-status: Confirmed
+status: Done
 owner: funnyddq
 created: 2026-12-18
 related_adr: [ADR-0009]
@@ -56,3 +56,29 @@ L2. The change adds a new stable panic code (`0x90`) and a user-visible shell co
 - Tests added/modified: `tools/build_os.py` `sanity_guard` check (asserts `PANIC code=144 desc=santest`); `santest` shell command as the trigger.
 - Red-phase command and expected failure: `python tools/build_os.py` with the `sanity_guard` expectation seeded to a wrong `desc` → `[FAIL] sanity_guard`.
 - Failure paths: `guard(0, …)` halts with `PANIC code=144 desc=<desc>`; the three guarded sites fail only on a genuine invariant violation, which the smoke test does not trigger (they are defensive, not test-hooked).
+
+## Acceptance
+
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from `AGENTS.md` §2.2 applied (boot smoke test + kernel guards)
+- [x] Golden manifest regenerated (`tools/golden-images.sha256` floppy hash updated)
+- [x] Controlled documents bumped and synced
+- [x] Commit message carries a type prefix and an anchor (commit pending owner authorization)
+- [x] No new compiler warnings
+
+## Documents to Sync
+
+- [x] `docs/testing.md`, `docs/high-level-design.md`, `docs/glossary.md`
+- [x] `docs/plan/roadmap.md`, `docs/development-status.md`, `docs/development-log.md`
+- [x] `.ai` indexes regenerated; handoff written
+
+## Actual Changes / Deviations
+
+- `kernel/kernel.mtm`: added `guard(cond, desc)` (stable code `0x90`, prints `PANIC code=144 desc=<desc>` and halts), the `santest` shell command (`guard(0, "santest")`), the three guarded sites (`g_cmd_len < 128` before a shell command-byte append, `f < g_pmm_total_frames` after the frame wrap in `pmm_alloc_page`, and `ent_off + 32 <= 512` in `fat32_find_free_dir_entry`), and listed `santest` in the `help` output.
+- `tools/build_os.py`: added Boot 7 driving `santest` and the `sanity_guard` check asserting `PANIC code=144 desc=santest`.
+- `tools/golden-images.sha256`: updated the floppy image hash (`310d31d8…` → `6a972e26…`); the root disk hash is unchanged.
+- Red phase: the `sanity_guard` expectation was seeded to `desc=santest_red`; `python tools/build_os.py` reported `build_os: 12 passed, 1 failed` with `[FAIL] sanity_guard` while the serial log showed `PANIC code=144 desc=santest`.
+- Green phase: corrected the expectation; `python tools/build_os.py --check-golden` reported `14 passed, 0 failed` (`build_image`, `golden_image`, 12 boot checks including `sanity_guard`), exit 0.
+- The guarded sites are defensive and are not triggered by the smoke test (as designed).
+- Deviation: none.

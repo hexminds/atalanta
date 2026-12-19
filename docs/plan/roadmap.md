@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: plan
 source_of_truth: true
 ---
@@ -36,15 +36,22 @@ Implemented per ADR-0002, which fixed the boot image format, the long-mode hando
 
 Exit criteria for P2: requirements, design, the ADR, tests and documentation are all updated in the same batch; the boot smoke test passes under Bochs; and the superseded C11 scaffold is removed with its tests. All are met.
 
-## 3. Phase P3 — Hardening (planned)
+## 3. Phase P3 — Hardening (complete; cross-host byte-identity deferred)
 
 | Item | Trigger |
 | --- | --- |
 | Boot-time debugger protocol | Done (TC-004 / ADR-0004): stable `PANIC code=… desc=…` protocol + 15-GPR dump; an interactive debugger is still deferred |
 | Golden image comparison | Done (TC-007 / ADR-0007): a checked-in sha256 manifest (`tools/golden-images.sha256`) plus `--check-golden`; the CI `build-image` job checks the manifest on pass 1 and byte-compares both images across two passes |
-| Sanitizer equivalents for Matum/Tatum | When the kernel has a non-trivial input or memory surface |
+| Sanitizer equivalents for Matum/Tatum | Done (TC-009 / ADR-0009): `guard(cond, desc)` panics with stable code `0x90`, three invariant sites are guarded and `santest` + `sanity_guard` make the path assertable; compiler instrumentation and a stack canary remain a non-goal until Matum gains an instrumentation pass |
 | NFR-04 cross-host byte-identity (Linux/macOS) | When Matum's `x64-freestanding` target is ported to Linux/macOS; the Windows host CI build is done (TC-003 / ADR-0003) |
 | Documentation site | Done (TC-005 / ADR-0005): VitePress renders `docs/**` as a derived view plus a compile/Bochs/boot getting-started guide |
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P3.1 | Hardening items (panic protocol, Golden image comparison, runtime guards, documentation site) | L2 | Listed Done items have measured evidence; only NFR-04 cross-host stays deferred |
+| P3.2 | Sanitizer equivalents for Matum/Tatum | L2 | `build_os.py --check-golden` reports 14 passed / 0 failed including `sanity_guard` |
+
+Exit criteria for P3: requirements, design, the ADR, tests and documentation are all updated in the same batch; the boot smoke test passes under Bochs. All non-deferred items are met.
 
 ## 4. Phase P4 — Filesystem (complete)
 

@@ -47,11 +47,11 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P4 filesystem complete (read + minimal write); P3 hardening in progress (three items done)` | 16 | 2.4 |
-| `## Status highlights` | 33 | 1.4 |
-| `## Next steps (recommended order)` | 42 | 0.5 |
+| `## Current phase: P3 hardening and P4 filesystem complete; no further phase planned yet` | 16 | 2.7 |
+| `## Status highlights` | 33 | 1.5 |
+| `## Next steps (recommended order)` | 42 | 0.6 |
 | `## Open items and known issues` | 49 | 0.8 |
-| `## Key numbers (measured 2026-12-18)` | 57 | 0.5 |
+| `## Key numbers (measured 2026-12-19)` | 57 | 0.5 |
 | `## Document map and maintenance` | 68 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
@@ -76,13 +76,13 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 40 | 0.3 |
 | `## 4. Rules` | 48 | 0.4 |
 
-### `docs/high-level-design.md` — 8 KB / 114 lines
+### `docs/high-level-design.md` — 9 KB / 123 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Layers` | 16 | 1.2 |
 | `## 2. Boot chain` | 29 | 1.0 |
-| `## 3. Kernel contract (INV-07)` | 39 | 1.0 |
+| `## 3. Kernel contract (INV-07)` | 39 | 1.1 |
 | `## 4. Console driver` | 49 | 0.3 |
 | `## 5. Build pipeline` | 57 | 0.8 |
 | `## 6. Module duties` | 71 | 0.6 |
@@ -90,19 +90,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 8. Decided by ADR-0002` | 87 | 0.5 |
 | `## 9. Decided by ADR-0006` | 95 | 0.7 |
 | `## 10. Decided by ADR-0008` | 106 | 0.9 |
+| `## 11. Decided by ADR-0009` | 115 | 1.0 |
 
-### `docs/testing.md` — 5 KB / 81 lines
+### `docs/testing.md` — 5 KB / 82 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 1.5 |
-| `## 4. External dependencies` | 59 | 0.3 |
-| `## 5. Golden policy` | 63 | 0.4 |
-| `## 6. Test data` | 67 | 0.1 |
-| `## 7. Forbidden practices` | 71 | 0.2 |
-| `## 8. Reporting` | 78 | 0.2 |
+| `## 3. Tests` | 47 | 1.9 |
+| `## 4. External dependencies` | 60 | 0.3 |
+| `## 5. Golden policy` | 64 | 0.4 |
+| `## 6. Test data` | 68 | 0.1 |
+| `## 7. Forbidden practices` | 72 | 0.2 |
+| `## 8. Reporting` | 79 | 0.2 |
 
 ### `docs/operations.md` — 3 KB / 75 lines
 
@@ -155,15 +156,15 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 5 KB / 68 lines
+### `docs/plan/roadmap.md` — 6 KB / 75 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Phase P1 — Foundation (complete)` | 16 | 0.7 |
 | `## 2. Phase P2 — First bootable kernel (complete)` | 26 | 1.1 |
-| `## 3. Phase P3 — Hardening (planned)` | 39 | 0.9 |
-| `## 4. Phase P4 — Filesystem (complete)` | 49 | 1.4 |
-| `## 5. Sequencing rules` | 62 | 0.3 |
+| `## 3. Phase P3 — Hardening (complete; cross-host byte-identity deferred)` | 39 | 1.7 |
+| `## 4. Phase P4 — Filesystem (complete)` | 56 | 1.4 |
+| `## 5. Sequencing rules` | 69 | 0.3 |
 
 ### `docs/plan/risks.md` — 2 KB / 31 lines
 

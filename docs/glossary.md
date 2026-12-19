@@ -1,10 +1,10 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: overview
 source_of_truth: true
 ---
@@ -47,6 +47,7 @@ source_of_truth: true
 | **Console driver** | The kernel module that owns the VGA text framebuffer and exposes clear/write | "tty", "screen" |
 | **Boot image** | The deterministic, byte-identical output `atalanta-floppy.img` produced from source | "binary", "ROM" |
 | **Panic** | A fatal, deliberately encoded stop that prints a source location and a stable code | "crash", "hang" |
+| **Guard** | A runtime invariant check that emits the panic report with stable code `0x90` and halts when its condition is false (ADR-0009) | "assertion macro", "crash check" |
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
 | **Stdout** | The console output stream of a command; `>` redirects it into a capture buffer | "screen output", "console echo" |
 | **Output capture** | The `kputc` branch that accumulates bytes into a 4096-byte buffer while redirection is active | "pipe buffer", "tee" |

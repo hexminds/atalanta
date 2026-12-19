@@ -34,6 +34,10 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: a real-mode floppy CHS read. **Symptom**: boot crash `prefetch: EIP [00010000] > CS.limit [0000ffff]`. **Criterion**: `int 0x13 AH=0x02` reads to `ES:BX`, not `ES:DI`; copy the buffer pointer into `BX` first. **Source**: `.ai/bug-log.md` BUG-002, `boot/mbr.ttm`.
 
+- **Trigger**: passing a comparison of `u64` values to an `i32` parameter in Matum. **Symptom**: type mismatch at compile time; the `u64` comparison yields `i64`. **Criterion**: wrap it in `cast(i32, a < b)` (i32 comparisons already yield i32). **Source**: `matum/src/ir/irgen.c` comparison typing, `kernel/kernel.mtm` `guard` call sites.
+
+- **Trigger**: asserting a new panic path in the boot smoke test. **Symptom**: the marker is never found because the boot halts at the panic line. **Criterion**: drive the trigger over COM1, read until the panic `desc` marker, and assert the exact `PANIC code=<decimal> desc=<name>` line; validate the red phase first with a deliberately wrong expectation. **Source**: `docs/testing.md` §3, `tools/build_os.py` `sanity_guard`.
+
 ## 4. Documents and handoff
 
 - **Trigger**: writing a new document. **Symptom**: `check_docs` reports a missing registration or a missing frontmatter field. **Criterion**: register the file in `docs/index.md` §1 and add the seven frontmatter fields. **Source**: `docs/index.md` §4.

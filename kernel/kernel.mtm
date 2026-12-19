@@ -566,6 +566,7 @@ function pmm_alloc_page(): u64 {
         if (f >= g_pmm_total_frames) {
             f = 0;
         }
+        guard(cast(i32, f < g_pmm_total_frames), "pmm frame out of range");
         if (pmm_bit_get(f) == 0) {
             pmm_bit_set(f);
             g_pmm_free_frames = g_pmm_free_frames - 1;
@@ -746,6 +747,17 @@ function vmm_self_test(): void {
     } else {
         kputs("VMM self-test: FAIL\n");
     }
+}
+
+// ---- Runtime guard (ADR-0009): stable code 0x90 for violated invariants ----
+function guard(cond: i32, desc: pointer(u8)): void {
+    if (cond != 0) { return; }
+    kputs("PANIC code=");
+    kput_u64(cast(u64, 0x90));
+    kputs(" desc=");
+    kputs(desc);
+    kputs("\n");
+    cpu_halt_loop();
 }
 
 // ---- Storage panic (ADR-0006): stable code 0x80 = ATA, 0x81 = FAT32 ----
@@ -1148,11 +1160,12 @@ function fat32_find_free_dir_entry(): i32 {
             let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
             let e: i32 = 0;
             while (e < 16 && done == 0) {
-                let off: i32 = e * 32;
-                let first: u8 = dereference(buf + off);
+                let ent_off: i32 = e * 32;
+                guard(ent_off + 32 <= 512, "FAT32 dir entry offset");
+                let first: u8 = dereference(buf + ent_off);
                 if (first == cast(u8, 0) || first == cast(u8, 0xE5)) {
                     g_fat32_free_dir_lba = lba + s;
-                    g_fat32_free_dir_off = off;
+                    g_fat32_free_dir_off = ent_off;
                     return 1;
                 }
                 e = e + 1;
@@ -1400,7 +1413,7 @@ function shell_exec(): void {
 function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo mem info halt reboot ud pf pmmtest vmmtest ls cat\n");
+        kputs("Commands: help clear echo mem info halt reboot ud pf santest pmmtest vmmtest ls cat\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -1456,6 +1469,10 @@ function shell_exec_body(): void {
         dereference(fault_ptr) = cast(u64, 0);
         return;
     }
+    if (cmd_eq("santest")) {
+        guard(0, "santest");
+        return;
+    }
     if (cmd_eq("pmmtest")) {
         pmm_self_test();
         return;
@@ -1493,6 +1510,7 @@ function shell_loop(): void {
                 }
             } elseif (c >= 32 && c < 127) {
                 if (g_cmd_len < 120) {
+                    guard(g_cmd_len < 128, "shell command buffer overflow");
                     g_cmd[g_cmd_len] = ch;
                     g_cmd_len = g_cmd_len + 1;
                     kputc(ch);

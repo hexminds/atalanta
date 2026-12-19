@@ -604,6 +604,15 @@ def main() -> int:
               and "hello-write" in serial_fat and "write: file exists" in serial_fat,
               f"serial={serial_fat[:400]!r}")
 
+        # Boot 7: runtime guard panic via 'santest' (ADR-0009).
+        os_guard = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_guard.img")
+        serial_guard, _, _ = boot_and_drive(tmp, os_guard, root_img, [
+            (b"santest\n", "desc=santest", 3.0),
+        ])
+        check("sanity_guard",
+              "PANIC code=144 desc=santest" in serial_guard,
+              f"serial={serial_guard[:300]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 

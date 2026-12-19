@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.8
+version: 0.9
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: design
 source_of_truth: true
 ---
@@ -42,7 +42,7 @@ The boot medium (floppy) and the data medium (FAT32 disk) are separate; the exac
 | --- | --- |
 | Entry | The kernel exposes one documented entry symbol `kernel_main`; the loader calls it via the Win64 ABI with the boot-info pointer in `RCX`. |
 | Handoff state | Long mode, identity-mapped 0–16 MiB, `RSP = 0x200000`, code selector `0x18`, data selector `0x10`; boot-info at physical `0x5000` (`e820_count` at offset 0, `reserved` at offset 4, E820 entries from offset 8). |
-| Panic | A fatal fault stops the machine and prints the ADR-0004 protocol over COM1: a `PANIC code=<vec> desc=<name>` line, the 15 GPRs, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`; the source location is `RIP` for now (INV-06). Storage errors reuse the same protocol with stable codes (`0x80` ATA, `0x81` FAT32). |
+| Panic | A fatal fault stops the machine and prints the ADR-0004 protocol over COM1: a `PANIC code=<vec> desc=<name>` line, the 15 GPRs, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`; the source location is `RIP` for now (INV-06). Storage errors reuse the same protocol with stable codes (`0x80` ATA, `0x81` FAT32), and runtime guard violations reuse it with stable code `0x90` (ADR-0009). |
 | Console | The kernel owns the VGA text console; only the console driver writes video memory. |
 | Root disk | The FAT32 data disk (ATA primary master) is mounted once at `/`; `/` is a naming convention, not POSIX — no inodes, permissions, symlinks or multi-mount. |
 
@@ -111,3 +111,12 @@ The full decision is in [`adr/0006-floppy-boot-fat32-root.md`](adr/0006-floppy-b
 - Determinism: runtime writes are confined to the per-boot disk copy, so the build-time image sha256 stays fixed (INV-08).
 
 The full decision is in [`adr/0008-writable-fat32-shell-redirect.md`](adr/0008-writable-fat32-shell-redirect.md).
+
+## 11. Decided by ADR-0009
+
+- Guard primitive: `guard(cond, desc)` in `kernel/kernel.mtm` reports `PANIC code=0x90 desc=<desc>` in the ADR-0004 panic shape and halts when `cond == 0`; it reuses the existing console helpers and `cpu_halt_loop` with no external runtime (INV-05).
+- Guarded invariants: the shell command-byte append (`g_cmd_len < 128` before indexing `g_cmd`), the PMM bitmap scan (`frame < g_pmm_total_frames` inside `pmm_alloc_page`) and the FAT32 root-directory-entry offset (`ent_off + 32 <= 512` in `fat32_find_free_dir_entry`). Existing silent-truncation behavior (output capture at 4096 bytes) is unchanged.
+- Test hook: the `santest` shell command calls `guard(0, "santest")`; the `sanity_guard` boot-smoke check asserts `PANIC code=144 desc=santest` over COM1.
+- Non-goal: compiler-emitted instrumentation and a stack canary are deferred until Matum gains an instrumentation pass.
+
+The full decision is in [`adr/0009-kernel-runtime-guards.md`](adr/0009-kernel-runtime-guards.md).
