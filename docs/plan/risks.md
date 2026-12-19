@@ -1,10 +1,10 @@
 ---
 title: Risk Register
 doc_id: PLAN-RISKS
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: plan
 source_of_truth: true
 ---
@@ -22,6 +22,7 @@ source_of_truth: true
 | RISK-05 | The boot smoke test cannot assert machine state, so a silent fault passes unnoticed. | High | The smoke test asserts a known post-boot console state; a panic must be visible (INV-06). | Active |
 | RISK-06 | Cross-platform determinism of the image fails only in CI, not locally. | Medium | Byte-compare the image as part of the matrix; local deterministic-build check covers the common path. | Active |
 | RISK-07 | Version bumps become mechanical and stop carrying meaning. | Low | The bump rule is deliberately binary; `last_reviewed` records actual review. | Mitigated |
+| RISK-08 | The interactive debugger adds `#BP`/`#DB` branches to the exception path and patches kernel text, which can destabilize exception handling or drift the golden bytes. | Medium | Only vectors 1 and 3 divert to the monitor; panic/guard vectors keep the ADR-0004 path and the existing 12 boot checks run unchanged; memory commands range-check before dereference; the golden floppy hash is regenerated in the same batch (ADR-0011). | Active |
 
 ## Review rules
 

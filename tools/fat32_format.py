@@ -27,11 +27,22 @@ VOLUME_ID = 0x4154414C          # "ATAL" (fixed for determinism)
 VOLUME_LABEL = b"ATALANTA   "   # 11 bytes
 FS_TYPE = b"FAT32   "           # 8 bytes
 
-# The directory/file placed on the volume at format time; the boot smoke test
-# asserts that the kernel can list and read exactly this file.
+# Deterministic fixtures placed on the volume at format time; the boot smoke
+# test asserts that the kernel can list and read them and rejects overwriting
+# the multi-cluster BIG.TXT (ADR-0010).
 FILE_NAME = b"HELLO   TXT"      # 8.3 encoding of "HELLO.TXT"
 FILE_CONTENT = b"Hello Atalanta FAT32!\n"
 FILE_CLUSTER = 3
+BIG_NAME = b"BIG     TXT"       # 8.3 encoding of "BIG.TXT"
+BIG_CLUSTER = 4                 # two-cluster chain: 4 -> 5
+BIG_SECOND_CLUSTER = 5
+BIG_SIZE = 5000                 # spans two 4096-byte clusters
+_BIG_BODY_LEN = BIG_SIZE - len(b"BIGSTART:") - len(b":BIGEND")
+BIG_CONTENT = (
+    b"BIGSTART:"
+    + (b"0123456789abcdef" * (_BIG_BODY_LEN // 16 + 1))[:_BIG_BODY_LEN]
+    + b":BIGEND"
+)
 
 # Bochs ata0-master flat geometry (256 * 16 * 32 == 131072 sectors) is mirrored
 # in the BPB so the CHS fields agree with the LBA geometry.
@@ -115,9 +126,9 @@ def format_fat32() -> bytes:
     fsi = bytearray(SECTOR)
     struct.pack_into("<I", fsi, 0, 0x41615252)   # LeadSig
     struct.pack_into("<I", fsi, 484, 0x61417272)  # StructSig
-    free_count = CLUSTER_COUNT - 2               # root cluster + file cluster used
+    free_count = CLUSTER_COUNT - 4               # root + HELLO + two BIG clusters
     struct.pack_into("<I", fsi, 488, free_count)
-    struct.pack_into("<I", fsi, 492, FILE_CLUSTER + 1)  # NextFree hint
+    struct.pack_into("<I", fsi, 492, BIG_SECOND_CLUSTER + 1)  # NextFree hint
     struct.pack_into("<I", fsi, 508, 0xAA550000)  # TrailSig
     img[SECTOR:2 * SECTOR] = fsi
 
@@ -127,6 +138,8 @@ def format_fat32() -> bytes:
     struct.pack_into("<I", fat, 1 * 4, 0x0FFFFFFF)   # cluster 1: EOC
     struct.pack_into("<I", fat, 2 * 4, 0x0FFFFFFF)   # root dir: EOC
     struct.pack_into("<I", fat, 3 * 4, 0x0FFFFFFF)   # file cluster: EOC
+    struct.pack_into("<I", fat, 4 * 4, BIG_SECOND_CLUSTER)  # BIG.TXT: 4 -> 5
+    struct.pack_into("<I", fat, 5 * 4, 0x0FFFFFFF)   # BIG.TXT second cluster: EOC
     for fat_idx in range(NUM_FATS):
         off = (RESERVED_SECTORS + fat_idx * FAT_SIZE) * SECTOR
         img[off:off + len(fat)] = fat
@@ -136,12 +149,17 @@ def format_fat32() -> bytes:
     root[0:32] = _dir_entry(b".          ", 0x10, ROOT_CLUSTER, 0)
     root[32:64] = _dir_entry(b"..         ", 0x10, 0, 0)
     root[64:96] = _dir_entry(FILE_NAME, 0x20, FILE_CLUSTER, len(FILE_CONTENT))
+    root[96:128] = _dir_entry(BIG_NAME, 0x20, BIG_CLUSTER, len(BIG_CONTENT))
     root_lba = _cluster_to_lba(ROOT_CLUSTER)
     img[root_lba * SECTOR:(root_lba + SECTORS_PER_CLUSTER) * SECTOR] = root
 
     # --- File data (cluster 3) ---
     file_lba = _cluster_to_lba(FILE_CLUSTER)
     img[file_lba * SECTOR:file_lba * SECTOR + len(FILE_CONTENT)] = FILE_CONTENT
+
+    # --- BIG.TXT data (chain 4 -> 5; clusters are contiguous in the image) ---
+    big_lba = _cluster_to_lba(BIG_CLUSTER)
+    img[big_lba * SECTOR:big_lba * SECTOR + len(BIG_CONTENT)] = BIG_CONTENT
 
     return bytes(img)
 

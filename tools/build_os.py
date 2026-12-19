@@ -581,28 +581,53 @@ def main() -> int:
         os_fat = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_fat.img")
         serial_fat, _, _ = boot_and_drive(tmp, os_fat, root_img, [
             (b"ls\n", "HELLO.TXT", 3.0),
-            (b"ls /\n", "HELLO.TXT", 3.0),
+            (b"ls /\n", "BIG.TXT", 3.0),
             (b"cat /HELLO.TXT\n", "Hello Atalanta FAT32!", 3.0),
             (b"cat /hello.txt\n", "cat: file not found", 3.0),
             (b"cat /MISSING.TXT\n", "cat: file not found", 3.0),
+            (b"cat /BIG.TXT\n", "BIGEND", 5.0),
             (b"echo hello-write > /WRITE.TXT\n", "write ok", 3.0),
             (b"ls /\n", "WRITE.TXT", 3.0),
-            (b"cat /WRITE.TXT\n", "hello-write", 3.0),
-            (b"echo again > /WRITE.TXT\n", "write: file exists", 3.0),
+            (b"cat /WRITE.TXT\n", "hello-write\n", 3.0),
+            (b"echo trimmed-ok > /WRITE.TXT\n", "write ok", 3.0),
+            (b"cat /WRITE.TXT\n", "trimmed-ok\n", 3.0),
+            (b"echo longer-second-content > /WRITE.TXT\n", "write ok", 3.0),
+            (b"cat /WRITE.TXT\n", "longer-second-content\n", 3.0),
+            (b"ls /\n", "WRITE.TXT", 3.0),
+            (b"echo replaced-hello > /HELLO.TXT\n", "write ok", 3.0),
+            (b"cat /HELLO.TXT\n", "replaced-hello\n", 3.0),
+            (b"echo nope > /BIG.TXT\n", "write: file too large", 3.0),
+            (b"cat /BIG.TXT\n", "BIGEND", 5.0),
+            (b"echo after-reject > /DONE.TXT\n", "write ok", 3.0),
+            (b"cat /DONE.TXT\n", "after-reject\n", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("fat32_mount", "Mounted read-only FAT32 volume at /" in serial_fat,
               f"serial={serial_fat[:400]!r}")
         check("fat32_list",
-              "HELLO.TXT" in serial_fat and "Hello Atalanta FAT32!" in serial_fat,
+              "HELLO.TXT" in serial_fat and "BIG.TXT" in serial_fat
+              and "Hello Atalanta FAT32!" in serial_fat,
               f"serial={serial_fat[:400]!r}")
         check("fat32_cat",
-              "Hello Atalanta FAT32!" in serial_fat and "cat: file not found" in serial_fat,
+              "Hello Atalanta FAT32!" in serial_fat and "cat: file not found" in serial_fat
+              and "BIGSTART:" in serial_fat and "BIGEND" in serial_fat,
               f"serial={serial_fat[:400]!r}")
         check("fat32_write",
-              "write ok" in serial_fat and "WRITE.TXT" in serial_fat
-              and "hello-write" in serial_fat and "write: file exists" in serial_fat,
+              "write ok" in serial_fat and "\nWRITE.TXT\n" in serial_fat
+              and "hello-write\n" in serial_fat,
               f"serial={serial_fat[:400]!r}")
+        reject_at = serial_fat.find("write: file too large")
+        fat_overwrite_ok = (
+            "trimmed-ok\n" in serial_fat
+            and "longer-second-content\n" in serial_fat
+            and "replaced-hello\n" in serial_fat
+            and serial_fat.count("\nWRITE.TXT\n") == 2
+            and reject_at >= 0
+            and "BIGSTART:" in serial_fat[reject_at:]
+            and "BIGEND" in serial_fat[reject_at:]
+        )
+        check("fat32_overwrite", fat_overwrite_ok,
+              f"serial_tail={serial_fat[-600:]!r}")
 
         # Boot 7: runtime guard panic via 'santest' (ADR-0009).
         os_guard = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_guard.img")

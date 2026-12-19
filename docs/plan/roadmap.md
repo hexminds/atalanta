@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.10
+version: 0.12
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -66,9 +66,21 @@ Implemented per ADR-0006 (read) and ADR-0008 (minimal single-cluster write), whi
 
 Exit criteria for P4: requirements, design, the ADR, tests and documentation are all updated in the same batch; the two-image build is deterministic (INV-08); and the boot smoke test passes under Bochs. All are met.
 
-## 5. Sequencing rules
+## 5. Phase P5 — FAT32 overwrite (done) and interactive debugger (planned)
+
+P5.1 is implemented per ADR-0010 (TC-010); P5.2 is planned per ADR-0011 (Accepted) with card TC-011 (`Confirmed`, implementation pending). Out of P5 scope and still deferred: delete, append (`>>`), long file names, subdirectories, writable multi-cluster files and the `|` pipeline.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P5.1 | FAT32 in-place overwrite through `>` redirection (TC-010 / ADR-0010) — Done: create-or-overwrite for single-cluster 8.3 files, stable failure messages, two-cluster `BIG.TXT` fixture | L2 | Overwriting an existing single-cluster file via `echo <text> > /NAME` prints `write ok`, `cat` returns the new content and the entry appears once; a multi-cluster target is rejected with `write: file too large` without changing its bytes (`fat32_overwrite` check) |
+| P5.2 | Interactive debugger monitor over COM1 (TC-011 / ADR-0011): `dbg` stop hook, `#BP`/`#DB` stops, registers/memory/software breakpoints/single-step/continue | L2 | The boot smoke test enters the monitor via `dbg`, asserts `DEBUG stop=entry`/`stop=bp`/`stop=step`, a memory write/read round-trip, breakpoint list/clear and return to the shell (`interactive_debugger` check), with the 12 existing boot checks unchanged |
+
+Exit criteria for P5: requirements, design, ADRs, tests and documentation are all updated in the same batch; the two-image build stays deterministic (INV-08) with `tools/golden-images.sha256` regenerated; and the boot smoke test passes under Bochs.
+
+## 6. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.
 3. Requirements and traceability are updated before the implementation is declared complete.
 4. A phase is complete only when its acceptance criteria have measured evidence and the owner has accepted them.
+5. A planned phase records its ADRs as `Proposed` and its cards as `Draft`; implementation starts only after the owner accepts the ADRs and confirms the cards.

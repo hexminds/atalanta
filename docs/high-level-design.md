@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -21,8 +21,8 @@ source_of_truth: true
 | Kernel | CPU and machine initialization: stack, GDT, mode switch, IDT, ISR and the console. | `kernel/` (Matum) |
 | Console driver | VGA text-mode output: clear and write string. | `kernel/kernel.mtm` (Matum) |
 | Block device driver | ATA PIO LBA28 read of 512-byte sectors from the ATA primary master, polled with a bounded timeout; errors panic with stable codes. | `kernel/kernel.mtm` (Matum) |
-| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files and create a single-cluster file (minimal write). | `kernel/kernel.mtm` (Matum) |
-| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates a new file. | `kernel/kernel.mtm` (Matum) |
+| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create a new single-cluster file and overwrite an existing single-cluster 8.3 file in place (ADR-0008, ADR-0010). | `kernel/kernel.mtm` (Matum) |
+| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates or overwrites a single-cluster file. | `kernel/kernel.mtm` (Matum) |
 
 Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
 
@@ -77,8 +77,8 @@ The pipeline is driven by `tools/build_os.py`. Outputs are reproducible: the sam
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
 | Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
-| FAT32 driver | Volume parse, file reads and single-cluster file creation; owns no path policy. |
-| VFS | The single `/` mount, 8.3 path resolution and new-file creation; owns no on-disk format. |
+| FAT32 driver | Volume parse, file reads, single-cluster creation and in-place single-cluster overwrite; owns no path policy. |
+| VFS | The single `/` mount, 8.3 path resolution and create-or-overwrite of a single-cluster file; owns no on-disk format. |
 
 ## 7. Host build (Windows-first)
 
@@ -120,3 +120,11 @@ The full decision is in [`adr/0008-writable-fat32-shell-redirect.md`](adr/0008-w
 - Non-goal: compiler-emitted instrumentation and a stack canary are deferred until Matum gains an instrumentation pass.
 
 The full decision is in [`adr/0009-kernel-runtime-guards.md`](adr/0009-kernel-runtime-guards.md).
+
+## 12. Decided by ADR-0010
+
+- Shell: `>` creates a new file or overwrites an existing single-cluster 8.3 file in place, printing `write ok` for both; fixed failure messages `write: file too large` (multi-cluster or oversized target), `write: not a file` (directory/non-regular entry) and `write: no space` (create cannot allocate) replace the retired `write: file exists`.
+- FAT32 driver: `fat32_write_file` owns create-versus-overwrite dispatch with result codes (`0` created, `1` overwritten, `2` too large, `3` not a file, `4` no space); `fat32_find` records the matched directory entry (lba, offset, attribute); overwrite rewrites the existing cluster with a zero-padded tail and updates only the directory-entry size field, leaving the cluster and its end-of-chain FAT entry unchanged (no FAT write).
+- Fixture: `tools/fat32_format.py` seeds a deterministic two-cluster `BIG.TXT` (chain 4 -> 5, 5000 bytes); the boot smoke test reads it across the chain and asserts that overwriting it is rejected without changing its bytes.
+
+The full decision is in [`adr/0010-fat32-overwrite.md`](adr/0010-fat32-overwrite.md).

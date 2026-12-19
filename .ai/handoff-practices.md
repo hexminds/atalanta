@@ -24,6 +24,8 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: writing a generated document by hand. **Symptom**: the next regeneration overwrites the edit and `--check` fails. **Criterion**: change the generator, then regenerate. **Source**: `docs/index.md` §1.6.
 
+- **Trigger**: waiting for a `cat`/command marker in the boot smoke test after a command echo or earlier step already printed similar text. **Symptom**: `read_until(marker)` returns immediately against the cumulative serial buffer without waiting for the new output. **Criterion**: pick a marker that only the awaited output contains (for example with a trailing `\n`, or a fresh sentinel command after the step) before asserting ordering. **Source**: `tools/build_os.py` `boot_and_drive`, TC-010 `fat32_overwrite`.
+
 - **Trigger**: running two Bochs boot rounds against one disk image path. **Symptom**: Bochs `>>PANIC<< image locked: <img>`. **Criterion**: Bochs opens disk images exclusively; give each round its own copy. **Source**: `.ai/bug-log.md` BUG-001, `tools/build_os.py`.
 
 ## 3. Kernel and boot

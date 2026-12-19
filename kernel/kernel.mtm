@@ -66,6 +66,11 @@ let g_fat32_target: u8[11];
 // Free directory entry located by fat32_find_free_dir_entry (sector LBA + offset).
 let g_fat32_free_dir_lba: u32 = 0;
 let g_fat32_free_dir_off: i32 = 0;
+// Matched directory entry recorded by fat32_find (in-place overwrite, ADR-0010).
+let g_fat32_found: i32 = 0;
+let g_fat32_found_lba: u32 = 0;
+let g_fat32_found_off: i32 = 0;
+let g_fat32_found_attr: u8 = 0;
 
 // ---- Shell output capture (ADR-0008 / FR-10) ----
 // When g_capture is 1, kputc accumulates bytes here instead of the console.
@@ -1008,6 +1013,7 @@ function fat32_name_eq(ent: pointer(u8), target: pointer(u8)): i32 {
 }
 
 function fat32_find(target: pointer(u8)): u32 {
+    g_fat32_found = 0;
     let cluster: u32 = g_fat32_root_cluster;
     let done: i32 = 0;
     while (done == 0) {
@@ -1028,6 +1034,10 @@ function fat32_find(target: pointer(u8)): u32 {
                     if ((cast(i32, attr) & 0x0F) != 0x0F) {
                         if (fat32_name_eq(buf + off, target) != 0) {
                             g_fat32_file_size = read_u32_le(buf, off + 28);
+                            g_fat32_found = 1;
+                            g_fat32_found_lba = lba + s;
+                            g_fat32_found_off = off;
+                            g_fat32_found_attr = attr;
                             let hi: u32 = read_u16_le(buf, off + 20);
                             let lo: u32 = read_u16_le(buf, off + 26);
                             return (hi << cast(u32, 16)) | lo;
@@ -1204,10 +1214,9 @@ function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster:
     ata_write_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
 }
 
-function fat32_create_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
-    if (fat32_find(name11) != cast(u32, 0)) {
-        return 0;
-    }
+// Create a new single-cluster 8.3 file. Caller already ensured the name is
+// absent (fat32_write_file); returns 1 on success, 0 when out of space.
+function fat32_create_new(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
     let clu: u32 = fat32_alloc_cluster();
     if (clu == cast(u32, 0)) {
         return 0;
@@ -1236,6 +1245,62 @@ function fat32_create_file(name11: pointer(u8), content: pointer(u8), size: u32)
         return 0;
     }
     fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, clu, size);
+    return 1;
+}
+
+// Create-or-overwrite dispatch (ADR-0010 / FR-11). Result codes:
+//   0 created, 1 overwritten, 2 too large (multi-cluster or > cluster),
+//   3 not a regular file, 4 no space.
+function fat32_write_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+    let cluster: u32 = fat32_find(name11);
+    if (g_fat32_found == 0) {
+        if (fat32_create_new(name11, content, size) != 0) {
+            return 0;
+        }
+        return 4;
+    }
+
+    let attr: i32 = cast(i32, g_fat32_found_attr);
+    if (cluster < cast(u32, 2)) {
+        return 3;
+    }
+    if ((attr & 0x18) != 0) {
+        return 3;
+    }
+    let cluster_bytes: u32 = g_fat32_sectors_per_cluster * cast(u32, 512);
+    let next: u32 = fat32_next_cluster(cluster);
+    if (next < cast(u32, 0x0FFFFFF8)) {
+        return 2;
+    }
+    if (g_fat32_file_size > cluster_bytes || size > cluster_bytes) {
+        return 2;
+    }
+
+    // In-place overwrite: rewrite the existing cluster, zero-padding the tail.
+    let lba: u32 = fat32_cluster_lba(cluster);
+    let s: u32 = 0;
+    while (s < g_fat32_sectors_per_cluster) {
+        let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+        let i: i32 = 0;
+        while (i < 512) {
+            let src_off: u32 = s * cast(u32, 512) + cast(u32, i);
+            if (src_off < size) {
+                dereference(buf + i) = dereference(content + cast(i32, src_off));
+            } else {
+                dereference(buf + i) = cast(u8, 0);
+            }
+            i = i + 1;
+        }
+        ata_write_sector(lba + s, buf);
+        s = s + 1;
+    }
+
+    // Update only the matched directory entry's size field; the cluster and its
+    // end-of-chain FAT entry stay unchanged, so no FAT write is needed.
+    let dir_lba: u32 = g_fat32_found_lba;
+    ata_read_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    write_u32_le(cast(pointer(u8), address(g_ata_buf[0])), g_fat32_found_off + 28, size);
+    ata_write_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
     return 1;
 }
 
@@ -1403,10 +1468,15 @@ function shell_exec(): void {
     g_cmd_len = saved_len;
 
     fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + path_start, path_len, cast(pointer(u8), address(g_fat32_target[0])));
-    if (fat32_create_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len)) != 0) {
+    let result: i32 = fat32_write_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
+    if (result == 0 || result == 1) {
         kputs("write ok\n");
+    } elseif (result == 2) {
+        kputs("write: file too large\n");
+    } elseif (result == 3) {
+        kputs("write: not a file\n");
     } else {
-        kputs("write: file exists\n");
+        kputs("write: no space\n");
     }
 }
 

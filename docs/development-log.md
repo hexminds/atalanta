@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.11
+version: 0.13
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -171,3 +171,26 @@ source_of_truth: true
 - Updated `docs/testing.md`, `docs/high-level-design.md` (contract + §11), `docs/glossary.md` (Guard), `docs/plan/roadmap.md` (P3 sanitizer equivalents Done), `docs/development-status.md` and `.ai` records.
 
 **Verification**: TDD red phase — with the `sanity_guard` expectation seeded to `desc=santest_red`, `python tools/build_os.py` reported `build_os: 12 passed, 1 failed` (`[FAIL] sanity_guard`) while COM1 showed `PANIC code=144 desc=santest`; green phase — corrected expectation, `python tools/build_os.py --check-golden` reported `14 passed, 0 failed` (`build_image`, `golden_image`, 12 boot checks including `sanity_guard`), exit 0; the floppy hash was identical across two builds. Document gates re-run.
+
+## 2026-12-19 — P5 planning: FAT32 overwrite + interactive debugger (ADR-0010, ADR-0011 / TC-010, TC-011)
+
+**Scope**: plan phase P5 before any code: two ADRs (Proposed) and two task cards (Draft); no implementation is authorized until each ADR is Accepted and its card Confirmed.
+
+- Proposed ADR-0010 (L2, TC-010): `>` overwrites an existing single-cluster 8.3 file in place (same cluster, zero-padded tail, directory-entry size updated); `fat32_write_file` returns result codes mapped to `write ok`, `write: file too large`, `write: not a file`, `write: no space` (`write: file exists` retired); a deterministic two-cluster `BIG.TXT` fixture in `tools/fat32_format.py` covers multi-cluster read and overwrite rejection.
+- Proposed ADR-0011 (L2, TC-011): COM1 interactive debugger monitor entered by `#BP`/`#DB` and the shell `dbg` command (`trigger_int3`): `DEBUG stop=<entry|bp|step> rip=0x<hex>` + `dbg> ` contract, commands `regs`/`x`/`w`/`bp`/`bc`/`bl`/`si`/`c`/`help`/`halt`, 0xCC software breakpoints in a fixed 8-entry table, TF single-step, and a 16 MiB identity-mapped memory window; the panic path and the 12 existing boot checks stay unchanged.
+- Added FR-11 and FR-12 (`Not started`) with traceability rows, the P5 phase to `roadmap.md`, glossary terms (`Overwrite`, `Multi-cluster file`, `Debugger monitor`, `Debugger stop`, `Breakpoint`, `Single-step`), `RISK-08`, and regenerated the `.ai` indexes and `context-map.md`.
+
+**Verification**: planning batch (documentation only; no kernel, tool or test change): `check_docs.py --selftest`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `gen_context_map.py --check` all green; build and boot smoke test not re-run (no code or test changed).
+
+## 2026-12-19 — P5.1 FAT32 in-place overwrite (TC-010 / ADR-0010)
+
+**Scope**: accept ADR-0010 / ADR-0011 and confirm TC-010 / TC-011; implement P5.1 (in-place single-cluster overwrite through `>` redirection) with the two-cluster `BIG.TXT` fixture.
+
+- Accepted ADR-0010 and ADR-0011; confirmed TC-010 and TC-011 (P5.2 implementation still pending).
+- `kernel/kernel.mtm`: `fat32_find` records the matched directory entry (`g_fat32_found`, `g_fat32_found_lba`, `g_fat32_found_off`, `g_fat32_found_attr`); replaced `fat32_create_file` with `fat32_create_new` (create-only helper) and `fat32_write_file` (create-or-overwrite dispatch returning `0` created / `1` overwritten / `2` too large / `3` not a file / `4` no space); overwrite rewrites the existing cluster zero-padded and updates only the directory-entry size field (no FAT write); the shell maps result codes to `write ok`, `write: file too large`, `write: not a file`, `write: no space` (`write: file exists` retired).
+- `tools/fat32_format.py`: seeded deterministic two-cluster `BIG.TXT` (clusters 4 -> 5, 5000 bytes, `BIGSTART:` ... `:BIGEND`), updated the FSInfo free count / next-free hint and the root entries.
+- `tools/build_os.py`: Boot 6 now covers `cat /BIG.TXT` (multi-cluster read), create + two overwrites of `/WRITE.TXT` (shorter then longer, entry listed once), overwrite of `/HELLO.TXT`, rejected overwrite of `/BIG.TXT` with bytes verified unchanged, and a `fat32_overwrite` check; `fat32_list` / `fat32_cat` / `fat32_write` updated accordingly.
+- `tools/golden-images.sha256`: regenerated both hashes — floppy `6a972e26…` -> `d53206f1…` (kernel write path), root `dca29755…` -> `9c99c1af…` (`BIG.TXT` fixture).
+- Synced `requirements.md` (FR-11 Implemented), `traceability.md`, `high-level-design.md` §1/§6/§12, `glossary.md`, `testing.md` §3, `roadmap.md` (P5.1 done), `development-status.md`, `.ai` card/index and handoff.
+
+**Verification**: TDD red phase — with the new fixture and Boot 6 expectations in place but the old kernel, `python tools/build_os.py` reported `13 passed, 1 failed` (`[FAIL] fat32_overwrite`, exit 1) while `[PASS] fat32_cat` confirmed multi-cluster read; green phase — after the kernel change, `python tools/build_os.py` reported `14 passed, 0 failed`, and `python tools/build_os.py --check-golden` reported `15 passed, 0 failed` (exit 0). Determinism: a second `--build-only --check-golden` run reproduced both hashes. Document gates re-run green.

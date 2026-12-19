@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -49,7 +49,7 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 | Test | Covers |
 | --- | --- |
 | Boot smoke test | `tools/build_os.py` boots `atalanta-floppy.img` in Bochs and drives the shell over COM1 in seven independent rounds: long-mode banner + shell CLI (`help`/`info`/`mem`/`echo`/`halt`), `#UD` panic, `#PF` panic, PMM self-test, VMM self-test, the FAT32 read + write round and the runtime guard panic via `santest` |
-| FAT32 read/write tests | The FAT32 round asserts the mount banner, `ls`/`cat` of the pre-seeded `HELLO.TXT`, a missing file (`cat: file not found`), and the minimal write path: `echo <text> > /WRITE.TXT` reports `write ok`, `ls` lists `WRITE.TXT`, `cat` reads it back, and a second redirect reports `write: file exists` |
+| FAT32 read/write tests | The FAT32 round asserts the mount banner, `ls`/`cat` of the pre-seeded `HELLO.TXT` and the two-cluster `BIG.TXT` (`cat /BIG.TXT` spans the cluster chain 4 -> 5), a missing file (`cat: file not found`), and the create-or-overwrite path: `echo <text> > /WRITE.TXT` creates (`write ok`), a second and third redirect overwrite the same entry in place with shorter then longer content (both read back by `cat`) while `ls` still lists exactly one `WRITE.TXT`, overwriting `/HELLO.TXT` replaces its content (`write ok` + `cat`), and redirecting to the multi-cluster `/BIG.TXT` reports `write: file too large` with the following `cat` proving its bytes are unchanged |
 | Panic contract tests | Boot 2/3/7 of the smoke test assert the ADR-0004 panic fields in order: a `PANIC code=<code> desc=<name>` first line, then for exceptions the 15-GPR dump, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` only for `#PF` (`code=6 desc=#UD` for `ud`; `code=14 desc=#PF cr2=0xDEADBEEF` for `pf`); storage errors and runtime guard violations reuse the same line with stable codes (`0x80` ATA, `0x81` FAT32, `0x90` guard) |
 | Runtime guard test | Boot 7 runs `santest`, which calls `guard(0, "santest")`, and asserts `PANIC code=144 desc=santest` over COM1 (ADR-0009); the three defensive guards (shell command buffer, PMM frame scan, FAT32 directory-entry offset) are not triggered by the smoke test |
 | Build determinism | `pack_floppy` + `fat32_format.format_fat32()` write two fixed images — a 1.44 MiB boot floppy and a 64 MiB FAT32 root — byte-identical across identical sources (INV-08) |

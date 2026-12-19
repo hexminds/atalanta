@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.6
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -51,6 +51,10 @@ source_of_truth: true
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
 | **Stdout** | The console output stream of a command; `>` redirects it into a capture buffer | "screen output", "console echo" |
 | **Output capture** | The `kputc` branch that accumulates bytes into a 4096-byte buffer while redirection is active | "pipe buffer", "tee" |
+| **Debugger monitor** | The interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with prompt `dbg> `, responding `OK` or `ERR <reason>` (ADR-0011) | "debug shell", "gdb" |
+| **Debugger stop** | The transition from executing code into the monitor, reported as `DEBUG stop=<entry\|bp\|step> rip=0x<hex>` (ADR-0011) | "break", "trap" |
+| **Breakpoint** | A software breakpoint that replaces the first byte of an address with `0xCC` (`int3`) and restores it while stopped (ADR-0011) | "watchpoint", "hardware breakpoint" |
+| **Single-step** | Resuming one instruction by setting RFLAGS.TF so `#DB` re-enters the monitor with `stop=step` (ADR-0011) | "step into", "trace" |
 
 ## 4. Storage and filesystem terms
 
@@ -60,8 +64,10 @@ source_of_truth: true
 | **Data medium** | The 64 MB full-disk FAT32 volume mounted at the path root `/` | "data disk" (when contrasting with the boot floppy), "drive" |
 | **Block device driver** | The kernel module that reads/writes 512-byte sectors from the ATA primary master via PIO | "disk driver", "IDE driver" |
 | **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters), reads files and creates a single-cluster file | "filesystem module", "fs layer" |
-| **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new file on the FAT32 volume | "pipe to file", "append" |
-| **Single-cluster file** | A file written by the minimal create path, capped at one cluster (4096 bytes); no overwrite/delete/multi-cluster | "big file", "streamed file" |
+| **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new or existing single-cluster file on the FAT32 volume | "pipe to file", "append" |
+| **Single-cluster file** | A file whose data fits in one cluster (4096 bytes); the write path creates and overwrites only single-cluster files (no delete/multi-cluster) | "big file", "streamed file" |
+| **Overwrite** | The `>` path that replaces the content of an existing single-cluster 8.3 file in place, updating its directory-entry size without allocating, freeing or re-chaining clusters (ADR-0010) | "delete+create", "recreate" |
+| **Multi-cluster file** | A file whose FAT32 cluster chain has more than one cluster; readable by `cat`, rejected by the write/overwrite path with `write: file too large` | "chained file", "large file" |
 | **VFS** | The single-mount layer that maps the FAT32 root directory to the path root `/`; a naming convention, not POSIX | "path layer", "mount manager" |
 | **Mount** | The one mapping of the FAT32 root directory to `/`; there is exactly one | "attach", "assign drive letter" |
 | **Root directory** | The FAT32 root directory, stored at the root cluster (cluster 2) | "top folder", "C:\" |

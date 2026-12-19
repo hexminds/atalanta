@@ -1,10 +1,10 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.7
+version: 0.9
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: overview
 source_of_truth: true
 ---
@@ -27,6 +27,8 @@ source_of_truth: true
 | FR-08 | The kernel provides an ATA PIO block device driver that reads 512-byte sectors from the ATA primary master (LBA28, polled, no IRQ). | The boot smoke test mounts the `ata0-master` FAT32 volume and reads a known file from it, exercising a sector read. | Implemented |
 | FR-09 | The kernel parses a full-disk FAT32 volume and exposes it read-only through a single-mount VFS at `/` that lists a directory and reads a file. | A FAT32 smoke test lists `/` and reads a known file (`/HELLO.TXT`) with the expected bytes. | Implemented |
 | FR-10 | The shell redirects a command's stdout to a new file on the FAT32 volume (`echo <text> > /NAME`) using a minimal single-cluster write path (create only, no overwrite/delete). | The FAT32 smoke test redirects `echo` output to a new file and reads it back with `cat` in the same boot; a second redirect to the same name reports `write: file exists`. | Implemented |
+| FR-11 | The shell's `>` redirection creates a new file or overwrites an existing single-cluster 8.3 file in place on the FAT32 volume, truncating or extending its content within the 4096-byte cluster and updating the directory-entry size; targets that are not single-cluster regular files are rejected without being modified. | A redirect to a new name prints `write ok`; a redirect to an existing single-cluster file prints `write ok` and `cat` returns the new (shorter or longer) content with no duplicate directory entry; a multi-cluster target prints `write: file too large` and `cat` still returns its original bytes. | Implemented |
+| FR-12 | The kernel provides an interactive debugger monitor over COM1: the shell `dbg` command stops into it, `#BP`/`#DB` traps stop there instead of panicking, and the monitor prints the trap frame, reads/writes identity-mapped memory, sets/lists/clears software breakpoints, single-steps and continues with fixed `DEBUG stop=<reason> rip=0x<hex>` and `dbg> ` markers. | A boot smoke round enters the monitor via `dbg`, asserts the stop markers for entry, breakpoint and single-step, a memory write/read round-trip, breakpoint list/clear and the return to the shell; the panic and guard checks are unchanged. | Not started |
 
 ## 2. Non-functional requirements
 
