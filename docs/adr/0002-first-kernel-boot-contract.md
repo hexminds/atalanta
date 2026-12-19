@@ -1,10 +1,10 @@
 ---
 title: First kernel boot contract (x86-64 long mode, Bochs)
 adr_id: ADR-0002
-version: 0.2
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 deciders: funnyddq
 date: 2026-12-18
 category: adr
@@ -29,9 +29,9 @@ The kernel is a **64-bit long-mode kernel** whose boot chain is `MBR → Stage2 
    | --- | --- | --- |
    | 0 | MBR (real mode, `0x7C00`) | 1 sector (510 bytes + `0xAA55`) |
    | 1–4 | Stage2 loader (`0x7E00`) | 4 sectors (2048 bytes) |
-   | 5+ | PE64 kernel image (`0x10000`, remapped to `0x100000`) | 128 sectors (64 KiB) |
+   | 5+ | PE64 kernel image (`0x10000`, remapped to `0x100000`) | ⌈size/512⌉ sectors (patched into MBR offset `0x1FC`) |
 
-   The MBR uses `int 0x13` `AH=0x42` (LBA extended read) and jumps to `0x0000:0x7E00`. The loader is loaded at `0x7E00`; the PE64 kernel is loaded at physical `0x10000` and its sections are copied to image base `0x100000`.
+   The MBR uses `int 0x13` `AH=0x42` (LBA extended read) and jumps to `0x0000:0x7E00`. The loader is loaded at `0x7E00`; the PE64 kernel is loaded at physical `0x10000` and its sections are copied to image base `0x100000`. The MBR reads the kernel by a sector count patched into the boot sector at offset `0x1FC` by the build from the kernel's actual size, so there is no fixed kernel-size cap.
 
 2. **Initial CPU mode** — the loader enters 64-bit long mode: real mode → 32-bit protected mode → long mode. It builds a 4-level identity page table at `0x90000` (`PML4@0x90000`, `PDPT@0x91000`, `PD@0x92000`) mapping 0–16 MiB with 2 MiB pages, then enables `CR4.PAE`, `EFER.LME` and `CR0.PG`.
 
@@ -58,7 +58,7 @@ Negative and accepted trade-offs:
 
 - Long mode requires the loader to build page tables before the kernel runs; this is more bootloader code than a real-mode handoff would need. Accepted because the kernel already targets x86-64.
 - Bochs is a test-time external tool; a machine without it runs build-only and reports SKIP, never a false pass.
-- The PE64 load limit of 128 sectors (64 KiB) caps the initial kernel size; the loader or the image layout must grow before that becomes a real limit.
+- The PE64 image has no fixed sector-count cap, but it still has physical bounds: it must fit the 1.44 MiB floppy kernel area (LBA 5..2879, ~1.4 MiB) and the raw-image load region `0x10000`..`0x90000` (512 KiB before it reaches the loader's page tables); the layout must be revisited before either becomes a real limit.
 
 Obligations created by this decision:
 
@@ -77,4 +77,4 @@ Obligations created by this decision:
 
 ## 5. Review triggers
 
-Revisit when the kernel outgrows the 64 KiB PE64 load window, when a second architecture is added, or when the boot smoke test no longer runs deterministically under Bochs.
+Revisit when the kernel outgrows the raw-image load region (`0x10000`..`0x90000`, i.e. 512 KiB) or the floppy kernel area (LBA 5..2879), when a second architecture is added, or when the boot smoke test no longer runs deterministically under Bochs.

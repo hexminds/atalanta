@@ -1,7 +1,9 @@
 // boot/mbr.ttm — 16-bit floppy bootloader (LBA 0, loaded at 0x7C00)
 // Floppy geometry: 80 cylinders, 2 heads, 18 sectors/track (1.44 MiB).
-// Loads Stage 2 (loader.bin, LBA 1..4 -> 0x7E00) and Kernel PE64 (LBA 5..132 -> 0x10000)
-// via BIOS CHS reads (int 0x13 AH=0x02); one sector at a time so a read never
+// Loads Stage 2 (loader.bin, LBA 1..4 -> 0x7E00) and the Kernel PE64 (LBA 5.. ->
+// 0x10000). The kernel sector count is patched into this boot sector at offset
+// 0x1FC by tools/build_os.py, so the kernel size is not capped by a fixed window.
+// Reads use BIOS CHS (int 0x13 AH=0x02), one sector at a time so a read never
 // crosses a track boundary.
 
 bits 16
@@ -28,12 +30,12 @@ start:
     mov cx, 4
     call read_lba
 
-    // Load Kernel PE64 (128 sectors = 64 KiB from LBA 5 -> 0x1000:0x0000 = phys 0x10000)
+    // Load Kernel PE64 (kernel_sectors from LBA 5 -> 0x1000:0x0000 = phys 0x10000)
     mov ax, 0x1000
     mov es, ax
     xor di, di
     mov si, 5
-    mov cx, 128
+    mov cx, word [kernel_sectors]
     call read_lba
 
     mov al, 'B'
@@ -88,5 +90,9 @@ disk_err:
 
 boot_drive: db 0
 
-times 510 - ($ - $$) db 0
+// kernel_sectors (offset 0x1FC): number of kernel sectors to load, patched by
+// tools/build_os.py from the kernel's actual byte size. Never hand-edited.
+times (0x1FC - ($ - $$)) db 0
+kernel_sectors: dw 0
+times (0x1FE - ($ - $$)) db 0
 dw 0xAA55

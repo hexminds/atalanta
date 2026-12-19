@@ -14,6 +14,7 @@ extern function isr_spurious_addr(): u64;
 extern function isr_exc_stub_table_addr(): u64;
 extern function read_cr2(): u64;
 extern function trigger_ud(): void;
+extern function trigger_int3(): void;
 extern function invlpg_addr(addr: u64): void;
 
 // ---- Global State ----
@@ -295,6 +296,417 @@ struct InterruptFrame {
     rflags: u64;
 }
 
+// ---- Interactive debugger monitor (ADR-0011) ----
+// Fixed globals only; the loader zero-initializes .bss, so the breakpoint table
+// flags and counters start inactive without explicit init. g_dbg_frame is set on
+// entry to the monitor and re-pointed at the next stop.
+let g_dbg_frame: pointer(InterruptFrame) = null;
+let g_dbg_at_bp: u64 = 0;
+let g_dbg_stepping: i32 = 0;
+let g_dbg_bp_addr: u64[8];
+let g_dbg_bp_byte: u8[8];
+let g_dbg_bp_active: i32[8];
+let g_dbg_line: u8[128];
+let g_dbg_len: i32 = 0;
+let g_dbg_pos: i32 = 0;
+let g_dbg_val: u64 = 0;
+
+// Lowercase two-digit hex byte printer (used by `x` and `bl`).
+function kput_byte_hex(b: u8): void {
+    let v: i32 = cast(i32, b);
+    let hi: i32 = v >> 4;
+    let lo: i32 = v & 0x0F;
+    if (hi < 10) { kputc(cast(u8, 48 + hi)); } else { kputc(cast(u8, 87 + hi)); }
+    if (lo < 10) { kputc(cast(u8, 48 + lo)); } else { kputc(cast(u8, 87 + lo)); }
+}
+
+function dbg_skip_spaces(): void {
+    while (g_dbg_pos < g_dbg_len && g_dbg_line[g_dbg_pos] == cast(u8, 32)) {
+        g_dbg_pos = g_dbg_pos + 1;
+    }
+}
+
+function dbg_token_len(): i32 {
+    let n: i32 = 0;
+    while (g_dbg_pos + n < g_dbg_len && g_dbg_line[g_dbg_pos + n] != cast(u8, 32)) {
+        n = n + 1;
+    }
+    return n;
+}
+
+function dbg_token_eq(start: i32, tlen: i32, s: pointer(u8)): i32 {
+    let slen: i64 = str_len_raw(s);
+    if (cast(i64, tlen) != slen) { return 0; }
+    let i: i32 = 0;
+    while (i < tlen) {
+        if (g_dbg_line[start + i] != dereference(s + cast(i64, i))) { return 0; }
+        i = i + 1;
+    }
+    return 1;
+}
+
+function dbg_hex_digit(c: u8): i32 {
+    if (c >= cast(u8, 48) && c <= cast(u8, 57)) { return cast(i32, c) - 48; }
+    if (c >= cast(u8, 97) && c <= cast(u8, 102)) { return cast(i32, c) - 87; }
+    if (c >= cast(u8, 65) && c <= cast(u8, 70)) { return cast(i32, c) - 55; }
+    return -1;
+}
+
+function dbg_parse_hex(start: i32, len: i32): i32 {
+    let i: i32 = start;
+    if (len >= 2 && g_dbg_line[i] == cast(u8, 48) && (g_dbg_line[i + 1] == cast(u8, 120) || g_dbg_line[i + 1] == cast(u8, 88))) {
+        i = i + 2;
+    }
+    let val: u64 = cast(u64, 0);
+    let digits: i32 = 0;
+    while (i < start + len) {
+        let d: i32 = dbg_hex_digit(g_dbg_line[i]);
+        if (d < 0) { return 0; }
+        val = val * cast(u64, 16) + cast(u64, d);
+        digits = digits + 1;
+        i = i + 1;
+    }
+    if (digits == 0) { return 0; }
+    g_dbg_val = val;
+    return 1;
+}
+
+function dbg_parse_dec(start: i32, len: i32): i32 {
+    let i: i32 = start;
+    let val: u64 = cast(u64, 0);
+    let digits: i32 = 0;
+    while (i < start + len) {
+        let c: u8 = g_dbg_line[i];
+        if (c < cast(u8, 48) || c > cast(u8, 57)) { return 0; }
+        val = val * cast(u64, 10) + cast(u64, cast(i32, c) - 48);
+        digits = digits + 1;
+        i = i + 1;
+    }
+    if (digits == 0) { return 0; }
+    g_dbg_val = val;
+    return 1;
+}
+
+function dbg_find_bp(addr: u64): i32 {
+    let i: i32 = 0;
+    while (i < 8) {
+        if (g_dbg_bp_active[i] != 0 && g_dbg_bp_addr[i] == addr) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+function dbg_find_free_slot(): i32 {
+    let i: i32 = 0;
+    while (i < 8) {
+        if (g_dbg_bp_active[i] == 0) { return i; }
+        i = i + 1;
+    }
+    return -1;
+}
+
+function dbg_repatch_all(): void {
+    let i: i32 = 0;
+    while (i < 8) {
+        if (g_dbg_bp_active[i] != 0) {
+            let p: pointer(u8) = cast(pointer(u8), g_dbg_bp_addr[i]);
+            dereference(p) = cast(u8, 0xCC);
+        }
+        i = i + 1;
+    }
+}
+
+// ---- Debugger command handlers ----
+
+function dbg_cmd_help(): void {
+    kputs("Commands: regs x w bp bc bl si c halt help\n");
+    kputs("OK\n");
+}
+
+function dbg_cmd_regs(): void {
+    let f: pointer(InterruptFrame) = g_dbg_frame;
+    kputs("r15="); kput_hex(f.r15); kputs("\n");
+    kputs("r14="); kput_hex(f.r14); kputs("\n");
+    kputs("r13="); kput_hex(f.r13); kputs("\n");
+    kputs("r12="); kput_hex(f.r12); kputs("\n");
+    kputs("r11="); kput_hex(f.r11); kputs("\n");
+    kputs("r10="); kput_hex(f.r10); kputs("\n");
+    kputs("r9="); kput_hex(f.r9); kputs("\n");
+    kputs("r8="); kput_hex(f.r8); kputs("\n");
+    kputs("rbp="); kput_hex(f.rbp); kputs("\n");
+    kputs("rdi="); kput_hex(f.rdi); kputs("\n");
+    kputs("rsi="); kput_hex(f.rsi); kputs("\n");
+    kputs("rdx="); kput_hex(f.rdx); kputs("\n");
+    kputs("rcx="); kput_hex(f.rcx); kputs("\n");
+    kputs("rbx="); kput_hex(f.rbx); kputs("\n");
+    kputs("rax="); kput_hex(f.rax); kputs("\n");
+    kputs("vec="); kput_hex(f.vec); kputs("\n");
+    kputs("err="); kput_hex(f.err); kputs("\n");
+    kputs("rip="); kput_hex(f.rip); kputs("\n");
+    kputs("cs="); kput_hex(f.cs); kputs("\n");
+    kputs("rflags="); kput_hex(f.rflags); kputs("\n");
+    if (f.vec == cast(u64, 14)) {
+        kputs("cr2="); kput_hex(read_cr2()); kputs("\n");
+    }
+    kputs("OK\n");
+}
+
+function dbg_cmd_x(): void {
+    dbg_skip_spaces();
+    let alen: i32 = dbg_token_len();
+    if (alen == 0 || dbg_parse_hex(g_dbg_pos, alen) == 0) {
+        kputs("ERR syntax\n");
+        return;
+    }
+    let addr: u64 = g_dbg_val;
+    g_dbg_pos = g_dbg_pos + alen;
+    dbg_skip_spaces();
+    let count: i32 = 16;
+    let clen: i32 = dbg_token_len();
+    if (clen > 0) {
+        if (dbg_parse_dec(g_dbg_pos, clen) == 0) {
+            kputs("ERR syntax\n");
+            return;
+        }
+        count = cast(i32, g_dbg_val);
+    }
+    if (count < 1) {
+        kputs("ERR syntax\n");
+        return;
+    }
+    if (count > 64) { count = 64; }
+    if (addr >= cast(u64, 0x01000000)) {
+        kputs("ERR range\n");
+        return;
+    }
+    let last: u64 = addr + cast(u64, count) - cast(u64, 1);
+    if (last >= cast(u64, 0x01000000)) {
+        kputs("ERR range\n");
+        return;
+    }
+    kput_hex(addr);
+    kputs(": ");
+    let p: pointer(u8) = cast(pointer(u8), addr);
+    let i: i32 = 0;
+    while (i < count) {
+        kput_byte_hex(dereference(p + i));
+        if (i < count - 1) { kputc(cast(u8, 32)); }
+        i = i + 1;
+    }
+    kputs("\nOK\n");
+}
+
+function dbg_cmd_w(): void {
+    dbg_skip_spaces();
+    let alen: i32 = dbg_token_len();
+    if (alen == 0 || dbg_parse_hex(g_dbg_pos, alen) == 0) {
+        kputs("ERR syntax\n");
+        return;
+    }
+    let addr: u64 = g_dbg_val;
+    g_dbg_pos = g_dbg_pos + alen;
+    let count: i32 = 0;
+    let bytes: u8[16];
+    while (count < 16) {
+        dbg_skip_spaces();
+        let blen: i32 = dbg_token_len();
+        if (blen == 0) { break; }
+        if (dbg_parse_hex(g_dbg_pos, blen) == 0 || g_dbg_val > cast(u64, 0xFF)) {
+            kputs("ERR syntax\n");
+            return;
+        }
+        bytes[count] = cast(u8, g_dbg_val);
+        count = count + 1;
+        g_dbg_pos = g_dbg_pos + blen;
+    }
+    if (count == 0) {
+        kputs("ERR syntax\n");
+        return;
+    }
+    if (addr >= cast(u64, 0x01000000)) {
+        kputs("ERR range\n");
+        return;
+    }
+    let last: u64 = addr + cast(u64, count) - cast(u64, 1);
+    if (last >= cast(u64, 0x01000000)) {
+        kputs("ERR range\n");
+        return;
+    }
+    let p: pointer(u8) = cast(pointer(u8), addr);
+    let i: i32 = 0;
+    while (i < count) {
+        dereference(p + i) = bytes[i];
+        i = i + 1;
+    }
+    kputs("OK\n");
+}
+
+function dbg_cmd_bp(): void {
+    dbg_skip_spaces();
+    let addr: u64;
+    let alen: i32 = dbg_token_len();
+    if (alen == 0) {
+        let f: pointer(InterruptFrame) = g_dbg_frame;
+        addr = f.rip;
+    } else {
+        if (dbg_parse_hex(g_dbg_pos, alen) == 0) {
+            kputs("ERR syntax\n");
+            return;
+        }
+        addr = g_dbg_val;
+    }
+    if (addr >= cast(u64, 0x01000000)) {
+        kputs("ERR range\n");
+        return;
+    }
+    if (dbg_find_bp(addr) >= 0) {
+        kputs("ERR bp-dup\n");
+        return;
+    }
+    let slot: i32 = dbg_find_free_slot();
+    if (slot < 0) {
+        kputs("ERR bp-full\n");
+        return;
+    }
+    let p: pointer(u8) = cast(pointer(u8), addr);
+    g_dbg_bp_addr[slot] = addr;
+    g_dbg_bp_byte[slot] = dereference(p);
+    g_dbg_bp_active[slot] = 1;
+    dereference(p) = cast(u8, 0xCC);
+    kputs("OK\n");
+}
+
+function dbg_cmd_bc(): void {
+    dbg_skip_spaces();
+    let addr: u64;
+    let alen: i32 = dbg_token_len();
+    if (alen == 0) {
+        let f: pointer(InterruptFrame) = g_dbg_frame;
+        addr = f.rip;
+    } else {
+        if (dbg_parse_hex(g_dbg_pos, alen) == 0) {
+            kputs("ERR syntax\n");
+            return;
+        }
+        addr = g_dbg_val;
+    }
+    let idx: i32 = dbg_find_bp(addr);
+    if (idx < 0) {
+        kputs("ERR bp-missing\n");
+        return;
+    }
+    let p: pointer(u8) = cast(pointer(u8), addr);
+    if (dereference(p) == cast(u8, 0xCC)) {
+        dereference(p) = g_dbg_bp_byte[idx];
+    }
+    g_dbg_bp_active[idx] = 0;
+    if (addr == g_dbg_at_bp) {
+        g_dbg_at_bp = 0;
+    }
+    kputs("OK\n");
+}
+
+function dbg_cmd_bl(): void {
+    let i: i32 = 0;
+    while (i < 8) {
+        if (g_dbg_bp_active[i] != 0) {
+            kput_hex(g_dbg_bp_addr[i]);
+            kputs(" ");
+            kput_byte_hex(g_dbg_bp_byte[i]);
+            kputs("\n");
+        }
+        i = i + 1;
+    }
+    kputs("OK\n");
+}
+
+function dbg_cmd_si(): void {
+    let f: pointer(InterruptFrame) = g_dbg_frame;
+    f.rflags = f.rflags | cast(u64, 0x100);
+}
+
+function dbg_cmd_cont(): void {
+    let f: pointer(InterruptFrame) = g_dbg_frame;
+    if (g_dbg_at_bp != cast(u64, 0)) {
+        g_dbg_stepping = 1;
+        f.rflags = f.rflags | cast(u64, 0x100);
+        return;
+    }
+    f.rflags = f.rflags & cast(u64, 0xFFFFFFFFFFFFFEFF);
+    dbg_repatch_all();
+}
+
+function dbg_cmd_halt(): void {
+    kputs("System halted.\n");
+    cpu_halt_loop();
+}
+
+function dbg_exec(): i32 {
+    g_dbg_pos = 0;
+    dbg_skip_spaces();
+    if (g_dbg_pos >= g_dbg_len) { return 0; }
+    let tstart: i32 = g_dbg_pos;
+    let tlen: i32 = dbg_token_len();
+    g_dbg_pos = tstart + tlen;
+    if (dbg_token_eq(tstart, tlen, "help")) { dbg_cmd_help(); return 0; }
+    if (dbg_token_eq(tstart, tlen, "regs")) { dbg_cmd_regs(); return 0; }
+    if (dbg_token_eq(tstart, tlen, "bl")) { dbg_cmd_bl(); return 0; }
+    if (dbg_token_eq(tstart, tlen, "bp")) { dbg_cmd_bp(); return 0; }
+    if (dbg_token_eq(tstart, tlen, "bc")) { dbg_cmd_bc(); return 0; }
+    if (dbg_token_eq(tstart, tlen, "x")) { dbg_cmd_x(); return 0; }
+    if (dbg_token_eq(tstart, tlen, "w")) { dbg_cmd_w(); return 0; }
+    if (dbg_token_eq(tstart, tlen, "si")) { dbg_cmd_si(); return 1; }
+    if (dbg_token_eq(tstart, tlen, "c")) { dbg_cmd_cont(); return 1; }
+    if (dbg_token_eq(tstart, tlen, "halt")) { dbg_cmd_halt(); return 0; }
+    kputs("ERR unknown\n");
+    return 0;
+}
+
+function dbg_line_read(): void {
+    while (1) {
+        let ch: u8 = kgetc();
+        let c: i32 = cast(i32, ch);
+        if (c == 13 || c == 10) {
+            kputs("\n");
+            return;
+        }
+        if (c == 8 || c == 127) {
+            if (g_dbg_len > 0) {
+                g_dbg_len = g_dbg_len - 1;
+                kputc(cast(u8, 8));
+                kputc(cast(u8, 32));
+                kputc(cast(u8, 8));
+            }
+        } elseif (c >= 32 && c < 127) {
+            guard(g_dbg_len < 128, "debugger line buffer");
+            g_dbg_line[g_dbg_len] = ch;
+            g_dbg_len = g_dbg_len + 1;
+            kputc(ch);
+        }
+    }
+}
+
+function dbg_loop(): void {
+    while (1) {
+        kputs("dbg> ");
+        g_dbg_len = 0;
+        dbg_line_read();
+        if (g_dbg_len == 0) { continue; }
+        let resume: i32 = dbg_exec();
+        if (resume != 0) { return; }
+    }
+}
+
+function dbg_stop(frame: pointer(InterruptFrame), reason: pointer(u8)): void {
+    g_dbg_frame = frame;
+    kputs("DEBUG stop=");
+    kputs(reason);
+    kputs(" rip=");
+    kput_hex(frame.rip);
+    kputs("\n");
+    dbg_loop();
+}
+
 // Stable panic-code table (INV-03): every vector maps to a printable name,
 // defaulting to "?" so isr_dispatch never dereferences a null description.
 function panic_desc_init(): void {
@@ -304,13 +716,48 @@ function panic_desc_init(): void {
         i = i + 1;
     }
     g_panic_desc[0] = "#DE";
+    g_panic_desc[1] = "#DB";
+    g_panic_desc[3] = "#BP";
     g_panic_desc[6] = "#UD";
     g_panic_desc[13] = "#GP";
     g_panic_desc[14] = "#PF";
 }
 
 // ADR-0004 panic report protocol: one field per line, fixed order.
+// Vectors 1 (#DB) and 3 (#BP) are debugger stops (ADR-0011); every other
+// vector keeps the panic path below.
 export function isr_dispatch(frame: pointer(InterruptFrame)): void {
+    if (frame.vec == cast(u64, 1)) {
+        frame.rflags = frame.rflags & cast(u64, 0xFFFFFFFFFFFFFEFF);
+        if (g_dbg_stepping != 0) {
+            g_dbg_stepping = 0;
+            dbg_repatch_all();
+            g_dbg_at_bp = cast(u64, 0);
+            return;
+        }
+        if (g_dbg_at_bp != cast(u64, 0)) {
+            let bp: pointer(u8) = cast(pointer(u8), g_dbg_at_bp);
+            dereference(bp) = cast(u8, 0xCC);
+            g_dbg_at_bp = cast(u64, 0);
+        }
+        dbg_stop(frame, "step");
+        return;
+    }
+    if (frame.vec == cast(u64, 3)) {
+        let bp_addr: u64 = frame.rip - cast(u64, 1);
+        let idx: i32 = dbg_find_bp(bp_addr);
+        if (idx >= 0) {
+            let bp: pointer(u8) = cast(pointer(u8), bp_addr);
+            dereference(bp) = g_dbg_bp_byte[idx];
+            g_dbg_at_bp = bp_addr;
+            frame.rip = bp_addr;
+            dbg_stop(frame, "bp");
+        } else {
+            dbg_stop(frame, "entry");
+        }
+        return;
+    }
+
     g_capture = 0;
     kputs("PANIC code=");
     kput_u64(frame.vec);
@@ -1483,7 +1930,7 @@ function shell_exec(): void {
 function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo mem info halt reboot ud pf santest pmmtest vmmtest ls cat\n");
+        kputs("Commands: help clear echo mem info halt reboot ud pf santest pmmtest vmmtest ls cat dbg\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -1532,6 +1979,10 @@ function shell_exec_body(): void {
     }
     if (cmd_eq("ud")) {
         trigger_ud();
+        return;
+    }
+    if (cmd_eq("dbg")) {
+        trigger_int3();
         return;
     }
     if (cmd_eq("pf")) {

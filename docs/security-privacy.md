@@ -1,10 +1,10 @@
 ---
 title: Security and Privacy
 doc_id: SECURITY
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-19
 category: quality
 source_of_truth: true
 ---
@@ -48,4 +48,4 @@ The kernel performs no filesystem access, no network access and no telemetry. It
 ## 5. Known gaps
 
 - The boot image is produced deterministically and smoke-tested under Bochs, but there is no user/privilege boundary yet, so boot-chain memory bugs remain the main runtime risk.
-- No debugger protocol or post-mortem mechanism exists; it is deferred to P3 ([`plan/roadmap.md`](plan/roadmap.md)).
+- The COM1 debugger monitor (ADR-0011) is an interactive developer channel with no authentication or authorization: it can read and write any identity-mapped address and control execution, so it is trusted input only and is not a security boundary. It never runs unless entered via `dbg`, `#BP` or `#DB`, and it does not weaken the panic protocol (INV-06).

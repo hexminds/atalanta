@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.14
+version: 0.15
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -205,3 +205,16 @@ source_of_truth: true
 - Synced `operations.md` §2/§3, `getting-started.md` §2/§4, `testing.md` §3, `high-level-design.md` §5/§13, `glossary.md`, `plan/roadmap.md` (P6), `plan/risks.md` (RISK-09), `development-status.md`; `tools/golden-images.sha256` unchanged.
 
 **Verification**: TDD red phase — check plus stub helpers keeping the old ephemeral copies: `python tools/build_os.py` reported `14 passed, 1 failed` (`[FAIL] persist_disk (persist: first run did not create the persistent disk)`, exit 1). Green phase — real helpers: `python tools/build_os.py` reported `15 passed, 0 failed` (exit 0); `python tools/build_os.py --check-golden` reported `16 passed, 0 failed` (exit 0); `python tools/build_os.py --build-only --check-golden` reported `3 passed, 0 failed` (exit 0). Failure paths: `python tools/build_os.py --persist` printed `[error] --persist requires --run-gui` (exit 2); a wrong-size persistent disk made `run_gui` report `[error] persistent root disk <path> has size 6, expected 4096; delete it to reformat`, return 2 and leave the file untouched. Document gates re-run green.
+
+## 2026-12-19 — P5.2 interactive debugger monitor over COM1 (TC-011 / ADR-0011)
+
+**Scope**: implement the COM1 interactive debugger monitor per ADR-0011 / FR-12 (`dbg` stop, `#BP`/`#DB` stops, registers/memory/software breakpoints/single-step/continue), without changing the panic protocol or the existing boot checks.
+
+- `kernel/isr.ttm`: added and exported `trigger_int3` (`int3; ret`).
+- `kernel/kernel.mtm`: added the debugger globals (`g_dbg_frame`, `g_dbg_at_bp`, `g_dbg_stepping`, 8-entry `g_dbg_bp_addr`/`g_dbg_bp_byte`/`g_dbg_bp_active`, `g_dbg_line[128]`/`g_dbg_len`) and the monitor (hex parsing, `regs`/`x`/`w`/`bp`/`bc`/`bl`/`si`/`c`/`help`/`halt`, range-checked reads/writes within the 16 MiB identity map `[0x00000000, 0x01000000)`, `OK`/`ERR <reason>` replies); `isr_dispatch` branches vectors 1 (`#DB`, clears TF) and 3 (`#BP`, matches `rip - 1` against the breakpoint table) into the monitor instead of the panic path; added the `dbg` shell command and appended it to `help`.
+- `tools/build_os.py`: added Boot 8 (the `dbg` round over COM1) and the `interactive_debugger` check.
+- **Deviation (recorded)**: the debugger grew the PE64 kernel from 62976 to 80896 bytes, exceeding the 128-sector (64 KiB) MBR load window and causing a `#GP` triple-fault reset. On the owner's direction the fixed sector-count cap was removed entirely rather than widened again: `boot/mbr.ttm` now reads the kernel by a sector count patched into the boot sector at offset `0x1FC` (`kernel_sectors`), `tools/build_os.py` writes that count from the kernel's actual byte size, and ADR-0002 was bumped to 0.4 — outside the card whitelist, but the owner explicitly asked not to limit the kernel size.
+- `tools/golden-images.sha256`: floppy hash `d53206f1…` -> `a30ed59e…` (kernel bytes changed, then the MBR sector count was made dynamic); root image unchanged.
+- Synced `requirements.md` (FR-12 Implemented), `traceability.md`, `high-level-design.md` §1/§3/§6/§14, `testing.md` §3, `security-privacy.md` §5, `plan/roadmap.md` (P5.2 done), `development-status.md`, the `.ai` card/index and the session handoff.
+
+**Verification**: TDD red phase — Boot 8 plus the `interactive_debugger` check with a seeded wrong marker failed before the kernel change (per the card's plan). Green phase — `python tools/build_os.py --check-golden` reported `17 passed, 0 failed` (exit 0), including `interactive_debugger` and `golden_image`; the default flow is `16 passed, 0 failed` (1 build + 1 `persist_disk` + 14 boot) and `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run. Document gates re-run green.

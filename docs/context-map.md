@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 10 KB / 79 lines
+### `docs/development-status.md` — 10 KB / 78 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P5.1 FAT32 overwrite done (TC-010 / ADR-0010); P6.1 persistent interactive root disk done (TC-012 / ADR-0012); P5.2 interactive debugger confirmed, pending implementation (TC-011 / ADR-0011)` | 16 | 3.8 |
-| `## Status highlights` | 36 | 1.9 |
-| `## Next steps (recommended order)` | 45 | 0.7 |
-| `## Open items and known issues` | 52 | 1.6 |
-| `## Key numbers (measured 2026-12-19)` | 62 | 0.7 |
-| `## Document map and maintenance` | 74 | 0.3 |
+| `## Current phase: P5 done — FAT32 overwrite (TC-010 / ADR-0010) and interactive debugger monitor (TC-011 / ADR-0011); P6.1 persistent interactive root disk done (TC-012 / ADR-0012)` | 16 | 4.3 |
+| `## Status highlights` | 36 | 2.0 |
+| `## Next steps (recommended order)` | 45 | 0.4 |
+| `## Open items and known issues` | 51 | 1.5 |
+| `## Key numbers (measured 2026-12-19)` | 61 | 0.6 |
+| `## Document map and maintenance` | 73 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -76,36 +76,37 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 43 | 0.3 |
 | `## 4. Rules` | 51 | 0.4 |
 
-### `docs/high-level-design.md` — 12 KB / 141 lines
+### `docs/high-level-design.md` — 14 KB / 154 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Layers` | 16 | 1.2 |
-| `## 2. Boot chain` | 29 | 1.0 |
-| `## 3. Kernel contract (INV-07)` | 39 | 1.1 |
-| `## 4. Console driver` | 49 | 0.3 |
-| `## 5. Build pipeline` | 57 | 1.1 |
-| `## 6. Module duties` | 73 | 0.7 |
-| `## 7. Host build (Windows-first)` | 85 | 0.3 |
-| `## 8. Decided by ADR-0002` | 89 | 0.5 |
-| `## 9. Decided by ADR-0006` | 97 | 0.7 |
-| `## 10. Decided by ADR-0008` | 108 | 0.9 |
-| `## 11. Decided by ADR-0009` | 117 | 1.0 |
-| `## 12. Decided by ADR-0010` | 126 | 1.1 |
-| `## 13. Decided by ADR-0012` | 134 | 1.3 |
+| `## 1. Layers` | 16 | 1.5 |
+| `## 2. Boot chain` | 30 | 1.0 |
+| `## 3. Kernel contract (INV-07)` | 40 | 1.3 |
+| `## 4. Console driver` | 51 | 0.3 |
+| `## 5. Build pipeline` | 59 | 1.1 |
+| `## 6. Module duties` | 75 | 0.9 |
+| `## 7. Host build (Windows-first)` | 88 | 0.3 |
+| `## 8. Decided by ADR-0002` | 92 | 0.5 |
+| `## 9. Decided by ADR-0006` | 100 | 0.7 |
+| `## 10. Decided by ADR-0008` | 111 | 0.9 |
+| `## 11. Decided by ADR-0009` | 120 | 1.0 |
+| `## 12. Decided by ADR-0010` | 129 | 1.1 |
+| `## 13. Decided by ADR-0012` | 137 | 1.3 |
+| `## 14. Decided by ADR-0011` | 145 | 1.6 |
 
-### `docs/testing.md` — 6 KB / 83 lines
+### `docs/testing.md` — 7 KB / 84 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 2.9 |
-| `## 4. External dependencies` | 61 | 0.3 |
-| `## 5. Golden policy` | 65 | 0.4 |
-| `## 6. Test data` | 69 | 0.1 |
-| `## 7. Forbidden practices` | 73 | 0.2 |
-| `## 8. Reporting` | 80 | 0.2 |
+| `## 3. Tests` | 47 | 3.4 |
+| `## 4. External dependencies` | 62 | 0.3 |
+| `## 5. Golden policy` | 66 | 0.4 |
+| `## 6. Test data` | 70 | 0.1 |
+| `## 7. Forbidden practices` | 74 | 0.2 |
+| `## 8. Reporting` | 81 | 0.2 |
 
 ### `docs/operations.md` — 5 KB / 81 lines
 
@@ -126,13 +127,13 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 2. Threat model` | 27 | 1.1 |
 | `## 3. Resource limits` | 37 | 0.3 |
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
-| `## 5. Known gaps` | 48 | 0.3 |
+| `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 4 KB / 39 lines
+### `docs/traceability.md` — 5 KB / 39 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 36 | 0.8 |
+| `## Gaps` | 36 | 1.1 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -166,7 +167,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 2. Phase P2 — First bootable kernel (complete)` | 26 | 1.1 |
 | `## 3. Phase P3 — Hardening (complete; cross-host byte-identity deferred)` | 39 | 1.7 |
 | `## 4. Phase P4 — Filesystem (complete)` | 56 | 1.4 |
-| `## 5. Phase P5 — FAT32 overwrite (done) and interactive debugger (planned)` | 69 | 1.5 |
+| `## 5. Phase P5 — FAT32 overwrite and interactive debugger (done)` | 69 | 1.5 |
 | `## 6. Phase P6 — Persistent interactive root disk (complete)` | 80 | 1.0 |
 | `## 7. Sequencing rules` | 90 | 0.5 |
 

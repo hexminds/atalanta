@@ -21,6 +21,7 @@ global isr_spurious_addr
 global isr_exc_stub_table_addr
 global read_cr2
 global trigger_ud
+global trigger_int3
 global invlpg_addr
 
 extern kbd_irq_handler
@@ -307,6 +308,12 @@ read_cr2:
 // void trigger_ud(void) -- executes ud2 to raise #UD (vec 6); never returns
 trigger_ud:
     ud2
+    ret
+
+// void trigger_int3(void) -- executes int3 to raise #BP (vec 3); the saved RIP
+// points at the following `ret`, so `continue` resumes the shell after the int3.
+trigger_int3:
+    int3
     ret
 
 // void invlpg_addr(u64 addr) -- invalidate TLB entry for linear address in RCX

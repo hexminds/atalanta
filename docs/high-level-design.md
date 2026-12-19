@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.11
+version: 0.12
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -23,6 +23,7 @@ source_of_truth: true
 | Block device driver | ATA PIO LBA28 read of 512-byte sectors from the ATA primary master, polled with a bounded timeout; errors panic with stable codes. | `kernel/kernel.mtm` (Matum) |
 | FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create a new single-cluster file and overwrite an existing single-cluster 8.3 file in place (ADR-0008, ADR-0010). | `kernel/kernel.mtm` (Matum) |
 | VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates or overwrites a single-cluster file. | `kernel/kernel.mtm` (Matum) |
+| Debugger monitor | Interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with a fixed `DEBUG stop=<reason> rip=0x<hex>` / `dbg> ` contract; reads/writes identity-mapped memory and drives software breakpoints and single-step (ADR-0011). | `kernel/kernel.mtm` (Matum) |
 
 Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
 
@@ -45,6 +46,7 @@ The boot medium (floppy) and the data medium (FAT32 disk) are separate; the exac
 | Panic | A fatal fault stops the machine and prints the ADR-0004 protocol over COM1: a `PANIC code=<vec> desc=<name>` line, the 15 GPRs, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`; the source location is `RIP` for now (INV-06). Storage errors reuse the same protocol with stable codes (`0x80` ATA, `0x81` FAT32), and runtime guard violations reuse it with stable code `0x90` (ADR-0009). |
 | Console | The kernel owns the VGA text console; only the console driver writes video memory. |
 | Root disk | The FAT32 data disk (ATA primary master) is mounted once at `/`; `/` is a naming convention, not POSIX — no inodes, permissions, symlinks or multi-mount. |
+| Debugger | A debugger stop (`dbg` via `int3`, `#BP`, or `#DB` single-step) prints `DEBUG stop=<entry\|bp\|step> rip=0x<hex>` then `dbg> `; commands reply `OK` or `ERR <reason>`; the monitor never panics the machine (ADR-0011). |
 
 ## 4. Console driver
 
@@ -81,6 +83,7 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
 | FAT32 driver | Volume parse, file reads, single-cluster creation and in-place single-cluster overwrite; owns no path policy. |
 | VFS | The single `/` mount, 8.3 path resolution and create-or-overwrite of a single-cluster file; owns no on-disk format. |
+| Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 
 ## 7. Host build (Windows-first)
 
@@ -135,6 +138,16 @@ The full decision is in [`adr/0010-fat32-overwrite.md`](adr/0010-fat32-overwrite
 
 - Launcher: `tools/build_os.py --run-gui --persist` keeps the FAT32 root disk at `<out_dir>/atalanta-persist-root.img` (`out_dir` = `--out DIR` or `dist/`); the first persistent launch creates it from the deterministic root template, later launches reuse it untouched after a size check against the template (mismatch prints `[error] ... delete it to reformat` and exits 2), and Bochs exit never deletes it. Without `--persist` the existing per-launch copy behavior is unchanged; `--persist` without `--run-gui` exits 2.
 - Helpers: `prepare_gui_disks` / `cleanup_gui_disks` in `tools/build_os.py` own the disk lifecycle; the boot floppy stays a per-launch copy because it carries the freshly built kernel; `run.bat` passes `--run-gui --persist` so the one-click launcher keeps files across runs; deleting `atalanta-persist-root.img` is the reformat action; concurrent instances rely on Bochs's exclusive lock (BUG-001).
-- Verification: the non-Bochs `persist_disk` check runs in the default build flow (15 checks default, 16 with `--check-golden`, 3 with `--build-only --check-golden`); golden image hashes are unchanged because runtime state never touches build outputs.
+- Verification: the non-Bochs `persist_disk` check runs in the default build flow (16 checks default, 17 with `--check-golden`, 3 with `--build-only --check-golden`); golden image hashes are unchanged because runtime state never touches build outputs.
 
 The full decision is in [`adr/0012-persistent-root-disk.md`](adr/0012-persistent-root-disk.md).
+
+## 14. Decided by ADR-0011
+
+- Debugger monitor: a polled COM1 command loop entered on a debugger stop — the shell `dbg` command (via `trigger_int3`), `#BP` (vector 3) or `#DB` (vector 1, single-step) — prints `DEBUG stop=<entry|bp|step> rip=0x<hex>` then `dbg> `; commands reply `OK` or `ERR <reason>` and `halt` stops the machine with `System halted.`.
+- Trap-frame stops: `isr_dispatch` branches vectors 1 and 3 into the monitor instead of the panic path, leaving all other vectors unchanged (INV-06); `#BP` matches `rip - 1` against an 8-entry software-breakpoint table, restores the saved byte and rewinds `rip`; `#DB` clears TF before stopping.
+- Commands: `regs`, `x`/`w` (memory read/write range-checked to the 16 MiB identity map `[0x00000000, 0x01000000)`), `bp`/`bc`/`bl` (set/clear/list software breakpoints), `si` (set TF and resume), `c` (continue, re-patching active breakpoints and single-stepping over one at the stop address) and `help`.
+- Non-goals: no register writes, no port I/O commands, no symbol table, no hardware breakpoints (DR0–DR3) and no stop-on-panic (ADR-0011 §4).
+- Boot-contract consequence: the debugger grows the PE64 kernel image past the previous fixed MBR load window, so the fixed sector-count cap is removed entirely — the MBR now loads the kernel by a sector count patched into the boot sector from the kernel's actual size (ADR-0002 revision 0.4); the only remaining bounds are physical (the floppy kernel area LBA 5..2879 and the raw load region `0x10000`..`0x90000`).
+
+The full decision is in [`adr/0011-interactive-debugger.md`](adr/0011-interactive-debugger.md).

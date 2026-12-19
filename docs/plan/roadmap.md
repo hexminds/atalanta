@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.13
+version: 0.14
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
@@ -66,24 +66,24 @@ Implemented per ADR-0006 (read) and ADR-0008 (minimal single-cluster write), whi
 
 Exit criteria for P4: requirements, design, the ADR, tests and documentation are all updated in the same batch; the two-image build is deterministic (INV-08); and the boot smoke test passes under Bochs. All are met.
 
-## 5. Phase P5 — FAT32 overwrite (done) and interactive debugger (planned)
+## 5. Phase P5 — FAT32 overwrite and interactive debugger (done)
 
-P5.1 is implemented per ADR-0010 (TC-010); P5.2 is planned per ADR-0011 (Accepted) with card TC-011 (`Confirmed`, implementation pending). Out of P5 scope and still deferred: delete, append (`>>`), long file names, subdirectories, writable multi-cluster files and the `|` pipeline.
+P5.1 is implemented per ADR-0010 (TC-010); P5.2 is implemented per ADR-0011 (TC-011). Out of P5 scope and still deferred: delete, append (`>>`), long file names, subdirectories, writable multi-cluster files and the `|` pipeline.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
 | P5.1 | FAT32 in-place overwrite through `>` redirection (TC-010 / ADR-0010) — Done: create-or-overwrite for single-cluster 8.3 files, stable failure messages, two-cluster `BIG.TXT` fixture | L2 | Overwriting an existing single-cluster file via `echo <text> > /NAME` prints `write ok`, `cat` returns the new content and the entry appears once; a multi-cluster target is rejected with `write: file too large` without changing its bytes (`fat32_overwrite` check) |
-| P5.2 | Interactive debugger monitor over COM1 (TC-011 / ADR-0011): `dbg` stop hook, `#BP`/`#DB` stops, registers/memory/software breakpoints/single-step/continue | L2 | The boot smoke test enters the monitor via `dbg`, asserts `DEBUG stop=entry`/`stop=bp`/`stop=step`, a memory write/read round-trip, breakpoint list/clear and return to the shell (`interactive_debugger` check), with the 12 existing boot checks unchanged |
+| P5.2 | Interactive debugger monitor over COM1 (TC-011 / ADR-0011) — Done: `dbg` stop hook, `#BP`/`#DB` stops, registers/memory/software breakpoints/single-step/continue | L2 | The boot smoke test enters the monitor via `dbg`, asserts `DEBUG stop=entry`/`stop=bp`/`stop=step`, a memory write/read round-trip, breakpoint list/clear and return to the shell (`interactive_debugger` check), with the existing boot checks unchanged |
 
-Exit criteria for P5: requirements, design, ADRs, tests and documentation are all updated in the same batch; the two-image build stays deterministic (INV-08) with `tools/golden-images.sha256` regenerated; and the boot smoke test passes under Bochs.
+Exit criteria for P5: requirements, design, ADRs, tests and documentation are all updated in the same batch; the two-image build stays deterministic (INV-08) with `tools/golden-images.sha256` regenerated; and the boot smoke test passes under Bochs. All are met.
 
 ## 6. Phase P6 — Persistent interactive root disk (complete)
 
-P6.1 landed ahead of P5.2 per ADR-0012 (TC-012) so interactive `run.bat` / `--run-gui --persist` sessions keep their FAT32 files across launches; P5.2 (TC-011 / ADR-0011) remains `Confirmed`, implementation pending.
+P6.1 landed ahead of P5.2 per ADR-0012 (TC-012) so interactive `run.bat` / `--run-gui --persist` sessions keep their FAT32 files across launches; P5.2 (TC-011 / ADR-0011) is now done.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P6.1 | Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012) — Done: `--run-gui --persist` creates/reuses/keeps `<out_dir>/atalanta-persist-root.img`, `run.bat` enables it, `persist_disk` build check | L2 | `python tools/build_os.py --check-golden` reports `[PASS] persist_disk` with 16 passed / 0 failed; a non-persistent launch still removes both per-launch copies; golden image hashes are unchanged (`persist_disk` also passes under `--build-only --check-golden`, 3 passed / 0 failed) |
+| P6.1 | Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012) — Done: `--run-gui --persist` creates/reuses/keeps `<out_dir>/atalanta-persist-root.img`, `run.bat` enables it, `persist_disk` build check | L2 | `python tools/build_os.py --check-golden` reports `[PASS] persist_disk` with 17 passed / 0 failed; a non-persistent launch still removes both per-launch copies; golden image hashes are unchanged (`persist_disk` also passes under `--build-only --check-golden`, 3 passed / 0 failed) |
 
 Exit criteria for P6: FR-13, the design documents, ADR-0012, the `persist_disk` check and the documentation are updated in the same batch; golden hashes are unchanged. All are met.
 

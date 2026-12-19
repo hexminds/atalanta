@@ -2,7 +2,7 @@
 card_id: TC-011
 title: Interactive debugger monitor over COM1 (breakpoints, single-step, memory)
 level: L2
-status: Confirmed
+status: Done
 owner: funnyddq
 created: 2026-12-19
 related_adr: [ADR-0011]
@@ -68,22 +68,26 @@ L2. The change adds a user-visible debugging interface and new console output co
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied (kernel logic: failing test first + boot smoke + console contract)
-- [ ] Generated artifacts regenerated and checked (golden manifest floppy hash; `.ai` indexes; context map)
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied (kernel logic: failing test first + boot smoke + console contract)
+- [x] Generated artifacts regenerated and checked (golden manifest floppy hash; `.ai` indexes; context map)
+- [x] Controlled documents bumped once
+- [ ] Commit message carries a type prefix and an anchor (pending owner authorization to commit)
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] `docs/requirements.md` (`FR-12`), `docs/traceability.md` (`FR-12`)
-- [ ] `docs/high-level-design.md` §1/§3/§6 + ADR-0011 decision section
-- [ ] `docs/glossary.md` (Debugger monitor, Debugger stop, Breakpoint, Single-step), `docs/testing.md` §3, `docs/security-privacy.md` §5
-- [ ] `docs/plan/roadmap.md` (P5.2 done), `docs/development-status.md`, `docs/development-log.md`
-- [ ] `docs/adr/0011-interactive-debugger.md` (Accepted), `docs/adr/README.md`; `.ai` task card + indexes; handoff
+- [x] `docs/requirements.md` (`FR-12`), `docs/traceability.md` (`FR-12`)
+- [x] `docs/high-level-design.md` §1/§3/§6 + ADR-0011 decision section
+- [x] `docs/glossary.md` (Debugger monitor, Debugger stop, Breakpoint, Single-step), `docs/testing.md` §3, `docs/security-privacy.md` §5
+- [x] `docs/plan/roadmap.md` (P5.2 done), `docs/development-status.md`, `docs/development-log.md`
+- [x] `docs/adr/0011-interactive-debugger.md` (Accepted), `docs/adr/README.md`; `.ai` task card + indexes; handoff
 
 ## Actual Changes / Deviations (fill in when done)
 
-Confirmed on 2026-12-19; not started yet (P5.2 runs after P5.1 / TC-010). No kernel, tool or test code has been changed for TC-011.
+Implemented per the design proposal. `kernel/isr.ttm` gained `trigger_int3`; `kernel/kernel.mtm` gained the debugger globals, the COM1 monitor loop with `regs`/`x`/`w`/`bp`/`bc`/`bl`/`si`/`c`/`help`/`halt`, the `#DB`/`#BP` branches in `isr_dispatch`, and the `dbg` shell command; `tools/build_os.py` gained Boot 8 and the `interactive_debugger` check; the floppy golden hash was regenerated (`d53206f1…` -> `a30ed59e…`).
+
+**Deviation (recorded)**: the debugger grew the PE64 kernel from 62976 to 80896 bytes, exceeding the 128-sector (64 KiB) MBR load window and causing a `#GP` triple-fault reset. On the owner's direction the fixed sector-count cap was removed entirely rather than widened: `boot/mbr.ttm` now reads the kernel by a sector count patched into the boot sector at offset `0x1FC` (`kernel_sectors`), `tools/build_os.py` writes that count from the kernel's actual byte size, and ADR-0002 was bumped to 0.4. This touched files outside the card whitelist (`boot/mbr.ttm`, `docs/adr/0002-first-kernel-boot-contract.md`) and is recorded as a deviation (the owner explicitly asked not to limit the kernel size).
+
+**Verification**: red phase — Boot 8 + `interactive_debugger` with a seeded wrong marker failed before the kernel change. Green phase — `python tools/build_os.py --check-golden` reported `17 passed, 0 failed` (1 build + 1 `persist_disk` + 14 boot + `golden_image`), including `interactive_debugger`; the default flow is `16 passed, 0 failed` and `--build-only --check-golden` stays `3 passed, 0 failed`. The floppy hash reproduces across a second `--build-only` run.

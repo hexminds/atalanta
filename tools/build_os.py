@@ -210,15 +210,21 @@ def build(tmp: Path) -> bool:
 def pack_floppy(tmp: Path, mbr_bin, ldr_bin, krn_exe, name: str = "atalanta-floppy.img") -> Path:
     """Pack a 1.44 MiB boot floppy image (C=80, H=2, S=18, 2880 sectors).
 
-    Sector layout is unchanged: LBA 0 = MBR, LBA 1..4 = loader, LBA 5..132 =
-    kernel PE64 (128 sectors = 64 KiB, enough for the current ~48 KiB kernel).
+    Sector layout is unchanged: LBA 0 = MBR, LBA 1..4 = loader, LBA 5.. = kernel
+    PE64. The MBR loads the kernel by the sector count patched here at offset
+    0x1FC (2 bytes, little-endian), so the kernel is never capped by a fixed
+    sector count — the only bounds are the floppy kernel area and the raw-image
+    load region (0x10000..0x90000).
     """
     with open(mbr_bin, "rb") as f:
-        mbr_bytes = f.read()
+        mbr_bytes = bytearray(f.read())
     with open(ldr_bin, "rb") as f:
         ldr_bytes = f.read()
     with open(krn_exe, "rb") as f:
         krn_bytes = f.read()
+
+    kernel_sectors = (len(krn_bytes) + 511) // 512
+    mbr_bytes[0x1FC:0x1FE] = kernel_sectors.to_bytes(2, "little")
 
     img_size = 80 * 2 * 18 * 512
     img = bytearray(img_size)
@@ -752,6 +758,36 @@ def main() -> int:
         check("sanity_guard",
               "PANIC code=144 desc=santest" in serial_guard,
               f"serial={serial_guard[:300]!r}")
+
+        # Boot 8: interactive COM1 debugger monitor (ADR-0011 / FR-12).
+        os_dbg = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_dbg.img")
+        serial_dbg, _, _ = boot_and_drive(tmp, os_dbg, root_img, [
+            (b"dbg\n", "DEBUG stop=entry", 3.0),
+            (b"regs\n", "rflags=0x", 3.0),
+            (b"bogus\n", "ERR unknown", 3.0),
+            (b"x 0x1000000 1\n", "ERR range", 3.0),
+            (b"w 0x9000 41 42 43 44\n", "OK", 3.0),
+            (b"x 0x9000 4\n", "41 42 43 44", 3.0),
+            (b"bp\n", "OK", 3.0),
+            (b"c\n", "DEBUG stop=bp", 3.0),
+            (b"bl\n", "OK", 3.0),
+            (b"bc\n", "OK", 3.0),
+            (b"si\n", "DEBUG stop=step", 3.0),
+            (b"c\n", "matum> ", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("interactive_debugger",
+              "DEBUG stop=entry" in serial_dbg
+              and "dbg> " in serial_dbg
+              and "rip=0x" in serial_dbg
+              and "rflags=0x" in serial_dbg
+              and "ERR unknown" in serial_dbg
+              and "ERR range" in serial_dbg
+              and "41 42 43 44" in serial_dbg
+              and "DEBUG stop=bp" in serial_dbg
+              and "DEBUG stop=step" in serial_dbg
+              and "System halted." in serial_dbg,
+              f"serial={serial_dbg[:400]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
