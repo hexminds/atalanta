@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.18
+version: 0.19
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -127,7 +127,17 @@ P10.1 is implemented per ADR-0016 (TC-016). Out of P10 scope and still deferred:
 
 Exit criteria for P10: FR-17, the design documents, ADR-0016, the `fat32_subdir` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 11. Sequencing rules
+## 11. Phase P11 — FAT32 long file names (done)
+
+P11.1 is implemented per ADR-0017 (TC-017). Out of P11 scope and still deferred: the `|` pipeline.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P11.1 | FAT32 VFAT long file names through `ls`/`cat`/`rm`/`>`/`>>`/`mkdir`/`rmdir` (TC-017 / ADR-0017) — long names stored as UTF-8 in the kernel and UTF-16LE on disk, a generated 8.3 short alias with a checksum, and an LFN-aware delete that frees the LFN entries together with the short entry; `tools/fat32_format.py` seeds a long-named fixture so the read path is verified against a reference implementation | L2 | The boot smoke test lists `LongFileName.TXT` (`ls /`), reads it by its long name and its alias (`cat /LongFileName.TXT` and `cat /LONGFI~1.TXT` both return `This is a long file name.`), creates a long-named file (`echo lfn-write > /MyLongFile.TXT` prints `write ok`), reads it back through both names, and deletes both files (`rm` -> `rm ok`, then `cat: file not found`); the `fat32_lfn_read`/`fat32_lfn_write`/`fat32_lfn_delete` checks pass and the existing boot checks stay unchanged |
+
+Exit criteria for P11: FR-18, the design documents, ADR-0017, the three `fat32_lfn_*` checks and the documentation are updated in the same batch; both golden hashes are regenerated (the kernel changed and the root image gained the long-named fixture). All are met.
+
+## 12. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

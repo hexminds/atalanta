@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.19
+version: 0.20
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -262,3 +262,15 @@ source_of_truth: true
 - Synced `requirements.md`/`traceability.md` (FR-17 Implemented), `high-level-design.md` §6/§18, `testing.md` §3, `glossary.md` (added `Directory`/`Current directory`/`mkdir`/`cd`/`rmdir`), `plan/roadmap.md` (P10 done), `development-status.md`, the ADR index and the `.ai` card/index.
 
 **Verification**: TDD red phase — `python tools/build_os.py` fails with `[FAIL] fat32_subdir` (the shell answers `Unknown command: mkdir /SUB`) while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `20 passed, 0 failed` (1 build + 1 `persist_disk` + 18 boot); `python tools/build_os.py --check-golden` reports `21 passed, 0 failed` including `fat32_subdir` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run; the root hash is unchanged. Document gates re-run green.
+
+## 2026-12-20 — FAT32 VFAT long file names (TC-017 / ADR-0017)
+
+**Scope**: add VFAT long-file-name read/write/delete with UTF-8 names in the kernel, UTF-16LE on disk, case-sensitive matching and a generated 8.3 short alias per ADR-0017 / FR-18; the `|` pipeline stays deferred.
+
+- `kernel/kernel.mtm`: added LFN read (assembling the `0x0F` entries preceding each short entry — sequence byte with bit `0x40` marking the last entry stored first, 13 UTF-16LE code units per entry and the checksum at offset 13 — and accepting the assembled name only when its checksum matches the following short entry, else falling back to 8.3), LFN write (`>`/`>>`/`mkdir` write the LFN entries, a generated short alias and the checksum), UTF-8 <-> UTF-16LE conversion at the directory-entry boundary, case-sensitive byte-wise long-name matching, and an LFN-aware delete that frees the preceding LFN entries together with the short entry; `fat32_find_free_dir_entry` locates N+1 contiguous free entries (N LFN + 1 short). A name that already fits 8.3 is written as before (short entry only).
+- `tools/fat32_format.py`: seeded the long-named fixture `LongFileName.TXT` (alias `LONGFI~1.TXT`) using the same alias/checksum rules as the kernel, so the read path is verified against a reference implementation.
+- `tools/build_os.py`: added Boot 9 and the `fat32_lfn_read`/`fat32_lfn_write`/`fat32_lfn_delete` checks (list the long name, read it via both the long name and the 8.3 alias, create a long-named file at runtime, read it back via both names, then delete both files).
+- `tools/golden-images.sha256`: floppy hash `d5e25e1a…` -> `4ba91dd0…` (kernel bytes changed); root hash `9c99c1af…` -> `1bde180c…` (long-named fixture added).
+- Synced `requirements.md`/`traceability.md` (FR-18 Implemented), `high-level-design.md` §6/§19, `testing.md` §3, `glossary.md` (added `LFN`/`UTF-16LE`/`short alias`), `plan/roadmap.md` (P11 done), `development-status.md`, the ADR index and the `.ai` card/index.
+
+**Verification**: TDD red phase — the three `fat32_lfn_*` checks against the pre-kernel-change build fail while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `23 passed, 0 failed` (1 build + 1 `persist_disk` + 21 boot); `python tools/build_os.py --check-golden` reports `24 passed, 0 failed` including `fat32_lfn_read`/`fat32_lfn_write`/`fat32_lfn_delete` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.

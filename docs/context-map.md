@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 13 KB / 83 lines
+### `docs/development-status.md` — 14 KB / 84 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P10 done — FAT32 subdirectories (TC-016 / ADR-0016)` | 16 | 6.4 |
-| `## Status highlights` | 40 | 2.3 |
-| `## Next steps (recommended order)` | 49 | 0.5 |
-| `## Open items and known issues` | 56 | 1.9 |
-| `## Key numbers (measured 2026-12-20)` | 66 | 0.6 |
-| `## Document map and maintenance` | 78 | 0.3 |
+| `## Current phase: P11 done — FAT32 VFAT long file names (TC-017 / ADR-0017)` | 16 | 7.2 |
+| `## Status highlights` | 41 | 2.5 |
+| `## Next steps (recommended order)` | 50 | 0.5 |
+| `## Open items and known issues` | 57 | 2.0 |
+| `## Key numbers (measured 2026-12-20)` | 67 | 0.6 |
+| `## Document map and maintenance` | 79 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,16 +67,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 10 KB / 61 lines
+### `docs/requirements.md` — 11 KB / 62 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 8.1 |
-| `## 2. Non-functional requirements` | 38 | 0.8 |
-| `## 3. Users` | 47 | 0.3 |
-| `## 4. Rules` | 55 | 0.4 |
+| `## 1. Functional requirements` | 16 | 9.1 |
+| `## 2. Non-functional requirements` | 39 | 0.8 |
+| `## 3. Users` | 48 | 0.3 |
+| `## 4. Rules` | 56 | 0.4 |
 
-### `docs/high-level-design.md` — 22 KB / 191 lines
+### `docs/high-level-design.md` — 24 KB / 203 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Kernel contract (INV-07)` | 40 | 1.3 |
 | `## 4. Console driver` | 51 | 0.3 |
 | `## 5. Build pipeline` | 59 | 1.1 |
-| `## 6. Module duties` | 75 | 1.2 |
+| `## 6. Module duties` | 75 | 1.3 |
 | `## 7. Host build (Windows-first)` | 88 | 0.3 |
 | `## 8. Decided by ADR-0002` | 92 | 0.5 |
 | `## 9. Decided by ADR-0006` | 100 | 0.7 |
@@ -98,14 +98,15 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 16. Decided by ADR-0014` | 164 | 1.6 |
 | `## 17. Decided by ADR-0015` | 173 | 2.3 |
 | `## 18. Decided by ADR-0016` | 182 | 1.7 |
+| `## 19. Decided by ADR-0017` | 192 | 2.0 |
 
-### `docs/testing.md` — 8 KB / 84 lines
+### `docs/testing.md` — 9 KB / 84 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 5.0 |
+| `## 3. Tests` | 47 | 5.7 |
 | `## 4. External dependencies` | 62 | 0.3 |
 | `## 5. Golden policy` | 66 | 0.4 |
 | `## 6. Test data` | 70 | 0.1 |
@@ -133,11 +134,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 6 KB / 43 lines
+### `docs/traceability.md` — 7 KB / 44 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 40 | 1.4 |
+| `## Gaps` | 41 | 1.7 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -163,7 +164,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 14 KB / 137 lines
+### `docs/plan/roadmap.md` — 15 KB / 147 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -177,7 +178,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 8. Phase P8 — FAT32 delete (`rm`) (done)` | 100 | 1.3 |
 | `## 9. Phase P9 — Writable multi-cluster files (done)` | 110 | 1.4 |
 | `## 10. Phase P10 — FAT32 subdirectories (done)` | 120 | 1.6 |
-| `## 11. Sequencing rules` | 130 | 0.5 |
+| `## 11. Phase P11 — FAT32 long file names (done)` | 130 | 1.4 |
+| `## 12. Sequencing rules` | 140 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

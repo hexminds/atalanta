@@ -2,7 +2,7 @@
 title: FAT32 long file names (VFAT LFN) with UTF-8 names and short-name aliases
 adr_id: ADR-0017
 version: 0.1
-status: Proposed
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
 deciders: funnyddq
