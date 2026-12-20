@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 14 KB / 85 lines
+### `docs/development-status.md` — 14 KB / 84 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P12 planned — shell `\|` pipeline (TC-018 / ADR-0018)` | 16 | 7.3 |
-| `## Status highlights` | 42 | 2.5 |
-| `## Next steps (recommended order)` | 51 | 0.6 |
-| `## Open items and known issues` | 58 | 1.5 |
-| `## Key numbers (measured 2026-12-20)` | 68 | 0.7 |
-| `## Document map and maintenance` | 80 | 0.3 |
+| `## Current phase: P12 complete — shell `\|` pipeline (TC-018 / ADR-0018)` | 16 | 7.9 |
+| `## Status highlights` | 42 | 2.6 |
+| `## Next steps (recommended order)` | 51 | 0.5 |
+| `## Open items and known issues` | 57 | 1.5 |
+| `## Key numbers (measured 2026-12-21)` | 67 | 0.6 |
+| `## Document map and maintenance` | 79 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 49 | 0.3 |
 | `## 4. Rules` | 57 | 0.4 |
 
-### `docs/high-level-design.md` — 24 KB / 203 lines
+### `docs/high-level-design.md` — 25 KB / 213 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -99,19 +99,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 17. Decided by ADR-0015` | 173 | 2.3 |
 | `## 18. Decided by ADR-0016` | 182 | 1.7 |
 | `## 19. Decided by ADR-0017` | 192 | 2.0 |
+| `## 20. Decided by ADR-0018` | 204 | 1.4 |
 
-### `docs/testing.md` — 9 KB / 84 lines
+### `docs/testing.md` — 10 KB / 85 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 5.7 |
-| `## 4. External dependencies` | 62 | 0.3 |
-| `## 5. Golden policy` | 66 | 0.4 |
-| `## 6. Test data` | 70 | 0.1 |
-| `## 7. Forbidden practices` | 74 | 0.2 |
-| `## 8. Reporting` | 81 | 0.2 |
+| `## 3. Tests` | 47 | 6.3 |
+| `## 4. External dependencies` | 63 | 0.3 |
+| `## 5. Golden policy` | 67 | 0.4 |
+| `## 6. Test data` | 71 | 0.1 |
+| `## 7. Forbidden practices` | 75 | 0.2 |
+| `## 8. Reporting` | 82 | 0.2 |
 
 ### `docs/operations.md` — 5 KB / 81 lines
 
@@ -138,7 +139,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 42 | 1.6 |
+| `## Gaps` | 42 | 1.7 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -179,7 +180,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 9. Phase P9 — Writable multi-cluster files (done)` | 110 | 1.4 |
 | `## 10. Phase P10 — FAT32 subdirectories (done)` | 120 | 1.6 |
 | `## 11. Phase P11 — FAT32 long file names (done)` | 130 | 1.4 |
-| `## 12. Phase P12 — Shell `\|` pipeline (planned)` | 140 | 1.3 |
+| `## 12. Phase P12 — Shell `\|` pipeline (done)` | 140 | 1.2 |
 | `## 13. Sequencing rules` | 150 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines

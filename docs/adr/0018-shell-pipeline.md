@@ -2,7 +2,7 @@
 title: Shell `|` pipeline (single-stage stdout-to-stdin)
 adr_id: ADR-0018
 version: 0.1
-status: Proposed
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
 deciders: funnyddq

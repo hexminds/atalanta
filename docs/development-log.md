@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.21
+version: 0.22
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-21
 category: overview
 source_of_truth: true
 ---
@@ -283,3 +283,14 @@ source_of_truth: true
 - Added FR-19 (`Not started`) with its traceability row, the P12 phase to `roadmap.md`, glossary terms (`pipe`/`stdin`), and regenerated the `.ai` indexes and `context-map.md`.
 
 **Verification**: planning batch (documentation only; no kernel, tool or test change): `check_docs.py --selftest`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `gen_context_map.py --check` all green; build and boot smoke test not re-run (no code or test changed).
+
+## 2026-12-21 — P12 implementation: shell `|` pipeline (ADR-0018 / TC-018)
+
+**Scope**: implement P12 — a single-stage `|` operator that feeds one command's captured stdout to a second command's stdin, with bare `cat` as the sole stdin consumer (ADR-0018 §2).
+
+- `kernel/kernel.mtm`: `shell_exec` now scans the trimmed line for `|` (124) and `>` (62); both present or more than one `|` prints `pipeline: unsupported`, an empty side prints `pipeline: missing command`; otherwise the `|` splits the line, the left command runs with `g_capture = 1`, its `g_capture_buf` is promoted to stdin via the new `g_stdin_active`/`g_stdin_len` globals (single-buffer reuse), the right command runs with `g_capture = 0`, and `g_stdin_active` is reset after. `cmd_cat` with no path echoes `g_capture_buf[0..g_stdin_len)` when `g_stdin_active != 0` and keeps printing `cat: missing path` otherwise.
+- `tools/build_os.py`: added Boot 10 (the pipeline round) and the `shell_pipeline` check — `echo hello | cat` prints `hello`, `emit 5000 | cat` prints the pattern, `ls / | cat` prints the root listing, bare `cat` prints `cat: missing path`, chained `echo a | cat | cat` and mixed `echo a | cat > /P.TXT` print `pipeline: unsupported` (twice), `| cat` and `echo a |` print `pipeline: missing command` (twice).
+- `tools/golden-images.sha256`: regenerated the floppy hash only (`4ba91dd0…` -> `ab805215…`); the root hash is unchanged (no new fixture).
+- Moved `FR-19` to `Implemented` and `ADR-0018` to `Accepted`, updated the design/testing/roadmap/status/log documents, and marked `TC-018` Done.
+
+**Verification**: TDD red phase — the `shell_pipeline` check against the pre-kernel-change build fails while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `24 passed, 0 failed` (1 build + 1 `persist_disk` + 22 boot); `python tools/build_os.py --check-golden` reports `25 passed, 0 failed` including `shell_pipeline` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.

@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.20
+version: 0.21
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-21
 category: plan
 source_of_truth: true
 ---
@@ -137,9 +137,9 @@ P11.1 is implemented per ADR-0017 (TC-017). Out of P11 scope and still deferred:
 
 Exit criteria for P11: FR-18, the design documents, ADR-0017, the three `fat32_lfn_*` checks and the documentation are updated in the same batch; both golden hashes are regenerated (the kernel changed and the root image gained the long-named fixture). All are met.
 
-## 12. Phase P12 — Shell `|` pipeline (planned)
+## 12. Phase P12 — Shell `|` pipeline (done)
 
-P12.1 is planned per ADR-0018 (TC-018); both are currently `Proposed`/`Draft` and no implementation is authorized until the owner accepts/confirms them. Out of P12 scope and still deferred: chained `|`, `|` composed with `>`/`>>`, and any stdin consumer other than bare `cat`.
+P12.1 is implemented per ADR-0018 (TC-018). Out of P12 scope and still deferred: chained `|`, `|` composed with `>`/`>>`, and any stdin consumer other than bare `cat`.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |

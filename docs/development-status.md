@@ -1,23 +1,22 @@
 ---
 title: Current Development Status
 doc_id: STATUS
-version: 0.23
+version: 0.24
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-21
 category: overview
 source_of_truth: true
 ---
 
 # Current Development Status
 
-> **Snapshot date: 2026-12-20.** This file is a snapshot of current state and is rewritten in full after each batch. History lives in [`development-log.md`](./development-log.md) (append-only; locate with `grep -n '^## '`); navigation is in [`context-map.md`](./context-map.md); the document map is maintained only in [`index.md`](./index.md). **Session-start reading**: `python tools/check_context_budget.py --boot` → all of this file → the latest record under `.ai/sessions/` → `context-map.md` to locate sections → read 1–3 sections.
+> **Snapshot date: 2026-12-21.** This file is a snapshot of current state and is rewritten in full after each batch. History lives in [`development-log.md`](./development-log.md) (append-only; locate with `grep -n '^## '`); navigation is in [`context-map.md`](./context-map.md); the document map is maintained only in [`index.md`](./index.md). **Session-start reading**: `python tools/check_context_budget.py --boot` → all of this file → the latest record under `.ai/sessions/` → `context-map.md` to locate sections → read 1–3 sections.
 
-## Current phase: P12 planned — shell `|` pipeline (TC-018 / ADR-0018)
+## Current phase: P12 complete — shell `|` pipeline (TC-018 / ADR-0018)
 
-- **Completed**: P1 (TC-001 / ADR-0001); P2 boot chain, kernel entry, console and deterministic image (TC-002 / ADR-0002); NFR-04 Windows host CI build + byte-compare (TC-003 / ADR-0003); P3 boot-time panic report protocol (TC-004 / ADR-0004); P3 documentation site (TC-005 / ADR-0005); P4 floppy boot + full-disk FAT32 root at `/` (TC-006 / ADR-0006); P3 Golden image comparison (TC-007 / ADR-0007); P4 shell output redirection + minimal FAT32 write (TC-008 / ADR-0008); P3 runtime guards as sanitizer equivalents (TC-009 / ADR-0009); P5.1 FAT32 in-place overwrite through `>` redirection (TC-010 / ADR-0010); P6.1 persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012); P5.2 interactive debugger monitor over COM1 (TC-011 / ADR-0011); P7.1 FAT32 append through `>>` redirection (TC-013 / ADR-0013); P8.1 FAT32 delete through the `rm` command (TC-014 / ADR-0014); P9.1 writable multi-cluster files through `>`/`>>` (TC-015 / ADR-0015); P10 FAT32 subdirectories through `mkdir`/`cd`/`rmdir` (TC-016 / ADR-0016); P11 FAT32 VFAT long file names through read/write/delete (TC-017 / ADR-0017).
-- **Deferred**: NFR-04 cross-host byte-identity — Linux/macOS hosts wait on the Matum `x64-freestanding` port; compiler-emitted sanitizer instrumentation, stack canary and fuzz targets (ADR-0009 §2.5, roadmap P3).
-- **Planned**: P12 shell `|` pipeline (TC-018 `Draft` / ADR-0018 `Proposed`) — a single-stage `|` operator with bare `cat` as the sole stdin consumer; implementation starts after the owner accepts/confirms them.
+- **Completed**: P1 (TC-001 / ADR-0001); P2 boot chain, kernel entry, console and deterministic image (TC-002 / ADR-0002); NFR-04 Windows host CI build + byte-compare (TC-003 / ADR-0003); P3 boot-time panic report protocol (TC-004 / ADR-0004); P3 documentation site (TC-005 / ADR-0005); P4 floppy boot + full-disk FAT32 root at `/` (TC-006 / ADR-0006); P3 Golden image comparison (TC-007 / ADR-0007); P4 shell output redirection + minimal FAT32 write (TC-008 / ADR-0008); P3 runtime guards as sanitizer equivalents (TC-009 / ADR-0009); P5.1 FAT32 in-place overwrite through `>` redirection (TC-010 / ADR-0010); P6.1 persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012); P5.2 interactive debugger monitor over COM1 (TC-011 / ADR-0011); P7.1 FAT32 append through `>>` redirection (TC-013 / ADR-0013); P8.1 FAT32 delete through the `rm` command (TC-014 / ADR-0014); P9.1 writable multi-cluster files through `>`/`>>` (TC-015 / ADR-0015); P10 FAT32 subdirectories through `mkdir`/`cd`/`rmdir` (TC-016 / ADR-0016); P11 FAT32 VFAT long file names through read/write/delete (TC-017 / ADR-0017); P12 shell `|` pipeline (TC-018 / ADR-0018).
+- **Deferred**: NFR-04 cross-host byte-identity — Linux/macOS hosts wait on the Matum `x64-freestanding` port; compiler-emitted sanitizer instrumentation, stack canary and fuzz targets (ADR-0009 §2.5, roadmap P3); chained `|`, `|` composed with `>`/`>>`, and any stdin consumer other than bare `cat` (ADR-0018 §5).
 
 | Date | Card | Content |
 | --- | --- | --- |
@@ -38,42 +37,42 @@ source_of_truth: true
 | 2026-12-20 | TC-015 / ADR-0015 | Writable multi-cluster files through `>`/`>>`: `g_capture_buf` grows to four clusters (`u8[16384]`, `MAX_CAPTURE`), a new `emit <n>` shell command generates the repeating `0123456789ABCDEF` pattern, and `fat32_write_file`/`fat32_append_file` create, overwrite and append a regular 8.3 file up to four clusters by allocating/linking/zero-padding or freeing tail clusters (grow/shrink); result code `5` maps to `append: no space`; new `fat32_multicluster` boot check (the two-cluster `BIG.TXT` becomes the grow/shrink target); floppy golden hash regenerated (root image unchanged). |
 | 2026-12-20 | TC-016 / ADR-0016 | FAT32 subdirectories through `mkdir`/`cd`/`rmdir`: a kernel-global `g_cwd_cluster` plus component-wise path resolution; `mkdir`/`cd`/`rmdir` create, enter and remove a directory (writing `.`/`..` dot entries with attribute `0x10`), and `ls`/`cat`/`rm`/`>`/`>>` operate on nested absolute and relative paths; new `fat32_subdir` boot check; floppy golden hash regenerated (root image unchanged). |
 | 2026-12-20 | TC-017 / ADR-0017 | FAT32 VFAT long file names through read/write/delete: LFN read assembles the `0x0F` entries preceding each short entry (sequence byte, 13 UTF-16LE code units per entry, checksum at offset 13) and accepts the assembled name only when the checksum matches, else falls back to 8.3; LFN write (`>`/`>>`/`mkdir`) writes the LFN entries, a generated short alias and the checksum; UTF-8 <-> UTF-16LE conversion; case-sensitive byte-wise long-name matching; and LFN-aware delete frees the preceding LFN entries with the short entry; `fat32_find_free_dir_entry` locates N+1 contiguous free entries. New `fat32_lfn_read`/`fat32_lfn_write`/`fat32_lfn_delete` boot checks; `tools/fat32_format.py` seeds `LongFileName.TXT` (`LONGFI~1.TXT`); both golden hashes regenerated. |
+| 2026-12-21 | TC-018 / ADR-0018 | Shell `|` pipeline: a single-stage `|` operator feeds one command's captured stdout to a second command's stdin — `shell_exec` scans for `|`/`>`, splits at a single `|`, runs the left command with `g_capture = 1`, promotes `g_capture_buf` to stdin via the new `g_stdin_active`/`g_stdin_len` globals, and runs the right command with `g_capture = 0`; bare `cat` echoes stdin; chained or `>`-mixed `|` prints `pipeline: unsupported` and an empty side prints `pipeline: missing command`. New `shell_pipeline` boot check (Boot 10); floppy golden hash regenerated (root image unchanged). |
 
 ## Status highlights
 
 - **Target**: a small x86-64 long-mode kernel in Matum, assembled/linked by Tatum, producing deterministic images ([`charter.md`](./charter.md), [`high-level-design.md`](./high-level-design.md)).
 - **Boot chain**: boot floppy `boot sector → Stage2 loader → PE64 kernel`; the MBR loads the PE64 kernel from LBA 5 by a sector count patched into the boot sector from the kernel's actual size (ADR-0002 0.4); the loader builds a 4-level identity map and calls `kernel_main` via the Win64 ABI (ADR-0002). The data medium is a separate full-disk FAT32 volume on `ata0-master` (ADR-0006).
-- **Kernel**: VGA/COM1 console, PIC+IDT with `#UD`/`#PF`/`#DB`/`#BP` dispatch, bitmap PMM, 4-level VMM, PS/2 + serial input, shell CLI, ATA PIO block driver, FAT32 driver (read + single-cluster create, in-place overwrite, append, delete, multi-cluster create/overwrite/append up to four clusters, subdirectories through component-wise path resolution, and VFAT long file names with UTF-8/UTF-16LE conversion and generated short aliases), single-mount VFS at `/` with `ls`/`cat` and `>`/`>>` redirection plus the `rm`, `emit`, `mkdir`, `cd` and `rmdir` commands, `guard(cond, desc)` runtime invariant checks (ADR-0009), and the COM1 interactive debugger monitor (ADR-0011) ([`kernel/kernel.mtm`](../kernel/kernel.mtm)).
+- **Kernel**: VGA/COM1 console, PIC+IDT with `#UD`/`#PF`/`#DB`/`#BP` dispatch, bitmap PMM, 4-level VMM, PS/2 + serial input, shell CLI, ATA PIO block driver, FAT32 driver (read + single-cluster create, in-place overwrite, append, delete, multi-cluster create/overwrite/append up to four clusters, subdirectories through component-wise path resolution, and VFAT long file names with UTF-8/UTF-16LE conversion and generated short aliases), single-mount VFS at `/` with `ls`/`cat` and `>`/`>>` redirection plus the `rm`, `emit`, `mkdir`, `cd` and `rmdir` commands, the single-stage `|` pipeline with bare `cat` as the stdin consumer (`g_stdin_active`/`g_stdin_len`), `guard(cond, desc)` runtime invariant checks (ADR-0009), and the COM1 interactive debugger monitor (ADR-0011) ([`kernel/kernel.mtm`](../kernel/kernel.mtm)).
 - **Build**: two deterministic images — `atalanta-floppy.img` (1.44 MiB boot floppy) and `atalanta-root.img` (64 MiB full-disk FAT32 with `HELLO.TXT` + two-cluster `BIG.TXT` + long-named `LongFileName.TXT`, Python-stdlib formatter) ([`tools/build_os.py`](../tools/build_os.py), [`tools/fat32_format.py`](../tools/fat32_format.py)). The interactive launcher boots from per-launch copies under `dist/`; with `--persist` (used by `run.bat`) the FAT32 root disk is `dist/atalanta-persist-root.img`, created on first use and kept across launches (ADR-0012).
-- **Tests**: 6 CTest document gates plus the `tools/build_os.py` boot smoke test (Bochs, `0xE9` + COM1, 23 checks: 1 build + 1 `persist_disk` launcher check + 21 boot, including `interactive_debugger`, `fat32_overwrite`, `fat32_append`, `fat32_delete`, `fat32_multicluster`, `fat32_subdir`, `fat32_lfn_read`, `fat32_lfn_write`, `fat32_lfn_delete` and `sanity_guard`); `--check-golden` adds an opt-in `golden_image` check against the sha256 manifest (24 checks total); `--build-only --check-golden` runs 3 checks.
-- **Documents**: ADR-0001–0017 Accepted, ADR-0018 Proposed; FR-01–FR-18 implemented, FR-19 Not started (planned); NFR-01–NFR-03 implemented; NFR-04 Windows host done, cross-host deferred.
+- **Tests**: 6 CTest document gates plus the `tools/build_os.py` boot smoke test (Bochs, `0xE9` + COM1, 24 checks: 1 build + 1 `persist_disk` launcher check + 22 boot, including `interactive_debugger`, `fat32_overwrite`, `fat32_append`, `fat32_delete`, `fat32_multicluster`, `fat32_subdir`, `fat32_lfn_read`, `fat32_lfn_write`, `fat32_lfn_delete`, `shell_pipeline` and `sanity_guard`); `--check-golden` adds an opt-in `golden_image` check against the sha256 manifest (25 checks total); `--build-only --check-golden` runs 3 checks.
+- **Documents**: ADR-0001–0018 Accepted; FR-01–FR-19 implemented; NFR-01–NFR-03 implemented; NFR-04 Windows host done, cross-host deferred.
 
 ## Next steps (recommended order)
 
-1. Owner accepts ADR-0018 (`Accepted`) and confirms TC-018 (`Confirmed`) to authorize the P12 `|` pipeline implementation ([`AGENTS.md`](../AGENTS.md) §9).
-2. Port Matum's `x64-freestanding` target to Linux/macOS to un-defer NFR-04's cross-host byte-identity.
-3. Revisit compiler-emitted instrumentation (stack canary / bounds checks) and fuzz targets when Matum gains an instrumentation pass or a parser surface grows (ADR-0009 §5).
-4. Implement the single-stage `|` pipeline per TC-018 / ADR-0018 once confirmed (P12); chained `|`, `|` + `>`/`>>` and additional stdin consumers stay deferred.
+1. Port Matum's `x64-freestanding` target to Linux/macOS to un-defer NFR-04's cross-host byte-identity.
+2. Revisit compiler-emitted instrumentation (stack canary / bounds checks) and fuzz targets when Matum gains an instrumentation pass or a parser surface grows (ADR-0009 §5).
+3. Extend the pipeline per ADR-0018 §5 when wanted: chained `|`, `|` + `>`/`>>` composition and additional stdin consumers (`wc`/`head`/`tail`).
 
 ## Open items and known issues
 
 | Item | Current state | Where it goes |
 | --- | --- | --- |
 | NFR-04 cross-host CI matrix | Windows host build + byte-compare implemented; Linux/macOS deferred on the Matum `x64-freestanding` port | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`traceability.md`](./traceability.md) NFR-04 |
-| Shell `\|` pipeline | Planned (ADR-0018 `Proposed`, TC-018 `Draft`): single-stage `|` with bare `cat` as the sole stdin consumer; chained `|`, `|` + `>`/`>>` and other stdin consumers deferred | [`adr/0018-shell-pipeline.md`](./adr/0018-shell-pipeline.md) §2/§5, [`plan/roadmap.md`](./plan/roadmap.md) P12 |
+| Shell `|` pipeline extensions | Implemented: single-stage `|` with bare `cat` (ADR-0018 `Accepted`); chained `|`, `|` + `>`/`>>` and other stdin consumers deferred (ADR-0018 §5) | [`adr/0018-shell-pipeline.md`](./adr/0018-shell-pipeline.md) §2/§5, [`plan/roadmap.md`](./plan/roadmap.md) P12 |
 | Persistent root disk staleness | Accepted trade-off of ADR-0012 (RISK-09): the persistent image outlives fixture changes; delete `atalanta-persist-root.img` to reformat, size mismatch is rejected with a clear message | [`adr/0012-persistent-root-disk.md`](./adr/0012-persistent-root-disk.md) §3/§5, [`operations.md`](./operations.md) §3 |
 | Compiler instrumentation and stack canary | Not supported by Matum's `x64-freestanding` target; the manual `guard` primitive is the current sanitizer equivalent | [`adr/0009-kernel-runtime-guards.md`](./adr/0009-kernel-runtime-guards.md) §2.5, §5 |
 | Debugger monitor trust boundary | The COM1 monitor has no authentication; it is a trusted developer channel, not a security boundary | [`security-privacy.md`](./security-privacy.md) §5, [`adr/0011-interactive-debugger.md`](./adr/0011-interactive-debugger.md) |
 
-## Key numbers (measured 2026-12-20)
+## Key numbers (measured 2026-12-21)
 
 | Metric | Value |
 | --- | --- |
 | CTest cases registered | 6 (document gates) |
-| Boot smoke checks | 23 (`build_os.py`: 1 build + 1 `persist_disk` + 21 boot); 24 with `--check-golden` (`golden_image`); 3 with `--build-only --check-golden` |
-| Requirements | 19 FR + 4 NFR (FR-01–FR-18 implemented; FR-19 Not started; NFR-01–NFR-03 implemented; NFR-04 Windows done, cross-host deferred) |
-| ADRs | 18 (17 Accepted + 1 Proposed) |
-| Task cards | 18 (17 Done + 1 Draft) |
+| Boot smoke checks | 24 (`build_os.py`: 1 build + 1 `persist_disk` + 22 boot); 25 with `--check-golden` (`golden_image`); 3 with `--build-only --check-golden` |
+| Requirements | 19 FR + 4 NFR (FR-01–FR-19 implemented; NFR-01–NFR-03 implemented; NFR-04 Windows done, cross-host deferred) |
+| ADRs | 18 (18 Accepted + 0 Proposed) |
+| Task cards | 18 (18 Done + 0 Draft) |
 | Controlled documents | re-measured by `check_docs.py` after this batch |
 | `AGENTS.md` size | within the 16 KB ceiling (`tools/check_context_budget.py`) |
 

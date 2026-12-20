@@ -2,7 +2,7 @@
 card_id: TC-018
 title: Shell `|` pipeline (single-stage stdout-to-stdin via `cat`)
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-20
 related_adr: [ADR-0018]
@@ -17,7 +17,7 @@ The shell gains a single-stage `|` operator that feeds one command's captured st
 
 ## Basis
 
-- Decision: [`docs/adr/0018-shell-pipeline.md`](../../docs/adr/0018-shell-pipeline.md) (Proposed, L2; must be `Accepted` before this card is `Confirmed`)
+- Decision: [`docs/adr/0018-shell-pipeline.md`](../../docs/adr/0018-shell-pipeline.md) (Accepted, L2)
 - Specification clauses: `docs/high-level-design.md` §1/§6/§20 (shell pipeline duty and the stdin-consumer model); ADR-0008 (capture buffer), ADR-0010/0013/0015/0016 (the `>`/`>>` redirection that reuses the same capture path)
 - Requirement: `FR-19` in [`docs/requirements.md`](../../docs/requirements.md) (`Not started` during planning, then `Implemented`)
 - Upstream plan: [`docs/plan/roadmap.md`](../../docs/plan/roadmap.md) P12 (the `|` pipeline; the last deferred FAT32 surface after P11 long file names)
@@ -70,22 +70,25 @@ L2. The change adds a new shell operator, a stdin-consumer model and two kernel 
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (`FR-19` -> `Implemented`), docs/traceability.md (`FR-19` -> `Implemented`)
-- [ ] docs/high-level-design.md (§1/§6/§20), docs/testing.md §3, docs/glossary.md (`pipe`/`stdin`), docs/plan/roadmap.md (P12)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0018-shell-pipeline.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (`FR-19` -> `Implemented`), docs/traceability.md (`FR-19` -> `Implemented`)
+- [x] docs/high-level-design.md (§1/§6/§20), docs/testing.md §3, docs/glossary.md (`pipe`/`stdin`), docs/plan/roadmap.md (P12)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0018-shell-pipeline.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
 ## Actual Changes / Deviations
 
-none (planning batch only; implementation begins once ADR-0018 is `Accepted` and this card is `Confirmed`).
+- `kernel/kernel.mtm`: implemented ADR-0018 §2 — `shell_exec` scans the trimmed line for `|` (124) and `>` (62); both present or more than one `|` prints `pipeline: unsupported`, an empty side prints `pipeline: missing command`; a single `|` splits the line, runs the left command with `g_capture = 1`, promotes `g_capture_buf` to stdin via the new `g_stdin_active`/`g_stdin_len` globals, runs the right command with `g_capture = 0`, then resets `g_stdin_active`. `cmd_cat` with no path echoes `g_capture_buf[0..g_stdin_len)` when `g_stdin_active != 0`, else prints `cat: missing path`.
+- `tools/build_os.py`: added Boot 10 (the pipeline round) and the `shell_pipeline` check; the existing checks are unchanged.
+- `tools/golden-images.sha256`: floppy `4ba91dd0…` -> `ab805215…`; the root hash is unchanged (INV-02/INV-08).
+- Deviation (empty-right-side coverage): the Test Plan named `echo |` for `pipeline: missing command`; Boot 10 exercises `echo a |` (a non-empty left side with an empty right side, the same rejection path) alongside the `| cat` empty-left-side case.

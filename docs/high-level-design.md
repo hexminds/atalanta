@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.17
+version: 0.18
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-21
 category: design
 source_of_truth: true
 ---
@@ -200,3 +200,13 @@ The full decision is in [`adr/0016-fat32-subdirectories.md`](adr/0016-fat32-subd
 - Fixture and tests: `tools/fat32_format.py` seeds a long-named fixture so the read path is verified against a reference implementation; the boot smoke test adds `fat32_lfn_read`/`fat32_lfn_write`/`fat32_lfn_delete` checks that list, read, create, overwrite, append and delete long names at runtime. The root image and its golden hash regenerate.
 
 The full decision is in [`adr/0017-fat32-long-file-names.md`](adr/0017-fat32-long-file-names.md).
+
+## 20. Decided by ADR-0018
+
+- Operator: the shell gains a single-stage `|` operator that feeds one command's captured stdout to a second command's stdin; `cat` with no path is the sole stdin consumer.
+- Parse: `shell_exec` scans the trimmed line for `|` (124) and `>` (62). If both are present, or if there is more than one `|`, it prints `pipeline: unsupported` and stops; a single `|` with an empty left or right side prints `pipeline: missing command`. Otherwise the `|` splits the line into a left and a right command.
+- Flow: the left command runs with `g_capture = 1`, accumulating its stdout in `g_capture_buf` (the same buffer `>` uses); the buffer is then promoted to stdin by setting `g_stdin_len = g_capture_len` and `g_stdin_active = 1`; the right command runs with `g_capture = 0` so its stdout reaches the console; after it returns, `g_stdin_active` is reset to `0`. Two new globals (`g_stdin_active`, `g_stdin_len`) name the stdin state; the buffer itself is the existing `g_capture_buf` (single-buffer reuse, since the right side never re-enters capture in this slice).
+- Consumer: `cmd_cat` with no path echoes `g_capture_buf[0..g_stdin_len)` to the console when `g_stdin_active != 0`; otherwise it keeps printing `cat: missing path`. `cat <path>` is unchanged.
+- Scope excluded (deferred): chained `|`, `|` composed with `>`/`>>`, and any stdin consumer other than bare `cat`.
+
+The full decision is in [`adr/0018-shell-pipeline.md`](adr/0018-shell-pipeline.md).
