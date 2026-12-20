@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.23
+version: 0.24
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -55,6 +55,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0015](0015-writable-multicluster-fat32.md) | Writable multi-cluster 8.3 files through the shell > and >> redirection | Accepted |
 | [ADR-0016](0016-fat32-subdirectories.md) | FAT32 subdirectories through the shell mkdir, cd and rmdir commands | Accepted |
 | [ADR-0017](0017-fat32-long-file-names.md) | FAT32 long file names (VFAT LFN) with UTF-8 names and short-name aliases | Accepted |
+| [ADR-0018](0018-shell-pipeline.md) | Shell `|` pipeline (single-stage stdout-to-stdin) | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

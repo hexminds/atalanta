@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.20
+version: 0.21
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -274,3 +274,12 @@ source_of_truth: true
 - Synced `requirements.md`/`traceability.md` (FR-18 Implemented), `high-level-design.md` §6/§19, `testing.md` §3, `glossary.md` (added `LFN`/`UTF-16LE`/`short alias`), `plan/roadmap.md` (P11 done), `development-status.md`, the ADR index and the `.ai` card/index.
 
 **Verification**: TDD red phase — the three `fat32_lfn_*` checks against the pre-kernel-change build fail while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `23 passed, 0 failed` (1 build + 1 `persist_disk` + 21 boot); `python tools/build_os.py --check-golden` reports `24 passed, 0 failed` including `fat32_lfn_read`/`fat32_lfn_write`/`fat32_lfn_delete` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.
+
+## 2026-12-20 — P12 planning: shell `|` pipeline (ADR-0018 / TC-018)
+
+**Scope**: plan phase P12 before any code: one ADR (Proposed) and one task card (Draft); no implementation is authorized until the ADR is Accepted and the card Confirmed.
+
+- Proposed ADR-0018 (L2, TC-018): a single-stage `|` operator that feeds one command's captured stdout to a second command's stdin, with bare `cat` as the sole stdin consumer; the left command's `g_capture_buf` is promoted to stdin via `g_stdin_active`/`g_stdin_len` (single-buffer reuse), chained `|` and `|` mixed with `>`/`>>` are rejected with `pipeline: unsupported`, and an empty side prints `pipeline: missing command`.
+- Added FR-19 (`Not started`) with its traceability row, the P12 phase to `roadmap.md`, glossary terms (`pipe`/`stdin`), and regenerated the `.ai` indexes and `context-map.md`.
+
+**Verification**: planning batch (documentation only; no kernel, tool or test change): `check_docs.py --selftest`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `gen_context_map.py --check` all green; build and boot smoke test not re-run (no code or test changed).

@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.14
+version: 0.15
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -51,6 +51,8 @@ source_of_truth: true
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
 | **Stdout** | The console output stream of a command; `>` redirects it into a capture buffer | "screen output", "console echo" |
 | **Output capture** | The `kputc` branch that accumulates bytes into a 16384-byte buffer (four clusters) while redirection is active | "pipe buffer", "tee" |
+| **stdin** | The input stream a command reads; for the `|` pipeline it is the left command's captured stdout promoted into `g_capture_buf` for the right command's bare `cat` to echo (ADR-0018) | "keyboard stream" (the shell prompt reads PS/2 + serial input, not stdin) |
+| **pipe** | The shell `|` operator that feeds one command's captured stdout to a second command's stdin (`cat` with no path); single-stage only and not composed with `>`/`>>` (ADR-0018) | "pipeline" (when it means a multi-stage chain), "redirection" |
 | **emit** | The shell command `emit <n>` that prints exactly `n` bytes (0–65535) of the repeating 16-byte pattern `0123456789ABCDEF` with no trailing newline, used to generate deterministic multi-cluster test content (ADR-0015) | "pattern writer", "random data generator" |
 | **Debugger monitor** | The interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with prompt `dbg> `, responding `OK` or `ERR <reason>` (ADR-0011) | "debug shell", "gdb" |
 | **Debugger stop** | The transition from executing code into the monitor, reported as `DEBUG stop=<entry\|bp\|step> rip=0x<hex>` (ADR-0011) | "break", "trap" |
