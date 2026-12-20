@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.17
+version: 0.18
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -32,6 +32,7 @@ source_of_truth: true
 | FR-15 | [`high-level-design.md`](high-level-design.md) §1, §6, §16 (FAT32 driver / VFS delete, shell `rm`) | ADR-0014 | `kernel/kernel.mtm` (`fat32_delete_file`, `cmd_rm`, shell `rm` command) | Boot smoke test (`fat32_delete`) | Implemented |
 | FR-16 | [`high-level-design.md`](high-level-design.md) §1, §6, §17 (FAT32 driver / VFS multi-cluster write and append, shell `emit`) | ADR-0015 | `kernel/kernel.mtm` (`fat32_write_file`, `fat32_append_file`, `emit` command, `g_capture_buf`) | Boot smoke test (`fat32_multicluster`) | Implemented |
 | FR-17 | [`high-level-design.md`](high-level-design.md) §1, §6, §18 (FAT32 driver / VFS subdirectories, shell `mkdir`/`cd`/`rmdir`) | ADR-0016 | `kernel/kernel.mtm` (`fat32_find_in`, `vfs_resolve_path`, `fat32_mkdir`, `fat32_rmdir`, `g_cwd_cluster`, `mkdir`/`cd`/`rmdir` commands) | Boot smoke test (`fat32_subdir`) | Implemented |
+| FR-18 | [`high-level-design.md`](high-level-design.md) section 6 (FAT32 LFN + UTF-8) | ADR-0017 | `kernel/kernel.mtm` (LFN read/write, UTF-8/UTF-16LE conversion, short alias), `tools/fat32_format.py` | Boot smoke test (`fat32_lfn`) | Not started |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
