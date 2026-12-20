@@ -73,12 +73,13 @@ let g_fat32_found_lba: u32 = 0;
 let g_fat32_found_off: i32 = 0;
 let g_fat32_found_attr: u8 = 0;
 
-// ---- Shell output capture (ADR-0008 / FR-10) ----
+// ---- Shell output capture (ADR-0008 / FR-10, ADR-0015 / P9) ----
 // When g_capture is 1, kputc accumulates bytes here instead of the console.
-// 4096 bytes matches one FAT32 cluster (8 sectors), so a single-cluster write
-// never overflows.
+// 16384 bytes (MAX_CAPTURE) equals four FAT32 clusters, so a redirected write
+// or append of up to 16 KiB never overflows; output beyond it is silently
+// truncated exactly as before (ADR-0015).
 let g_capture: i32 = 0;
-let g_capture_buf: u8[4096];
+let g_capture_buf: u8[16384];
 let g_capture_len: i32 = 0;
 
 // ---- Panic report (ADR-0004): stable code table, vector -> description ----
@@ -199,7 +200,7 @@ function vga_putc(ch: u8): void {
 // instead of the console; the shell flushes them to the FAT32 file afterwards.
 function kputc(ch: u8): void {
     if (g_capture != 0) {
-        if (g_capture_len < 4096) {
+        if (g_capture_len < 16384) {
             g_capture_buf[g_capture_len] = ch;
             g_capture_len = g_capture_len + 1;
         }
@@ -1665,43 +1666,82 @@ function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster:
     ata_write_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
 }
 
-// Create a new single-cluster 8.3 file. Caller already ensured the name is
-// absent (fat32_write_file); returns 1 on success, 0 when out of space.
+// Create a new multi-cluster 8.3 file (ADR-0015 / P9). Caller already ensured
+// the name is absent (fat32_write_file); returns 1 on success, 0 when out of
+// space. Allocates ceil(size / cluster_bytes) clusters, links them and writes
+// `size` data bytes across the chain, zero-padding the final cluster's tail.
 function fat32_create_new(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
-    let clu: u32 = fat32_alloc_cluster();
-    if (clu == cast(u32, 0)) {
-        return 0;
-    }
-    fat32_write_fat_entry(clu, cast(u32, 0x0FFFFFF8));
+    let cluster_bytes: u32 = g_fat32_sectors_per_cluster * cast(u32, 512);
+    let needed: u32 = (size + cluster_bytes - cast(u32, 1)) / cluster_bytes;
+    if (needed == cast(u32, 0)) { needed = cast(u32, 1); }
 
-    let lba: u32 = fat32_cluster_lba(clu);
-    let s: u32 = 0;
-    while (s < g_fat32_sectors_per_cluster) {
-        let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
-        let i: i32 = 0;
-        while (i < 512) {
-            let src_off: u32 = s * cast(u32, 512) + cast(u32, i);
-            if (src_off < size) {
-                dereference(buf + i) = dereference(content + cast(i32, src_off));
-            } else {
-                dereference(buf + i) = cast(u8, 0);
+    // Allocate and link `needed` clusters. On any failure, free the partial
+    // chain (zero every newly allocated FAT entry) and return 0.
+    let head: u32 = cast(u32, 0);
+    let prev: u32 = cast(u32, 0);
+    let a: u32 = cast(u32, 0);
+    while (a < needed) {
+        let clu: u32 = fat32_alloc_cluster();
+        if (clu == cast(u32, 0)) {
+            let f: u32 = head;
+            while (f >= cast(u32, 2) && f < cast(u32, 0x0FFFFFF8)) {
+                let nxt: u32 = fat32_next_cluster(f);
+                fat32_write_fat_entry(f, cast(u32, 0));
+                f = nxt;
             }
-            i = i + 1;
+            return 0;
         }
-        ata_write_sector(lba + s, buf);
-        s = s + 1;
+        if (head == cast(u32, 0)) {
+            head = clu;
+        } else {
+            fat32_write_fat_entry(prev, clu);
+        }
+        fat32_write_fat_entry(clu, cast(u32, 0x0FFFFFF8));
+        prev = clu;
+        a = a + cast(u32, 1);
+    }
+
+    // Write `size` data bytes across the chain, zero-padding the final tail.
+    let wclu: u32 = head;
+    let c_idx: u32 = cast(u32, 0);
+    while (c_idx < needed) {
+        let lba: u32 = fat32_cluster_lba(wclu);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster) {
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let i: i32 = 0;
+            while (i < 512) {
+                let off: u32 = c_idx * cluster_bytes + s * cast(u32, 512) + cast(u32, i);
+                if (off < size) {
+                    dereference(buf + i) = dereference(content + cast(i32, off));
+                } else {
+                    dereference(buf + i) = cast(u8, 0);
+                }
+                i = i + 1;
+            }
+            ata_write_sector(lba + s, buf);
+            s = s + 1;
+        }
+        wclu = fat32_next_cluster(wclu);
+        c_idx = c_idx + cast(u32, 1);
     }
 
     if (fat32_find_free_dir_entry() == 0) {
+        let f2: u32 = head;
+        while (f2 >= cast(u32, 2) && f2 < cast(u32, 0x0FFFFFF8)) {
+            let nxt: u32 = fat32_next_cluster(f2);
+            fat32_write_fat_entry(f2, cast(u32, 0));
+            f2 = nxt;
+        }
         return 0;
     }
-    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, clu, size);
+    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, head, size);
     return 1;
 }
 
-// Create-or-overwrite dispatch (ADR-0010 / FR-11). Result codes:
-//   0 created, 1 overwritten, 2 too large (multi-cluster or > cluster),
-//   3 not a regular file, 4 no space.
+// Create-or-overwrite dispatch (ADR-0010 / FR-11, ADR-0015 / P9). Result codes:
+//   0 created, 1 overwritten, 2 too large (> MAX_CAPTURE, unreachable through
+//     capture, kept defensively), 3 not a regular file, 4 no space.
 function fat32_write_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
     let cluster: u32 = fat32_find(name11);
     if (g_fat32_found == 0) {
@@ -1719,35 +1759,99 @@ function fat32_write_file(name11: pointer(u8), content: pointer(u8), size: u32):
         return 3;
     }
     let cluster_bytes: u32 = g_fat32_sectors_per_cluster * cast(u32, 512);
-    let next: u32 = fat32_next_cluster(cluster);
-    if (next < cast(u32, 0x0FFFFFF8)) {
-        return 2;
-    }
-    if (g_fat32_file_size > cluster_bytes || size > cluster_bytes) {
+    if (size > cast(u32, 16384)) {
         return 2;
     }
 
-    // In-place overwrite: rewrite the existing cluster, zero-padding the tail.
-    let lba: u32 = fat32_cluster_lba(cluster);
-    let s: u32 = 0;
-    while (s < g_fat32_sectors_per_cluster) {
-        let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
-        let i: i32 = 0;
-        while (i < 512) {
-            let src_off: u32 = s * cast(u32, 512) + cast(u32, i);
-            if (src_off < size) {
-                dereference(buf + i) = dereference(content + cast(i32, src_off));
-            } else {
-                dereference(buf + i) = cast(u8, 0);
-            }
-            i = i + 1;
+    // Count the existing chain length.
+    let cur: u32 = cluster;
+    let count: u32 = cast(u32, 0);
+    while (cur >= cast(u32, 2) && cur < cast(u32, 0x0FFFFFF8)) {
+        count = count + cast(u32, 1);
+        cur = fat32_next_cluster(cur);
+    }
+    let needed: u32 = (size + cluster_bytes - cast(u32, 1)) / cluster_bytes;
+    if (needed == cast(u32, 0)) { needed = cast(u32, 1); }
+
+    if (count > needed) {
+        // Shrink: unlink and free the excess tail. The cluster at index
+        // (needed - 1) becomes the new end-of-chain; zero the freed entries.
+        let idx: u32 = cast(u32, 0);
+        let node: u32 = cluster;
+        while (idx < needed - cast(u32, 1)) {
+            node = fat32_next_cluster(node);
+            idx = idx + cast(u32, 1);
         }
-        ata_write_sector(lba + s, buf);
-        s = s + 1;
+        let tail: u32 = fat32_next_cluster(node);
+        fat32_write_fat_entry(node, cast(u32, 0x0FFFFFF8));
+        let f: u32 = tail;
+        while (f >= cast(u32, 2) && f < cast(u32, 0x0FFFFFF8)) {
+            let nxt: u32 = fat32_next_cluster(f);
+            fat32_write_fat_entry(f, cast(u32, 0));
+            f = nxt;
+        }
+    } elseif (count < needed) {
+        // Grow: allocate and link the additional clusters first. On failure,
+        // free only the newly allocated tail and return 4 without touching the
+        // file's existing data or size.
+        let last: u32 = cluster;
+        while (1) {
+            let nxt: u32 = fat32_next_cluster(last);
+            if (nxt >= cast(u32, 0x0FFFFFF8)) { break; }
+            last = nxt;
+        }
+        let add: u32 = needed - count;
+        let new_head: u32 = cast(u32, 0);
+        let prev: u32 = last;
+        let a: u32 = cast(u32, 0);
+        while (a < add) {
+            let nclu: u32 = fat32_alloc_cluster();
+            if (nclu == cast(u32, 0)) {
+                fat32_write_fat_entry(prev, cast(u32, 0x0FFFFFF8));
+                let ff: u32 = new_head;
+                while (ff >= cast(u32, 2) && ff < cast(u32, 0x0FFFFFF8)) {
+                    let fnxt: u32 = fat32_next_cluster(ff);
+                    fat32_write_fat_entry(ff, cast(u32, 0));
+                    ff = fnxt;
+                }
+                return 4;
+            }
+            if (new_head == cast(u32, 0)) { new_head = nclu; }
+            fat32_write_fat_entry(prev, nclu);
+            fat32_write_fat_entry(nclu, cast(u32, 0x0FFFFFF8));
+            prev = nclu;
+            a = a + cast(u32, 1);
+        }
     }
 
-    // Update only the matched directory entry's size field; the cluster and its
-    // end-of-chain FAT entry stay unchanged, so no FAT write is needed.
+    // Write `size` data bytes across the (now correctly sized) chain,
+    // zero-padding the final cluster's tail.
+    let wclu: u32 = cluster;
+    let c_idx: u32 = cast(u32, 0);
+    while (c_idx < needed) {
+        let lba: u32 = fat32_cluster_lba(wclu);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster) {
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let i: i32 = 0;
+            while (i < 512) {
+                let off: u32 = c_idx * cluster_bytes + s * cast(u32, 512) + cast(u32, i);
+                if (off < size) {
+                    dereference(buf + i) = dereference(content + cast(i32, off));
+                } else {
+                    dereference(buf + i) = cast(u8, 0);
+                }
+                i = i + 1;
+            }
+            ata_write_sector(lba + s, buf);
+            s = s + 1;
+        }
+        wclu = fat32_next_cluster(wclu);
+        c_idx = c_idx + cast(u32, 1);
+    }
+
+    // Update only the matched directory entry's size field; the start cluster
+    // stays unchanged and the chain already carries the new end-of-chain link.
     let dir_lba: u32 = g_fat32_found_lba;
     ata_read_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
     write_u32_le(cast(pointer(u8), address(g_ata_buf[0])), g_fat32_found_off + 28, size);
@@ -1755,9 +1859,10 @@ function fat32_write_file(name11: pointer(u8), content: pointer(u8), size: u32):
     return 1;
 }
 
-// Append to an existing single-cluster regular file (ADR-0013 / FR-14).
-// Result codes: 0 appended, 2 too large (multi-cluster or > one cluster),
-//               3 not a regular file, 4 no such file.
+// Append to an existing multi-cluster regular file (ADR-0013 / FR-14,
+// ADR-0015 / P9). Result codes: 0 appended, 2 too large (new_size >
+// MAX_CAPTURE), 3 not a regular file, 4 no such file, 5 no space (allocation
+// failure while growing).
 function fat32_append_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
     let cluster: u32 = fat32_find(name11);
     if (g_fat32_found == 0) {
@@ -1772,41 +1877,88 @@ function fat32_append_file(name11: pointer(u8), content: pointer(u8), size: u32)
         return 3;
     }
     let cluster_bytes: u32 = g_fat32_sectors_per_cluster * cast(u32, 512);
-    let next: u32 = fat32_next_cluster(cluster);
-    if (next < cast(u32, 0x0FFFFFF8)) {
-        return 2;
-    }
     let new_size: u32 = g_fat32_file_size + size;
-    if (new_size > cluster_bytes) {
+    if (new_size > cast(u32, 16384)) {
         return 2;
     }
 
-    // Overlay the appended bytes at byte offset g_fat32_file_size of the
-    // existing cluster, sector by sector. Prior bytes stay untouched; no
-    // zero-padding, no FAT write and no cluster allocation.
-    let lba: u32 = fat32_cluster_lba(cluster);
-    let s: u32 = 0;
-    while (s < g_fat32_sectors_per_cluster) {
-        let sector_base: u32 = s * cast(u32, 512);
-        if (sector_base < new_size && sector_base + cast(u32, 512) > g_fat32_file_size) {
-            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
-            ata_read_sector(lba + s, buf);
-            let i: i32 = 0;
-            while (i < 512) {
-                let dst_off: u32 = sector_base + cast(u32, i);
-                if (dst_off >= g_fat32_file_size && dst_off < new_size) {
-                    let src_off: u32 = dst_off - g_fat32_file_size;
-                    dereference(buf + i) = dereference(content + cast(i32, src_off));
-                }
-                i = i + 1;
-            }
-            ata_write_sector(lba + s, buf);
+    // Count the existing chain length.
+    let cur: u32 = cluster;
+    let count: u32 = cast(u32, 0);
+    while (cur >= cast(u32, 2) && cur < cast(u32, 0x0FFFFFF8)) {
+        count = count + cast(u32, 1);
+        cur = fat32_next_cluster(cur);
+    }
+    let needed: u32 = (new_size + cluster_bytes - cast(u32, 1)) / cluster_bytes;
+    if (needed == cast(u32, 0)) { needed = cast(u32, 1); }
+
+    if (count < needed) {
+        // Grow: allocate and link the additional clusters first. On failure,
+        // free only the newly allocated tail and return 5 without touching the
+        // file's existing data or size.
+        let last: u32 = cluster;
+        while (1) {
+            let nxt: u32 = fat32_next_cluster(last);
+            if (nxt >= cast(u32, 0x0FFFFFF8)) { break; }
+            last = nxt;
         }
-        s = s + 1;
+        let add: u32 = needed - count;
+        let new_head: u32 = cast(u32, 0);
+        let prev: u32 = last;
+        let a: u32 = cast(u32, 0);
+        while (a < add) {
+            let nclu: u32 = fat32_alloc_cluster();
+            if (nclu == cast(u32, 0)) {
+                fat32_write_fat_entry(prev, cast(u32, 0x0FFFFFF8));
+                let ff: u32 = new_head;
+                while (ff >= cast(u32, 2) && ff < cast(u32, 0x0FFFFFF8)) {
+                    let fnxt: u32 = fat32_next_cluster(ff);
+                    fat32_write_fat_entry(ff, cast(u32, 0));
+                    ff = fnxt;
+                }
+                return 5;
+            }
+            if (new_head == cast(u32, 0)) { new_head = nclu; }
+            fat32_write_fat_entry(prev, nclu);
+            fat32_write_fat_entry(nclu, cast(u32, 0x0FFFFFF8));
+            prev = nclu;
+            a = a + cast(u32, 1);
+        }
     }
 
-    // Update only the matched directory entry's size field; the cluster number
-    // and its end-of-chain FAT entry stay unchanged.
+    // Overlay the appended bytes at byte offset g_fat32_file_size across the
+    // chain sector by sector (read, copy the overlapping bytes, write back).
+    // Prior bytes stay untouched; no zero-padding and no FAT write beyond the
+    // newly linked tail.
+    let oclu: u32 = cluster;
+    let base: u32 = cast(u32, 0);
+    while (base < new_size) {
+        let lba: u32 = fat32_cluster_lba(oclu);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster) {
+            let sector_base: u32 = base + s * cast(u32, 512);
+            if (sector_base < new_size && sector_base + cast(u32, 512) > g_fat32_file_size) {
+                let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+                ata_read_sector(lba + s, buf);
+                let i: i32 = 0;
+                while (i < 512) {
+                    let dst_off: u32 = sector_base + cast(u32, i);
+                    if (dst_off >= g_fat32_file_size && dst_off < new_size) {
+                        let src_off: u32 = dst_off - g_fat32_file_size;
+                        dereference(buf + i) = dereference(content + cast(i32, src_off));
+                    }
+                    i = i + 1;
+                }
+                ata_write_sector(lba + s, buf);
+            }
+            s = s + 1;
+        }
+        base = base + cluster_bytes;
+        oclu = fat32_next_cluster(oclu);
+    }
+
+    // Update only the matched directory entry's size field; the start cluster
+    // stays unchanged and the chain already carries any new end-of-chain link.
     let dir_lba: u32 = g_fat32_found_lba;
     ata_read_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
     write_u32_le(cast(pointer(u8), address(g_ata_buf[0])), g_fat32_found_off + 28, new_size);
@@ -2058,6 +2210,8 @@ function shell_exec(): void {
             kputs("append: file too large\n");
         } elseif (result == 3) {
             kputs("append: not a file\n");
+        } elseif (result == 5) {
+            kputs("append: no space\n");
         } else {
             kputs("append: no such file\n");
         }
@@ -2075,10 +2229,46 @@ function shell_exec(): void {
     }
 }
 
+// `emit <n>` prints exactly n bytes (0..65535) of the repeating 16-byte
+// pattern 0123456789ABCDEF with no trailing newline (ADR-0015). Byte k is
+// pattern[k & 15]; a missing or non-numeric count prints "emit: bad count".
+function cmd_emit(): void {
+    let i: i32 = 5;
+    let n: u64 = cast(u64, 0);
+    let digits: i32 = 0;
+    while (i < g_cmd_len) {
+        let c: u8 = g_cmd[i];
+        if (c < cast(u8, 48) || c > cast(u8, 57)) {
+            kputs("emit: bad count\n");
+            return;
+        }
+        n = n * cast(u64, 10) + cast(u64, cast(i32, c) - 48);
+        digits = digits + 1;
+        i = i + 1;
+    }
+    if (digits == 0) {
+        kputs("emit: bad count\n");
+        return;
+    }
+    if (n > cast(u64, 65535)) {
+        n = cast(u64, 65535);
+    }
+    let k: u32 = cast(u32, 0);
+    while (cast(u64, k) < n) {
+        let m: i32 = cast(i32, k & cast(u32, 15));
+        if (m < 10) {
+            kputc(cast(u8, 48 + m));
+        } else {
+            kputc(cast(u8, 55 + m));
+        }
+        k = k + cast(u32, 1);
+    }
+}
+
 function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm dbg\n");
+        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm dbg\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -2131,6 +2321,14 @@ function shell_exec_body(): void {
     }
     if (cmd_eq("echo")) {
         kputs("\n");
+        return;
+    }
+    if (cmd_starts_with("emit ")) {
+        cmd_emit();
+        return;
+    }
+    if (cmd_eq("emit")) {
+        kputs("emit: bad count\n");
         return;
     }
     if (cmd_eq("ud")) {

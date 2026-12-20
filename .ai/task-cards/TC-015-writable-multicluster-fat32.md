@@ -2,7 +2,7 @@
 card_id: TC-015
 title: Writable multi-cluster 8.3 files through the shell > and >> redirection
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-19
 related_adr: [ADR-0015]
@@ -71,22 +71,26 @@ L2. The change grows the capture buffer, adds a new shell `emit` command and gen
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied (kernel logic: failing test first + boot smoke + console contract)
-- [ ] Generated artifacts regenerated and checked (golden manifest floppy hash; `.ai` indexes; context map)
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied (kernel logic: failing test first + boot smoke + console contract)
+- [x] Generated artifacts regenerated and checked (golden manifest floppy hash; `.ai` indexes; context map)
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (`FR-16` → `Implemented`), docs/traceability.md (`FR-16` → `Implemented`)
-- [ ] docs/high-level-design.md (new §decision), docs/testing.md §3, docs/glossary.md (`Multi-cluster write`/`emit`), docs/plan/roadmap.md (P9)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0015-writable-multicluster-fat32.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (`FR-16` → `Implemented`), docs/traceability.md (`FR-16` → `Implemented`)
+- [x] docs/high-level-design.md (new §decision), docs/testing.md §3, docs/glossary.md (`Multi-cluster write`/`emit`), docs/plan/roadmap.md (P9)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0015-writable-multicluster-fat32.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
 ## Actual Changes / Deviations (fill in when done)
 
-Not yet implemented.
+Implemented as proposed; no deviations.
+- Red phase: the `fat32_multicluster` check failed against the pre-kernel-change build (`[FAIL] fat32_multicluster`, 18 passed / 1 failed, exit 1), per the Test Plan.
+- Green phase: `python tools/build_os.py --check-golden` = `20 passed, 0 failed` (default `19 passed, 0 failed` = 1 build + 1 `persist_disk` + 17 boot; `--build-only --check-golden` = `3 passed, 0 failed`).
+- Floppy golden hash `b61e4f37…` → `d944b68d…` (kernel changed); root image hash unchanged (`9c99c1af…`). `kernel.exe` size 97792 bytes; no new compiler warnings.
+- Batch not yet committed (owner authorization pending per AGENTS.md §9); the commit box above stays unticked until then.

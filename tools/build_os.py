@@ -69,6 +69,12 @@ def check(name: str, ok: bool, detail: str = "") -> None:
         print(f"  [FAIL] {name}{suffix}")
 
 
+def emit_bytes(n: int) -> str:
+    """Deterministic byte pattern produced by `emit <n>` (ADR-0015)."""
+    pattern = "0123456789ABCDEF"
+    return (pattern * (n // 16)) + pattern[: n % 16]
+
+
 def find_exe(env_names, candidates, fallback: str):
     for env_name in env_names:
         value = os.environ.get(env_name)
@@ -647,9 +653,9 @@ def main() -> int:
 
         # Boot 1: shell CLI + long mode banner + PMM stats.
         serial, e9_text, booted = boot_and_drive(tmp, os_img, root_img, [
-            (b"help\n", "Commands: help clear echo mem info halt reboot", 3.0),
-            (b"help \n", "Commands: help clear echo mem info halt reboot", 3.0),
-            (b" help\n", "Commands: help clear echo mem info halt reboot", 3.0),
+            (b"help\n", "Commands: help clear echo emit mem info halt reboot", 3.0),
+            (b"help \n", "Commands: help clear echo emit mem info halt reboot", 3.0),
+            (b" help\n", "Commands: help clear echo emit mem info halt reboot", 3.0),
             (b"info\n", "Long Mode (64-bit)", 3.0),
             (b"mem\n", "PMM free memory:", 3.0),
             (b"echo hello_atalanta_x64\n", "hello_atalanta_x64", 3.0),
@@ -658,7 +664,7 @@ def main() -> int:
         check("boot_long_mode", "Matum x64 OS booted in 64-bit Long Mode!" in serial,
               f"serial={serial[:300]!r} e9={e9_text!r}" if not booted else "")
         cli_ok = (
-            "Commands: help clear echo mem info halt reboot" in serial
+            "Commands: help clear echo emit mem info halt reboot" in serial
             and "Long Mode (64-bit)" in serial
             and "Usable RAM:" in serial
             and "hello_atalanta_x64" in serial
@@ -717,17 +723,21 @@ def main() -> int:
             (b"ls /\n", "WRITE.TXT", 3.0),
             (b"echo replaced-hello > /HELLO.TXT\n", "write ok", 3.0),
             (b"cat /HELLO.TXT\n", "replaced-hello\n", 3.0),
-            (b"echo nope > /BIG.TXT\n", "write: file too large", 3.0),
-            (b"cat /BIG.TXT\n", "BIGEND", 5.0),
-            (b"echo after-reject > /DONE.TXT\n", "write ok", 3.0),
-            (b"cat /DONE.TXT\n", "after-reject\n", 3.0),
+            (b"emit 5000 > /MULTI.TXT\n", "write ok", 3.0),
+            (b"cat /MULTI.TXT\n", "01234567\n", 5.0),
+            (b"echo tiny > /BIG.TXT\n", "write ok", 3.0),
+            (b"cat /BIG.TXT\n", "tiny\n", 3.0),
+            (b"emit 16000 > /BIG.TXT\n", "write ok", 5.0),
+            (b"cat /BIG.TXT\n", "0123456789ABCDEF\n", 8.0),
+            (b"emit 500 >> /BIG.TXT\n", "append: file too large", 3.0),
+            (b"cat /BIG.TXT\n", "0123456789ABCDEF\n", 8.0),
             (b"echo -more >> /WRITE.TXT\n", "append ok", 3.0),
             (b"cat /WRITE.TXT\n", "longer-second-content\n-more\n", 3.0),
             (b"echo -tail >> /HELLO.TXT\n", "append ok", 3.0),
             (b"cat /HELLO.TXT\n", "replaced-hello\n-tail\n", 3.0),
             (b"echo x >> /MISSING.TXT\n", "append: no such file", 3.0),
-            (b"echo x >> /BIG.TXT\n", "append: file too large", 3.0),
-            (b"cat /BIG.TXT\n", "BIGEND", 5.0),
+            (b"emit 3200 >> /MULTI.TXT\n", "append ok", 3.0),
+            (b"cat /MULTI.TXT\n", "0123456789ABCDEF\n", 8.0),
             (b"rm /WRITE.TXT\n", "rm ok", 3.0),
             (b"cat /WRITE.TXT\n", "cat: file not found", 3.0),
             (b"rm /BIG.TXT\n", "rm ok", 3.0),
@@ -751,29 +761,36 @@ def main() -> int:
               "write ok" in serial_fat and "\nWRITE.TXT\n" in serial_fat
               and "hello-write\n" in serial_fat,
               f"serial={serial_fat[:400]!r}")
-        reject_at = serial_fat.find("write: file too large")
         fat_overwrite_ok = (
             "trimmed-ok\n" in serial_fat
             and "longer-second-content\n" in serial_fat
             and "replaced-hello\n" in serial_fat
             and serial_fat.count("\nWRITE.TXT\n") == 2
-            and reject_at >= 0
-            and "BIGSTART:" in serial_fat[reject_at:]
-            and "BIGEND" in serial_fat[reject_at:]
+            and "tiny\n" in serial_fat
+            and emit_bytes(16000) + "\n" in serial_fat
         )
         check("fat32_overwrite", fat_overwrite_ok,
               f"serial_tail={serial_fat[-600:]!r}")
-        append_at = serial_fat.find("append ok")
         fat_append_ok = (
             "append ok" in serial_fat
             and "longer-second-content\n-more\n" in serial_fat
             and "replaced-hello\n-tail\n" in serial_fat
             and "append: no such file" in serial_fat
             and "append: file too large" in serial_fat
-            and append_at >= 0
-            and "BIGEND" in serial_fat[append_at:]
+            and emit_bytes(5000) + emit_bytes(3200) + "\n" in serial_fat
         )
         check("fat32_append", fat_append_ok,
+              f"serial_tail={serial_fat[-600:]!r}")
+        fat_multicluster_ok = (
+            emit_bytes(5000) + "\n" in serial_fat
+            and "tiny\n" in serial_fat
+            and emit_bytes(16000) + "\n" in serial_fat
+            and emit_bytes(5000) + emit_bytes(3200) + "\n" in serial_fat
+            and "append: file too large" in serial_fat
+            and "append ok" in serial_fat
+            and "write ok" in serial_fat
+        )
+        check("fat32_multicluster", fat_multicluster_ok,
               f"serial_tail={serial_fat[-600:]!r}")
         rm_at = serial_fat.find("rm ok")
         after_rm = serial_fat[rm_at:] if rm_at >= 0 else ""

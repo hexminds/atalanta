@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.16
+version: 0.17
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-20
 category: plan
 source_of_truth: true
 ---
@@ -107,7 +107,17 @@ P8.1 is implemented per ADR-0014 (TC-014). Out of P8 scope and still deferred: a
 
 Exit criteria for P8: FR-15, the design documents, ADR-0014, the `fat32_delete` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 9. Sequencing rules
+## 9. Phase P9 — Writable multi-cluster files (done)
+
+P9.1 is implemented per ADR-0015 (TC-015). Out of P9 scope and still deferred: long file names, subdirectories and the `|` pipeline.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P9.1 | Writable multi-cluster files through `>`/`>>` (TC-015 / ADR-0015) — the capture buffer grows to four clusters (`u8[16384]`), a new `emit <n>` shell command generates deterministic test content, and `>`/`>>` create, overwrite and append a regular 8.3 file up to four clusters by allocating, linking, zero-padding or freeing clusters to grow or shrink its chain; result code `5` maps to `append: no space` | L2 | The boot smoke test creates a two-cluster file (`emit 5000 > /MULTI.TXT` prints `write ok`), overwrite-shrinks the two-cluster `/BIG.TXT` to one cluster (`echo tiny > /BIG.TXT` prints `write ok`), overwrite-grows it to four clusters (`emit 16000 > /BIG.TXT` prints `write ok`), rejects an oversized append (`emit 500 >> /BIG.TXT` prints `append: file too large` with `cat` unchanged) and appends across a cluster boundary (`emit 3200 >> /MULTI.TXT` prints `append ok`); the `fat32_multicluster` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P9: FR-16, the design documents, ADR-0015, the `fat32_multicluster` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 10. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

@@ -1,10 +1,10 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.14
+version: 0.15
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-20
 category: quality
 source_of_truth: true
 ---
@@ -30,7 +30,7 @@ source_of_truth: true
 | FR-13 | [`operations.md`](operations.md) §2, [`high-level-design.md`](high-level-design.md) §5, §13 | ADR-0012 | `tools/build_os.py` (`--persist`, `prepare_gui_disks`, `cleanup_gui_disks`), `run.bat` | Build check (`persist_disk`) | Implemented |
 | FR-14 | [`high-level-design.md`](high-level-design.md) §1, §6, §15 (FAT32 driver / VFS append, shell `>>`) | ADR-0013 | `kernel/kernel.mtm` (`fat32_append_file`, shell `>>` redirection) | Boot smoke test (`fat32_append`) | Implemented |
 | FR-15 | [`high-level-design.md`](high-level-design.md) §1, §6, §16 (FAT32 driver / VFS delete, shell `rm`) | ADR-0014 | `kernel/kernel.mtm` (`fat32_delete_file`, `cmd_rm`, shell `rm` command) | Boot smoke test (`fat32_delete`) | Implemented |
-| FR-16 | [`high-level-design.md`](high-level-design.md) §1, §6, §17 (FAT32 driver / VFS multi-cluster write and append, shell `emit`) | ADR-0015 | `kernel/kernel.mtm` (`fat32_write_file`, `fat32_append_file`, `emit` command, `g_capture_buf`) | Boot smoke test (`fat32_multicluster`) | Not started |
+| FR-16 | [`high-level-design.md`](high-level-design.md) §1, §6, §17 (FAT32 driver / VFS multi-cluster write and append, shell `emit`) | ADR-0015 | `kernel/kernel.mtm` (`fat32_write_file`, `fat32_append_file`, `emit` command, `g_capture_buf`) | Boot smoke test (`fat32_multicluster`) | Implemented |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
@@ -38,4 +38,4 @@ source_of_truth: true
 
 ## Gaps
 
-NFR-04 is `Deferred` (ADR-0003): the Windows host build and CI byte-compare are implemented, but the Linux/macOS hosts wait on the Matum `x64-freestanding` port, so the cross-host CI matrix is not yet verifiable. FAT32 LFN/subdirectories/writable multi-cluster files and the `|` pipeline remain out of scope (ADR-0008, ADR-0010, ADR-0013, ADR-0014); all other requirements are traced to the implemented boot chain, kernel, block driver, FAT32, VFS, shell redirection, overwrite, append, delete and persistent interactive root disk (FR-13, ADR-0012, verified by the `persist_disk` build check; FR-14, ADR-0013, verified by the `fat32_append` build check; FR-15, ADR-0014, verified by the `fat32_delete` build check); the C11 scaffold has been removed (ADR-0002). FR-12 (interactive debugger, ADR-0011) is implemented (TC-011): the COM1 monitor stops on `dbg`/`#BP`/`#DB` with fixed `DEBUG stop=<reason> rip=0x<hex>` markers and is verified by the `interactive_debugger` boot-smoke check; the kernel PE64 image outgrew the previous fixed MBR load window, so the fixed sector-count cap was removed in favor of loading the kernel by its actual size (a sector count patched into the boot sector; ADR-0002 revision 0.4).
+NFR-04 is `Deferred` (ADR-0003): the Windows host build and CI byte-compare are implemented, but the Linux/macOS hosts wait on the Matum `x64-freestanding` port, so the cross-host CI matrix is not yet verifiable. FAT32 LFN/subdirectories/`|` pipeline remain out of scope (ADR-0008, ADR-0010, ADR-0013, ADR-0014); all other requirements are traced to the implemented boot chain, kernel, block driver, FAT32, VFS, shell redirection, overwrite, append, delete and persistent interactive root disk (FR-13, ADR-0012, verified by the `persist_disk` build check; FR-14, ADR-0013, verified by the `fat32_append` build check; FR-15, ADR-0014, verified by the `fat32_delete` build check; FR-16, ADR-0015, verified by the `fat32_multicluster` build check); the C11 scaffold has been removed (ADR-0002). FR-12 (interactive debugger, ADR-0011) is implemented (TC-011): the COM1 monitor stops on `dbg`/`#BP`/`#DB` with fixed `DEBUG stop=<reason> rip=0x<hex>` markers and is verified by the `interactive_debugger` boot-smoke check; the kernel PE64 image outgrew the previous fixed MBR load window, so the fixed sector-count cap was removed in favor of loading the kernel by its actual size (a sector count patched into the boot sector; ADR-0002 revision 0.4).

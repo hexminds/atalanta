@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 11 KB / 81 lines
+### `docs/development-status.md` — 12 KB / 82 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P8.1 done — FAT32 delete (`rm`) (TC-014 / ADR-0014)` | 16 | 5.2 |
-| `## Status highlights` | 38 | 2.1 |
-| `## Next steps (recommended order)` | 47 | 0.5 |
-| `## Open items and known issues` | 54 | 1.7 |
-| `## Key numbers (measured 2026-12-19)` | 64 | 0.6 |
-| `## Document map and maintenance` | 76 | 0.3 |
+| `## Current phase: P9.1 done — Writable multi-cluster files (TC-015 / ADR-0015)` | 16 | 5.9 |
+| `## Status highlights` | 39 | 2.2 |
+| `## Next steps (recommended order)` | 48 | 0.5 |
+| `## Open items and known issues` | 55 | 1.8 |
+| `## Key numbers (measured 2026-12-20)` | 65 | 0.6 |
+| `## Document map and maintenance` | 77 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,25 +67,25 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 8 KB / 59 lines
+### `docs/requirements.md` — 9 KB / 60 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 5.9 |
-| `## 2. Non-functional requirements` | 36 | 0.8 |
-| `## 3. Users` | 45 | 0.3 |
-| `## 4. Rules` | 53 | 0.4 |
+| `## 1. Functional requirements` | 16 | 7.0 |
+| `## 2. Non-functional requirements` | 37 | 0.8 |
+| `## 3. Users` | 46 | 0.3 |
+| `## 4. Rules` | 54 | 0.4 |
 
-### `docs/high-level-design.md` — 17 KB / 172 lines
+### `docs/high-level-design.md` — 20 KB / 181 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Layers` | 16 | 1.7 |
+| `## 1. Layers` | 16 | 1.8 |
 | `## 2. Boot chain` | 30 | 1.0 |
 | `## 3. Kernel contract (INV-07)` | 40 | 1.3 |
 | `## 4. Console driver` | 51 | 0.3 |
 | `## 5. Build pipeline` | 59 | 1.1 |
-| `## 6. Module duties` | 75 | 0.9 |
+| `## 6. Module duties` | 75 | 1.0 |
 | `## 7. Host build (Windows-first)` | 88 | 0.3 |
 | `## 8. Decided by ADR-0002` | 92 | 0.5 |
 | `## 9. Decided by ADR-0006` | 100 | 0.7 |
@@ -96,14 +96,15 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 14. Decided by ADR-0011` | 145 | 1.6 |
 | `## 15. Decided by ADR-0013` | 155 | 1.6 |
 | `## 16. Decided by ADR-0014` | 164 | 1.6 |
+| `## 17. Decided by ADR-0015` | 173 | 2.3 |
 
-### `docs/testing.md` — 7 KB / 84 lines
+### `docs/testing.md` — 8 KB / 84 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 3.9 |
+| `## 3. Tests` | 47 | 4.4 |
 | `## 4. External dependencies` | 62 | 0.3 |
 | `## 5. Golden policy` | 66 | 0.4 |
 | `## 6. Test data` | 70 | 0.1 |
@@ -131,11 +132,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 5 KB / 41 lines
+### `docs/traceability.md` — 6 KB / 42 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 38 | 1.2 |
+| `## Gaps` | 39 | 1.2 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -161,7 +162,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 11 KB / 117 lines
+### `docs/plan/roadmap.md` — 12 KB / 127 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -173,7 +174,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 6. Phase P6 — Persistent interactive root disk (complete)` | 80 | 1.0 |
 | `## 7. Phase P7 — FAT32 append (`>>`) redirection (done)` | 90 | 1.1 |
 | `## 8. Phase P8 — FAT32 delete (`rm`) (done)` | 100 | 1.3 |
-| `## 9. Sequencing rules` | 110 | 0.5 |
+| `## 9. Phase P9 — Writable multi-cluster files (done)` | 110 | 1.5 |
+| `## 10. Sequencing rules` | 120 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

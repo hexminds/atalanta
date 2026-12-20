@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.14
+version: 0.15
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-20
 category: design
 source_of_truth: true
 ---
@@ -21,8 +21,8 @@ source_of_truth: true
 | Kernel | CPU and machine initialization: stack, GDT, mode switch, IDT, ISR and the console. | `kernel/` (Matum) |
 | Console driver | VGA text-mode output: clear and write string. | `kernel/kernel.mtm` (Matum) |
 | Block device driver | ATA PIO LBA28 read of 512-byte sectors from the ATA primary master, polled with a bounded timeout; errors panic with stable codes. | `kernel/kernel.mtm` (Matum) |
-| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create a new single-cluster file, overwrite an existing single-cluster 8.3 file in place, append to an existing single-cluster 8.3 file and delete an existing 8.3 regular file by freeing its cluster chain (ADR-0008, ADR-0010, ADR-0013, ADR-0014). | `kernel/kernel.mtm` (Matum) |
-| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates, overwrites, appends to or deletes an 8.3 file. | `kernel/kernel.mtm` (Matum) |
+| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create a new single-cluster file, overwrite an existing single-cluster 8.3 file in place, append to an existing single-cluster 8.3 file, delete an existing 8.3 regular file by freeing its cluster chain, and create/overwrite/append an 8.3 file up to four clusters by allocating, linking, zero-padding and freeing clusters as needed (ADR-0008, ADR-0010, ADR-0013, ADR-0014, ADR-0015). | `kernel/kernel.mtm` (Matum) |
+| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates, overwrites, appends to or deletes an 8.3 file (up to four clusters). | `kernel/kernel.mtm` (Matum) |
 | Debugger monitor | Interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with a fixed `DEBUG stop=<reason> rip=0x<hex>` / `dbg> ` contract; reads/writes identity-mapped memory and drives software breakpoints and single-step (ADR-0011). | `kernel/kernel.mtm` (Matum) |
 
 Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
@@ -81,8 +81,8 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
 | Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
-| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append and delete (cluster-chain free); owns no path policy. |
-| VFS | The single `/` mount, 8.3 path resolution and create-overwrite-append-or-delete of an 8.3 file; owns no on-disk format. |
+| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append, delete (cluster-chain free) and multi-cluster create/overwrite/append up to four clusters (chain link/extend/free); owns no path policy. |
+| VFS | The single `/` mount, 8.3 path resolution and create-overwrite-append-or-delete of an 8.3 file (up to four clusters); owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 
 ## 7. Host build (Windows-first)
@@ -169,3 +169,12 @@ The full decision is in [`adr/0013-fat32-append.md`](adr/0013-fat32-append.md).
 - Verification: the `fat32_delete` boot check (inside the Boot 6 FAT32 round) asserts `rm ok` (twice), `cat: file not found` for both deleted files, `rm: no such file` and a follow-up create/read-back; the default build flow now runs 18 checks (19 with `--check-golden`).
 
 The full decision is in [`adr/0014-fat32-delete.md`](adr/0014-fat32-delete.md).
+
+## 17. Decided by ADR-0015
+
+- Shell: the capture buffer `g_capture_buf` grows to four clusters (`u8[16384]`, `MAX_CAPTURE`) and `kputc` caps capture at 16384 bytes; the new `emit <n>` command prints exactly `n` bytes (0 ≤ `n` ≤ 65535) of the repeating 16-byte pattern `0123456789ABCDEF` with no trailing newline (`emit: bad count` on a missing or non-numeric count) and is added to the `help` list.
+- FAT32 driver: `fat32_write_file` generalizes create-or-overwrite to multi-cluster chains — allocate and link `ceil(size / cluster_bytes)` clusters for a new name (freeing them all and returning `4` on allocation failure), and for an existing regular file shrink (unlink and free the excess tail, set the new last cluster to `0x0FFFFFF8`) or grow (allocate and link first, free only the new tail on failure and return `4`) before writing `size` bytes across the chain and updating the directory-entry size field through `g_fat32_found_lba`/`g_fat32_found_off`; result codes stay `0`/`1`/`2`/`3`/`4`. `fat32_append_file` generalizes append — `new_size = g_fat32_file_size + size`, return `2` if `new_size > MAX_CAPTURE`, extend the chain the same way (new result code `5` no space on allocation failure), overlay `content` at offset `g_fat32_file_size` sector by sector and update the size field. The shell maps `5` to the new stable message `append: no space`.
+- Fixture: no new fixture — the existing two-cluster `BIG.TXT` becomes the multi-cluster overwrite/append target and `emit` generates the test content at runtime, so the root image stays byte-identical (INV-02/INV-08); only the floppy hash is regenerated.
+- Verification: a new `fat32_multicluster` boot check (inside the Boot 6 FAT32 round) asserts `emit 5000 > /MULTI.TXT` (`write ok` + two-cluster read-back), `echo tiny > /BIG.TXT` (overwrite-shrink), `emit 16000 > /BIG.TXT` (overwrite-grow to four clusters), `emit 500 >> /BIG.TXT` (`append: file too large` with unchanged bytes) and `emit 3200 >> /MULTI.TXT` (`append ok` across a cluster boundary); `fat32_overwrite`/`fat32_append` are updated in place because the two-cluster `BIG.TXT` is now writable. The default build flow now runs 19 checks (20 with `--check-golden`).
+
+The full decision is in [`adr/0015-writable-multicluster-fat32.md`](adr/0015-writable-multicluster-fat32.md).

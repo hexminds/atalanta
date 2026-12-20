@@ -1,10 +1,10 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.11
+version: 0.12
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-20
 category: overview
 source_of_truth: true
 ---
@@ -50,7 +50,8 @@ source_of_truth: true
 | **Guard** | A runtime invariant check that emits the panic report with stable code `0x90` and halts when its condition is false (ADR-0009) | "assertion macro", "crash check" |
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
 | **Stdout** | The console output stream of a command; `>` redirects it into a capture buffer | "screen output", "console echo" |
-| **Output capture** | The `kputc` branch that accumulates bytes into a 4096-byte buffer while redirection is active | "pipe buffer", "tee" |
+| **Output capture** | The `kputc` branch that accumulates bytes into a 16384-byte buffer (four clusters) while redirection is active | "pipe buffer", "tee" |
+| **emit** | The shell command `emit <n>` that prints exactly `n` bytes (0–65535) of the repeating 16-byte pattern `0123456789ABCDEF` with no trailing newline, used to generate deterministic multi-cluster test content (ADR-0015) | "pattern writer", "random data generator" |
 | **Debugger monitor** | The interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with prompt `dbg> `, responding `OK` or `ERR <reason>` (ADR-0011) | "debug shell", "gdb" |
 | **Debugger stop** | The transition from executing code into the monitor, reported as `DEBUG stop=<entry\|bp\|step> rip=0x<hex>` (ADR-0011) | "break", "trap" |
 | **Breakpoint** | A software breakpoint that replaces the first byte of an address with `0xCC` (`int3`) and restores it while stopped (ADR-0011) | "watchpoint", "hardware breakpoint" |
@@ -63,13 +64,14 @@ source_of_truth: true
 | **Boot medium** | The 1.44 MB raw floppy that carries the boot chain and the kernel; not FAT12-formatted | "boot disk", "system floppy" |
 | **Data medium** | The 64 MB full-disk FAT32 volume mounted at the path root `/` | "data disk" (when contrasting with the boot floppy), "drive" |
 | **Block device driver** | The kernel module that reads/writes 512-byte sectors from the ATA primary master via PIO | "disk driver", "IDE driver" |
-| **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters), reads files, creates/overwrites/appends a single-cluster file and deletes files | "filesystem module", "fs layer" |
-| **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new or existing single-cluster file on the FAT32 volume | "pipe to file" |
-| **Single-cluster file** | A file whose data fits in one cluster (4096 bytes); the create/overwrite/append paths are single-cluster only, while `rm` deletes single- and multi-cluster files | "big file", "streamed file" |
-| **Overwrite** | The `>` path that replaces the content of an existing single-cluster 8.3 file in place, updating its directory-entry size without allocating, freeing or re-chaining clusters (ADR-0010) | "delete+create", "recreate" |
-| **Append** | The `>>` path that writes captured stdout to the end of an existing single-cluster 8.3 file, preserving the previous bytes and updating the directory-entry size without allocating, freeing or re-chaining clusters (ADR-0013) | "add to file" (it does not create a missing file), "write at end" |
+| **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters), reads files, creates/overwrites/appends a single-cluster or multi-cluster file (up to four clusters) and deletes files | "filesystem module", "fs layer" |
+| **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new or existing 8.3 file (up to four clusters) on the FAT32 volume | "pipe to file" |
+| **Single-cluster file** | A file whose data fits in one cluster (4096 bytes) | "big file", "streamed file" |
+| **Multi-cluster write** | The `>`/`>>` path that creates, overwrites or appends an 8.3 file by allocating, linking, zero-padding or freeing clusters to grow or shrink its chain up to four clusters (ADR-0015) | "big write", "stream write" |
+| **Overwrite** | The `>` path that replaces the content of an existing 8.3 file in place, growing or shrinking its cluster chain (allocating/linking or freeing tail clusters) and updating its directory-entry size (ADR-0010, ADR-0015) | "delete+create", "recreate" |
+| **Append** | The `>>` path that writes captured stdout to the end of an existing 8.3 file, extending its cluster chain when the appended bytes cross a cluster boundary and updating the directory-entry size without truncating the existing bytes (ADR-0013, ADR-0015) | "add to file" (it does not create a missing file), "write at end" |
 | **Delete** | The `rm` path that removes an existing single-cluster or multi-cluster 8.3 regular file by freeing its whole cluster chain in both FAT copies and tagging its directory entry free (ADR-0014) | "erase" (the data bytes are not zeroed; only the FAT chain is freed and the entry is tagged free) |
-| **Multi-cluster file** | A file whose FAT32 cluster chain has more than one cluster; readable by `cat`, rejected by the write/overwrite path with `write: file too large` | "chained file", "large file" |
+| **Multi-cluster file** | A file whose FAT32 cluster chain has more than one cluster, up to four clusters (16384 bytes); `cat` reads it and `>`/`>>` can create, overwrite and append it (ADR-0015) | "chained file", "large file" |
 | **VFS** | The single-mount layer that maps the FAT32 root directory to the path root `/`; a naming convention, not POSIX | "path layer", "mount manager" |
 | **Mount** | The one mapping of the FAT32 root directory to `/`; there is exactly one | "attach", "assign drive letter" |
 | **Root directory** | The FAT32 root directory, stored at the root cluster (cluster 2) | "top folder", "C:\" |

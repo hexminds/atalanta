@@ -2,7 +2,7 @@
 title: Writable multi-cluster 8.3 files through the shell > and >> redirection
 adr_id: ADR-0015
 version: 0.1
-status: Proposed
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-19
 deciders: funnyddq

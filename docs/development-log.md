@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.17
+version: 0.18
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-20
 category: overview
 source_of_truth: true
 ---
@@ -240,3 +240,14 @@ source_of_truth: true
 - Synced `requirements.md` (FR-15 Implemented), `traceability.md`, `high-level-design.md` §16, `testing.md` §3, `glossary.md` (added `Delete`), `plan/roadmap.md` (P8 done), `development-status.md` and the `.ai` card/index.
 
 **Verification**: TDD red phase — the `fat32_delete` check against the pre-kernel-change build failed (`[FAIL] fat32_delete`, 17 passed / 1 failed, exit 1). Green phase — `python tools/build_os.py` reported `18 passed, 0 failed` (1 build + 1 `persist_disk` + 16 boot); `python tools/build_os.py --check-golden` reported `19 passed, 0 failed` including `fat32_delete` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run; the root hash is unchanged. Document gates re-run green.
+
+## 2026-12-20 — Writable multi-cluster 8.3 files through `>`/`>>` (TC-015 / ADR-0015)
+
+**Scope**: create, overwrite and append a regular 8.3 file up to four clusters (16384 bytes) through `>`/`>>` per ADR-0015 / FR-16, growing or shrinking an existing cluster chain in place; long file names, subdirectories and the `|` pipeline stay deferred.
+
+- `kernel/kernel.mtm`: grew `g_capture_buf` to `u8[16384]` and capped redirected capture at `MAX_CAPTURE` (16384 = four clusters). Added the `emit <n>` shell command to the shell dispatch and `help` — it prints exactly `n` bytes (`0..65535`) of the repeating 16-byte `0123456789ABCDEF` pattern with no trailing newline, and prints `emit: bad count` on a missing or non-numeric count. Generalized `fat32_write_file` (return codes `0` created, `1` overwritten, `2` too large, `3` not a regular file, `4` no space) and `fat32_append_file` (return codes `0` ok, `2` too large, `3` not a regular file, `4` no such file, `5` no space) to multi-cluster chains: allocate + link + zero-pad the tail when growing, free the excess tail when shrinking, and free a newly-allocated chain when allocation fails; the `5` code maps to `append: no space`.
+- `tools/build_os.py`: extended Boot 6 with the multi-cluster round (`emit 5000 > /MULTI.TXT` + `cat`, `echo tiny > /BIG.TXT` + `cat`, `emit 16000 > /BIG.TXT` + `cat`, `emit 500 >> /BIG.TXT` rejected with `append: file too large`, `emit 3200 >> /MULTI.TXT` + `cat`) and added the `fat32_multicluster` check asserting the full 5000-, 16000- and 8200-byte `emit` payloads plus the reject message.
+- `tools/golden-images.sha256`: floppy hash `b61e4f37…` -> `d944b68d…` (kernel bytes changed); root image unchanged (INV-08).
+- Synced `requirements.md` (FR-16 Implemented), `traceability.md`, `high-level-design.md` §17, `testing.md` §3, `glossary.md` (added `emit`, `Multi-cluster write`, `Multi-cluster file`), `plan/roadmap.md` (P9 done), `development-status.md` and the `.ai` card/index.
+
+**Verification**: TDD red phase — the `fat32_multicluster` check against the pre-kernel-change build fails (`[FAIL] fat32_multicluster`, 18 passed / 1 failed, exit 1), per the card's Test Plan. Green phase — `python tools/build_os.py` reports `19 passed, 0 failed` (1 build + 1 `persist_disk` + 17 boot); `python tools/build_os.py --check-golden` reports `20 passed, 0 failed` including `fat32_multicluster` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash `d944b68d…` reproduces across a second `--build-only` run; the root hash `9c99c1af…` is unchanged. Document gates re-run green.
