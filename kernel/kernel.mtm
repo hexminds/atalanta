@@ -110,6 +110,14 @@ let g_capture: i32 = 0;
 let g_capture_buf: u8[16384];
 let g_capture_len: i32 = 0;
 
+// ---- Shell pipeline stdin (ADR-0018 / FR-19) ----
+// When g_stdin_active is 1, a bare `cat` echoes g_capture_buf[0..g_stdin_len)
+// to the console instead of printing "cat: missing path". The buffer itself is
+// the existing g_capture_buf (single-buffer reuse: the right side of a
+// single-stage pipeline never re-enters capture).
+let g_stdin_active: i32 = 0;
+let g_stdin_len: i32 = 0;
+
 // ---- Panic report (ADR-0004): stable code table, vector -> description ----
 // Table-driven (INV-03). Index is the x86 exception vector; every entry is a
 // NUL-terminated string so isr_dispatch can print it without a null check.
@@ -2742,8 +2750,17 @@ unsafe function cmd_cat(): void {
     let start: i32 = 4;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
     let n: i32 = g_cmd_len - start;
-    if (n == 0) {
-        kputs("cat: missing path\n");
+    if (n <= 0) {
+        // No path: echo piped stdin if present, else the stable message (ADR-0018).
+        if (g_stdin_active != 0) {
+            let k: i32 = 0;
+            while (k < g_stdin_len) {
+                kputc(g_capture_buf[k]);
+                k = k + 1;
+            }
+        } else {
+            kputs("cat: missing path\n");
+        }
         return;
     }
     let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
@@ -2946,6 +2963,65 @@ unsafe function shell_exec(): void {
     }
     if (g_cmd_len == 0) { return; }
 
+    // Single-stage `|` pipeline (ADR-0018): scan for `|` (124) and `>` (62).
+    // A chained `|` or a `|` mixed with `>`/`>>` is rejected, not interpreted.
+    let pipe_at: i32 = -1;
+    let pipe_count: i32 = 0;
+    let has_gt: i32 = 0;
+    let sc: i32 = 0;
+    while (sc < g_cmd_len) {
+        if (g_cmd[sc] == 124) {
+            if (pipe_count == 0) {
+                pipe_at = sc;
+            }
+            pipe_count = pipe_count + 1;
+        } elseif (g_cmd[sc] == 62) {
+            has_gt = 1;
+        }
+        sc = sc + 1;
+    }
+    if (pipe_count > 1 || (pipe_count == 1 && has_gt != 0)) {
+        kputs("pipeline: unsupported\n");
+        return;
+    }
+    if (pipe_count == 1) {
+        let left_end: i32 = pipe_at;
+        while (left_end > 0 && g_cmd[left_end - 1] == 32) {
+            left_end = left_end - 1;
+        }
+        let right_start: i32 = pipe_at + 1;
+        while (right_start < g_cmd_len && g_cmd[right_start] == 32) {
+            right_start = right_start + 1;
+        }
+        if (left_end == 0 || right_start == g_cmd_len) {
+            kputs("pipeline: missing command\n");
+            return;
+        }
+        let orig_len: i32 = g_cmd_len;
+        // Left command: its stdout accumulates in g_capture_buf, as `>` does.
+        g_cmd_len = left_end;
+        g_capture = 1;
+        g_capture_len = 0;
+        shell_exec_body();
+        g_capture = 0;
+        g_cmd_len = orig_len;
+        // Promote the captured stdout to the right command's stdin.
+        g_stdin_len = g_capture_len;
+        g_stdin_active = 1;
+        // Shift the right command to g_cmd[0] and run it uncaptured.
+        let rlen: i32 = g_cmd_len - right_start;
+        let rk: i32 = 0;
+        while (rk < rlen) {
+            g_cmd[rk] = g_cmd[right_start + rk];
+            rk = rk + 1;
+        }
+        g_cmd_len = rlen;
+        shell_exec_body();
+        g_cmd_len = orig_len;
+        g_stdin_active = 0;
+        return;
+    }
+
     // Locate the `>` (or `>>`) redirection operator (62 = '>').
     let gt: i32 = -1;
     let append: i32 = 0;
@@ -3090,6 +3166,10 @@ unsafe function shell_exec_body(): void {
         } else {
             vfs_list(ls_clu);
         }
+        return;
+    }
+    if (cmd_eq("cat")) {
+        cmd_cat();
         return;
     }
     if (cmd_starts_with("cat ")) {
