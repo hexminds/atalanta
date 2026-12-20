@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.21
+version: 0.22
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -147,7 +147,17 @@ P12.1 is implemented per ADR-0018 (TC-018). Out of P12 scope and still deferred:
 
 Exit criteria for P12: FR-19, the design documents, ADR-0018, the `shell_pipeline` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 13. Sequencing rules
+## 13. Phase P13 — Shell chained `|` pipeline with `>`/`>>` composition (planned)
+
+P13.1 is planned per ADR-0019 (TC-019). Out of P13 scope and still deferred: additional stdin consumers (`wc`/`head`/`tail`), `>`/`>>` in a non-final stage, and a general streaming stdin abstraction.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P13.1 | Chained `|` and `|` + `>`/`>>` composition through the shell (TC-019 / ADR-0019) — a line splits on `|` into N stages run left-to-right; each non-final stage's captured stdout is copied into a second `g_stdin_buf` for the next stage, bare `cat` echoes that stdin, and a `>`/`>>` on the final command redirects its stdout with POSIX semantics; stable `pipeline: unsupported` / `pipeline: missing command` messages | L2 | The boot smoke test runs `echo hello | cat | cat` (prints `hello`), `ls / | cat | cat` (prints the root listing), `echo hi | cat > /PIPE.TXT` (prints `write ok`, then `cat /PIPE.TXT` returns `hi`) and `emit 1000 | cat >> /PIPE.TXT` (prints `append ok`); a `>`/`>>` in a non-final stage (`echo a | b > c | d`) prints `pipeline: unsupported`; an empty stage (`echo a | | cat`) prints `pipeline: missing command`; the `shell_pipeline` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P13: FR-20, the design documents, ADR-0019, the `shell_pipeline` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 14. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.22
+version: 0.23
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -294,3 +294,17 @@ source_of_truth: true
 - Moved `FR-19` to `Implemented` and `ADR-0018` to `Accepted`, updated the design/testing/roadmap/status/log documents, and marked `TC-018` Done.
 
 **Verification**: TDD red phase — the `shell_pipeline` check against the pre-kernel-change build fails while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `24 passed, 0 failed` (1 build + 1 `persist_disk` + 22 boot); `python tools/build_os.py --check-golden` reports `25 passed, 0 failed` including `shell_pipeline` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.
+
+## 2026-12-21 — P13 planning: shell chained `|` pipeline with `>`/`>>` composition (ADR-0019 / TC-019)
+
+**Scope**: plan P13 — a chained `|` operator that composes any number of stages left-to-right, plus `|` composed with `>`/`>>` on the final command (POSIX semantics). Per the owner's three decisions: chained `|` is supported; `|` + `>`/`>>` follows POSIX (the redirection binds to the final command); no explicit stage limit. `cat` stays the sole stdin consumer; `>`/`>>` in a non-final stage, `wc`/`head`/`tail` and a streaming stdin abstraction remain deferred.
+
+- `docs/adr/0019-shell-chained-pipeline.md`: new ADR (Proposed, L2) — double-buffer hand-off (`g_stdin_buf` added, `kputc` still captures into `g_capture_buf`, `cmd_cat` echoes `g_stdin_buf`), stable `pipeline: unsupported`/`pipeline: missing command` messages, no explicit stage limit.
+- `.ai/task-cards/TC-019-shell-chained-pipeline.md`: new card (Draft, L2) with the five-element design proposal and the extended `shell_pipeline` check contract.
+- `docs/adr/README.md`: added the ADR-0019 index row (`Proposed`).
+- `docs/plan/roadmap.md`: added Phase P13 (planned) and renumbered the sequencing rules to §14.
+- `docs/requirements.md`: added `FR-20` (`Not started`). `docs/traceability.md`: added the `FR-20` row and a Gaps note (ADR-0019 `Proposed`, TC-019 `Draft`).
+- `docs/development-status.md`: snapshot rewritten to P13 planned (planned/deferred lists, documents, next steps, open items, key numbers: 19 ADRs / 19 cards / 20 FR).
+- `.ai/sessions/SESSION-20261221-02.md`: this planning session record.
+
+**Verification**: no code was written (planning gate only); the ADR is `Proposed` and the card `Draft`. Document gates re-run green after index and context-map regeneration. Implementation starts only after the owner accepts ADR-0019 and confirms TC-019.
