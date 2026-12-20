@@ -44,6 +44,14 @@ BIG_CONTENT = (
     + b":BIGEND"
 )
 
+# VFAT long-file-name fixture (ADR-0017 / FR-18): a 16-character name that
+# cannot fit in 8.3, so the volume carries two LFN entries followed by its
+# 8.3 alias. The alias and checksum use the same rules as the kernel (ASCII
+# letters/digits only, upper-cased, "~1" suffix).
+LFN_FILE_NAME = "LongFileName.TXT"
+LFN_SHORT_NAME = b"LONGFI~1TXT"       # 11-byte 8.3 alias of LFN_FILE_NAME
+LFN_FILE_CONTENT = b"This is a long file name.\n"
+LFN_CLUSTER = 6
 # Bochs ata0-master flat geometry (256 * 16 * 32 == 131072 sectors) is mirrored
 # in the BPB so the CHS fields agree with the LBA geometry.
 SECTORS_PER_TRACK = 32
@@ -88,6 +96,56 @@ def _dir_entry(name11: bytes, attr: int, cluster: int, size: int) -> bytes:
     return bytes(entry)
 
 
+def _vfat_checksum(name11: bytes) -> int:
+    """VFAT short-name checksum: rotate-and-add over the 11-byte name."""
+    s = 0
+    for b in name11:
+        s = ((s & 1) << 7) + (s >> 1) + b
+        s &= 0xFF
+    return s
+
+
+def _lfn_entry(seq: int, units: bytes, checksum: int) -> bytes:
+    """Build one 32-byte VFAT LFN entry from up to 13 UTF-16LE code units.
+
+    `seq` is the 1-based sequence number with bit 0x40 set on the final entry.
+    `units` holds this entry's code units (<= 26 bytes); unused slots are
+    filled with 0xFFFF. The 13 code units are split 5 / 6 / 2 across offsets
+    1, 14 and 28, exactly as the kernel's LFN reader expects.
+    """
+    entry = bytearray(32)
+    entry[0] = seq & 0xFF
+    entry[11] = 0x0F
+    entry[13] = checksum
+    entry[26:28] = b"\x00\x00"
+    for i in range(13):
+        if i * 2 + 1 < len(units):
+            cu = units[i * 2:i * 2 + 2]
+        else:
+            cu = b"\xff\xff"
+        if i < 5:
+            entry[1 + i * 2:1 + i * 2 + 2] = cu
+        elif i < 11:
+            j = i - 5
+            entry[14 + j * 2:14 + j * 2 + 2] = cu
+        else:
+            j = i - 11
+            entry[28 + j * 2:28 + j * 2 + 2] = cu
+    return bytes(entry)
+
+
+def _lfn_entries(name: str, short11: bytes) -> bytes:
+    """Return the concatenated VFAT LFN entries (disk order: last first) for
+    `name`, whose 8.3 alias is the 11-byte `short11`."""
+    units = name.encode("utf-16-le")
+    n_entries = (len(units) + 25) // 26          # 13 code units per entry
+    checksum = _vfat_checksum(short11)
+    out = bytearray()
+    for seq in range(n_entries, 0, -1):
+        chunk = units[(seq - 1) * 26:seq * 26]
+        out += _lfn_entry(seq | (0x40 if seq == n_entries else 0), chunk, checksum)
+    return bytes(out)
+
 def format_fat32() -> bytes:
     """Return the full 64 MiB FAT32 volume as bytes."""
     img = bytearray(TOTAL_SECTORS * SECTOR)
@@ -126,9 +184,9 @@ def format_fat32() -> bytes:
     fsi = bytearray(SECTOR)
     struct.pack_into("<I", fsi, 0, 0x41615252)   # LeadSig
     struct.pack_into("<I", fsi, 484, 0x61417272)  # StructSig
-    free_count = CLUSTER_COUNT - 4               # root + HELLO + two BIG clusters
+    free_count = CLUSTER_COUNT - 5               # root + HELLO + two BIG + LFN
     struct.pack_into("<I", fsi, 488, free_count)
-    struct.pack_into("<I", fsi, 492, BIG_SECOND_CLUSTER + 1)  # NextFree hint
+    struct.pack_into("<I", fsi, 492, LFN_CLUSTER + 1)  # NextFree hint
     struct.pack_into("<I", fsi, 508, 0xAA550000)  # TrailSig
     img[SECTOR:2 * SECTOR] = fsi
 
@@ -140,6 +198,7 @@ def format_fat32() -> bytes:
     struct.pack_into("<I", fat, 3 * 4, 0x0FFFFFFF)   # file cluster: EOC
     struct.pack_into("<I", fat, 4 * 4, BIG_SECOND_CLUSTER)  # BIG.TXT: 4 -> 5
     struct.pack_into("<I", fat, 5 * 4, 0x0FFFFFFF)   # BIG.TXT second cluster: EOC
+    struct.pack_into("<I", fat, 6 * 4, 0x0FFFFFFF)   # LFN file cluster: EOC
     for fat_idx in range(NUM_FATS):
         off = (RESERVED_SECTORS + fat_idx * FAT_SIZE) * SECTOR
         img[off:off + len(fat)] = fat
@@ -150,6 +209,12 @@ def format_fat32() -> bytes:
     root[32:64] = _dir_entry(b"..         ", 0x10, 0, 0)
     root[64:96] = _dir_entry(FILE_NAME, 0x20, FILE_CLUSTER, len(FILE_CONTENT))
     root[96:128] = _dir_entry(BIG_NAME, 0x20, BIG_CLUSTER, len(BIG_CONTENT))
+    lfn_blob = _lfn_entries(LFN_FILE_NAME, LFN_SHORT_NAME)
+    lfn_off = 128
+    root[lfn_off:lfn_off + len(lfn_blob)] = lfn_blob
+    short_off = lfn_off + len(lfn_blob)
+    root[short_off:short_off + 32] = _dir_entry(
+        LFN_SHORT_NAME, 0x20, LFN_CLUSTER, len(LFN_FILE_CONTENT))
     root_lba = _cluster_to_lba(ROOT_CLUSTER)
     img[root_lba * SECTOR:(root_lba + SECTORS_PER_CLUSTER) * SECTOR] = root
 
@@ -160,6 +225,10 @@ def format_fat32() -> bytes:
     # --- BIG.TXT data (chain 4 -> 5; clusters are contiguous in the image) ---
     big_lba = _cluster_to_lba(BIG_CLUSTER)
     img[big_lba * SECTOR:big_lba * SECTOR + len(BIG_CONTENT)] = BIG_CONTENT
+
+    # --- LFN file data (cluster 6) ---
+    lfn_lba = _cluster_to_lba(LFN_CLUSTER)
+    img[lfn_lba * SECTOR:lfn_lba * SECTOR + len(LFN_FILE_CONTENT)] = LFN_FILE_CONTENT
 
     return bytes(img)
 

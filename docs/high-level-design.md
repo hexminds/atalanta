@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.16
+version: 0.17
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -21,8 +21,8 @@ source_of_truth: true
 | Kernel | CPU and machine initialization: stack, GDT, mode switch, IDT, ISR and the console. | `kernel/` (Matum) |
 | Console driver | VGA text-mode output: clear and write string. | `kernel/kernel.mtm` (Matum) |
 | Block device driver | ATA PIO LBA28 read of 512-byte sectors from the ATA primary master, polled with a bounded timeout; errors panic with stable codes. | `kernel/kernel.mtm` (Matum) |
-| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create a new single-cluster file, overwrite an existing single-cluster 8.3 file in place, append to an existing single-cluster 8.3 file, delete an existing 8.3 regular file by freeing its cluster chain, and create/overwrite/append an 8.3 file up to four clusters by allocating, linking, zero-padding and freeing clusters as needed (ADR-0008, ADR-0010, ADR-0013, ADR-0014, ADR-0015). | `kernel/kernel.mtm` (Matum) |
-| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by 8.3 name and creates, overwrites, appends to or deletes an 8.3 file (up to four clusters). | `kernel/kernel.mtm` (Matum) |
+| FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create, overwrite, append and delete files (single-cluster and up to four clusters by allocating, linking, zero-padding and freeing clusters as needed), and read/write VFAT long file names (assemble and decode LFN entries to UTF-8, convert UTF-8 to UTF-16LE, generate short-name aliases, free LFN entries on delete) (ADR-0008, ADR-0010, ADR-0013, ADR-0014, ADR-0015, ADR-0017). | `kernel/kernel.mtm` (Matum) |
+| VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by name (long name preferred, 8.3 fallback) and creates, overwrites, appends to or deletes a file (up to four clusters). | `kernel/kernel.mtm` (Matum) |
 | Debugger monitor | Interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with a fixed `DEBUG stop=<reason> rip=0x<hex>` / `dbg> ` contract; reads/writes identity-mapped memory and drives software breakpoints and single-step (ADR-0011). | `kernel/kernel.mtm` (Matum) |
 
 Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
@@ -81,8 +81,8 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
 | Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
-| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append, delete (cluster-chain free), multi-cluster create/overwrite/append up to four clusters (chain link/extend/free) and component-wise directory lookup/create/remove (`fat32_find_in`, `fat32_mkdir`, `fat32_rmdir`); owns no path policy. |
-| VFS | The single `/` mount, 8.3 absolute/relative path resolution (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of an 8.3 file plus directory create/enter/remove; owns no on-disk format. |
+| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append, delete (cluster-chain free), multi-cluster create/overwrite/append up to four clusters (chain link/extend/free), VFAT LFN read/write (assemble/decode LFN entries, UTF-8 <-> UTF-16LE conversion, short-alias generation, LFN delete) and component-wise directory lookup/create/remove (`fat32_find_in`, `fat32_mkdir`, `fat32_rmdir`); owns no path policy. |
+| VFS | The single `/` mount, absolute/relative path resolution by name (long name preferred, 8.3 fallback) (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of a file plus directory create/enter/remove; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 
 ## 7. Host build (Windows-first)
@@ -188,3 +188,15 @@ The full decision is in [`adr/0015-writable-multicluster-fat32.md`](adr/0015-wri
 - Nested paths: `ls [path]`, `cat <path>`, `rm <path>` and `>`/`>>` to `<path>` resolve through `vfs_resolve_path`; `rm` on a directory stays `rm: not a file`. Root-level single-component messages are preserved.
 
 The full decision is in [`adr/0016-fat32-subdirectories.md`](adr/0016-fat32-subdirectories.md).
+
+## 19. Decided by ADR-0017
+
+- Encoding model: kernel filenames are UTF-8 byte strings; on disk, VFAT LFN entries store UTF-16LE, converted at the directory-entry boundary (BMP code points map to 1-3 UTF-8 bytes, non-BMP use surrogate pairs). No other codepage is supported.
+- Read path: directory iteration assembles the LFN entries preceding each short entry — the sequence byte (bit `0x40` marks the last entry, stored first), 13 UTF-16LE code units per entry and the checksum at offset 13 — and accepts the assembled name only when its checksum matches the following short entry; otherwise it falls back to the 8.3 name. `fat32_print_name`, `fat32_find` and path resolution display and match the long name first.
+- Write path: `>`/`>>`/`mkdir` write the LFN entries, a generated short alias and the checksum. The alias follows the MS convention — uppercase the ASCII subset, strip the characters `" * / : < > ? \ |`, split at the last dot, keep up to 6 base characters + `~N` and up to 3 extension characters, increment `N` to avoid a collision, and drop non-ASCII characters. A name that already fits 8.3 is written as before (short entry only).
+- Case sensitivity: long-name matching is case-sensitive (byte-wise UTF-8); the short entry stores the uppercased alias and is matched byte-wise as before; no case folding is applied.
+- Delete: `rm`/`rmdir` free the LFN entries preceding the short entry (tag them `0xE5`) together with the short entry, leaving no dangling LFN entries.
+- Allocation: a name needing N LFN entries makes `fat32_find_free_dir_entry` locate N+1 contiguous free entries (N LFN + 1 short) instead of a single slot.
+- Fixture and tests: `tools/fat32_format.py` seeds a long-named fixture so the read path is verified against a reference implementation; the boot smoke test adds `fat32_lfn_read`/`fat32_lfn_write`/`fat32_lfn_delete` checks that list, read, create, overwrite, append and delete long names at runtime. The root image and its golden hash regenerate.
+
+The full decision is in [`adr/0017-fat32-long-file-names.md`](adr/0017-fat32-long-file-names.md).

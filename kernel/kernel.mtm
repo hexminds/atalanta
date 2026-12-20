@@ -64,6 +64,26 @@ let g_fat32_first_data_sector: u32 = 0;
 let g_fat32_file_size: u32 = 0;
 // 8.3 encoded lookup target for `cat` (space-padded, not NUL-terminated).
 let g_fat32_target: u8[11];
+// ---- FAT32 VFAT long file name (LFN) state (ADR-0017 / FR-18) ----
+// Raw LFN entries accumulated while scanning a directory. Each entry is stored
+// as 26 bytes (13 UTF-16LE code units) in disk order - the last LFN entry
+// (sequence bit 0x40) is stored first, so the final name is read from slot
+// (count-1) down to slot 0. 20 entries cover the 255-code-unit VFAT maximum.
+let g_lfn_slots: u8[520];
+let g_lfn_count: i32 = 0;
+// Checksum byte of the LFN entry adjacent to the short entry (sequence 1),
+// verified against the short entry's 11-byte checksum.
+let g_lfn_last_checksum: u8 = 0;
+// Decoded long name as UTF-8 (kernel side) for the matched short entry.
+let g_lfn_name: u8[128];
+let g_lfn_len: i32 = 0;
+let g_lfn_have: i32 = 0;
+// Long-name lookup target as UTF-8, set by path resolution before a lookup.
+let g_lfn_target: u8[128];
+let g_lfn_target_len: i32 = 0;
+// UTF-16LE code units for writing an LFN (up to 255 units => 510 bytes).
+let g_lfn_utf16: u8[510];
+let g_lfn_units: i32 = 0;
 // Scratch 8.3 name buffer for building "." / ".." entries (ADR-0016).
 let g_dir_name: u8[11];
 // Free directory entry located by fat32_find_free_dir_entry (sector LBA + offset).
@@ -96,7 +116,7 @@ let g_capture_len: i32 = 0;
 let g_panic_desc: pointer(u8)[32];
 
 // ---- Serial COM1 (0x3F8) + Bochs Debug Port (0xE9) ----
-function serial_init(): void {
+unsafe function serial_init(): void {
     outb(cast(u16, 0x3F9), cast(u8, 0x00)); // Disable interrupts
     outb(cast(u16, 0x3FB), cast(u8, 0x80)); // Enable DLAB
     outb(cast(u16, 0x3F8), cast(u8, 0x03)); // 38400 baud (divisor 3)
@@ -106,7 +126,7 @@ function serial_init(): void {
     outb(cast(u16, 0x3FC), cast(u8, 0x0B)); // IRQs enabled, RTS/DSR set
 }
 
-function serial_putc(ch: u8): void {
+unsafe function serial_putc(ch: u8): void {
     // Also mirror to Bochs 0xE9 debug port
     outb(cast(u16, 0xE9), ch);
     let spins: i32 = 0;
@@ -120,7 +140,7 @@ function serial_putc(ch: u8): void {
     outb(cast(u16, 0x3F8), ch);
 }
 
-function serial_has_rx(): i32 {
+unsafe function serial_has_rx(): i32 {
     let lsr: u8 = inb(cast(u16, 0x3FD));
     if ((cast(i32, lsr) & 0x01) != 0) {
         return 1;
@@ -128,12 +148,12 @@ function serial_has_rx(): i32 {
     return 0;
 }
 
-function serial_getc(): u8 {
+unsafe function serial_getc(): u8 {
     return inb(cast(u16, 0x3F8));
 }
 
 // ---- VGA Text Mode (0xB8000, 80x25) ----
-function vga_set_cursor(row: i32, col: i32): void {
+unsafe function vga_set_cursor(row: i32, col: i32): void {
     let pos: i32 = row * 80 + col;
     outb(cast(u16, 0x3D4), cast(u8, 0x0F));
     outb(cast(u16, 0x3D5), cast(u8, pos & 0xFF));
@@ -141,7 +161,7 @@ function vga_set_cursor(row: i32, col: i32): void {
     outb(cast(u16, 0x3D5), cast(u8, (pos >> 8) & 0xFF));
 }
 
-function vga_clear(): void {
+unsafe function vga_clear(): void {
     let vga: pointer(u16) = cast(pointer(u16), 0xB8000);
     let i: i32 = 0;
     while (i < 2000) {
@@ -153,7 +173,7 @@ function vga_clear(): void {
     vga_set_cursor(0, 0);
 }
 
-function vga_scroll(): void {
+unsafe function vga_scroll(): void {
     let vga: pointer(u16) = cast(pointer(u16), 0xB8000);
     let i: i32 = 0;
     while (i < 1920) {
@@ -167,7 +187,7 @@ function vga_scroll(): void {
     g_vga_row = 24;
 }
 
-function vga_putc(ch: u8): void {
+unsafe function vga_putc(ch: u8): void {
     let c: i32 = cast(i32, ch);
     if (c == 13) {
         g_vga_col = 0;
@@ -206,7 +226,7 @@ function vga_putc(ch: u8): void {
 // ---- Unified Console Output ----
 // When capture is active (shell `>` redirection), bytes go to g_capture_buf
 // instead of the console; the shell flushes them to the FAT32 file afterwards.
-function kputc(ch: u8): void {
+unsafe function kputc(ch: u8): void {
     if (g_capture != 0) {
         if (g_capture_len < 16384) {
             g_capture_buf[g_capture_len] = ch;
@@ -222,7 +242,7 @@ function kputc(ch: u8): void {
 // and the L2 bootstrap frontend (String = NUL pointer) emit string literals as
 // NUL-terminated bytes, and both scale pointer(u8) indexing by one byte. Using
 // pointer(u8) here keeps this freestanding kernel frontend-agnostic.
-function str_len_raw(p: pointer(u8)): i64 {
+unsafe function str_len_raw(p: pointer(u8)): i64 {
     let n: i64 = 0;
     while (dereference(p + n) != cast(u8, 0)) {
         n = n + 1;
@@ -230,7 +250,7 @@ function str_len_raw(p: pointer(u8)): i64 {
     return n;
 }
 
-function kputs(p: pointer(u8)): void {
+unsafe function kputs(p: pointer(u8)): void {
     let i: i64 = 0;
     while (dereference(p + i) != cast(u8, 0)) {
         kputc(dereference(p + i));
@@ -238,7 +258,7 @@ function kputs(p: pointer(u8)): void {
     }
 }
 
-function kput_u64(v: u64): void {
+unsafe function kput_u64(v: u64): void {
     let buf: u8[32];
     let pos: i32 = 0;
     if (v == cast(u64, 0)) {
@@ -258,7 +278,7 @@ function kput_u64(v: u64): void {
     }
 }
 
-function kput_hex(v: u64): void {
+unsafe function kput_hex(v: u64): void {
     kputs("0x");
     let shift: i32 = 60;
     let started: i32 = 0;
@@ -321,7 +341,7 @@ let g_dbg_pos: i32 = 0;
 let g_dbg_val: u64 = 0;
 
 // Lowercase two-digit hex byte printer (used by `x` and `bl`).
-function kput_byte_hex(b: u8): void {
+unsafe function kput_byte_hex(b: u8): void {
     let v: i32 = cast(i32, b);
     let hi: i32 = v >> 4;
     let lo: i32 = v & 0x0F;
@@ -329,13 +349,13 @@ function kput_byte_hex(b: u8): void {
     if (lo < 10) { kputc(cast(u8, 48 + lo)); } else { kputc(cast(u8, 87 + lo)); }
 }
 
-function dbg_skip_spaces(): void {
+unsafe function dbg_skip_spaces(): void {
     while (g_dbg_pos < g_dbg_len && g_dbg_line[g_dbg_pos] == cast(u8, 32)) {
         g_dbg_pos = g_dbg_pos + 1;
     }
 }
 
-function dbg_token_len(): i32 {
+unsafe function dbg_token_len(): i32 {
     let n: i32 = 0;
     while (g_dbg_pos + n < g_dbg_len && g_dbg_line[g_dbg_pos + n] != cast(u8, 32)) {
         n = n + 1;
@@ -343,7 +363,7 @@ function dbg_token_len(): i32 {
     return n;
 }
 
-function dbg_token_eq(start: i32, tlen: i32, s: pointer(u8)): i32 {
+unsafe function dbg_token_eq(start: i32, tlen: i32, s: pointer(u8)): i32 {
     let slen: i64 = str_len_raw(s);
     if (cast(i64, tlen) != slen) { return 0; }
     let i: i32 = 0;
@@ -354,14 +374,14 @@ function dbg_token_eq(start: i32, tlen: i32, s: pointer(u8)): i32 {
     return 1;
 }
 
-function dbg_hex_digit(c: u8): i32 {
+unsafe function dbg_hex_digit(c: u8): i32 {
     if (c >= cast(u8, 48) && c <= cast(u8, 57)) { return cast(i32, c) - 48; }
     if (c >= cast(u8, 97) && c <= cast(u8, 102)) { return cast(i32, c) - 87; }
     if (c >= cast(u8, 65) && c <= cast(u8, 70)) { return cast(i32, c) - 55; }
     return -1;
 }
 
-function dbg_parse_hex(start: i32, len: i32): i32 {
+unsafe function dbg_parse_hex(start: i32, len: i32): i32 {
     let i: i32 = start;
     if (len >= 2 && g_dbg_line[i] == cast(u8, 48) && (g_dbg_line[i + 1] == cast(u8, 120) || g_dbg_line[i + 1] == cast(u8, 88))) {
         i = i + 2;
@@ -380,7 +400,7 @@ function dbg_parse_hex(start: i32, len: i32): i32 {
     return 1;
 }
 
-function dbg_parse_dec(start: i32, len: i32): i32 {
+unsafe function dbg_parse_dec(start: i32, len: i32): i32 {
     let i: i32 = start;
     let val: u64 = cast(u64, 0);
     let digits: i32 = 0;
@@ -396,7 +416,7 @@ function dbg_parse_dec(start: i32, len: i32): i32 {
     return 1;
 }
 
-function dbg_find_bp(addr: u64): i32 {
+unsafe function dbg_find_bp(addr: u64): i32 {
     let i: i32 = 0;
     while (i < 8) {
         if (g_dbg_bp_active[i] != 0 && g_dbg_bp_addr[i] == addr) { return i; }
@@ -405,7 +425,7 @@ function dbg_find_bp(addr: u64): i32 {
     return -1;
 }
 
-function dbg_find_free_slot(): i32 {
+unsafe function dbg_find_free_slot(): i32 {
     let i: i32 = 0;
     while (i < 8) {
         if (g_dbg_bp_active[i] == 0) { return i; }
@@ -414,7 +434,7 @@ function dbg_find_free_slot(): i32 {
     return -1;
 }
 
-function dbg_repatch_all(): void {
+unsafe function dbg_repatch_all(): void {
     let i: i32 = 0;
     while (i < 8) {
         if (g_dbg_bp_active[i] != 0) {
@@ -427,12 +447,12 @@ function dbg_repatch_all(): void {
 
 // ---- Debugger command handlers ----
 
-function dbg_cmd_help(): void {
+unsafe function dbg_cmd_help(): void {
     kputs("Commands: regs x w bp bc bl si c halt help\n");
     kputs("OK\n");
 }
 
-function dbg_cmd_regs(): void {
+unsafe function dbg_cmd_regs(): void {
     let f: pointer(InterruptFrame) = g_dbg_frame;
     kputs("r15="); kput_hex(f.r15); kputs("\n");
     kputs("r14="); kput_hex(f.r14); kputs("\n");
@@ -460,7 +480,7 @@ function dbg_cmd_regs(): void {
     kputs("OK\n");
 }
 
-function dbg_cmd_x(): void {
+unsafe function dbg_cmd_x(): void {
     dbg_skip_spaces();
     let alen: i32 = dbg_token_len();
     if (alen == 0 || dbg_parse_hex(g_dbg_pos, alen) == 0) {
@@ -505,7 +525,7 @@ function dbg_cmd_x(): void {
     kputs("\nOK\n");
 }
 
-function dbg_cmd_w(): void {
+unsafe function dbg_cmd_w(): void {
     dbg_skip_spaces();
     let alen: i32 = dbg_token_len();
     if (alen == 0 || dbg_parse_hex(g_dbg_pos, alen) == 0) {
@@ -550,7 +570,7 @@ function dbg_cmd_w(): void {
     kputs("OK\n");
 }
 
-function dbg_cmd_bp(): void {
+unsafe function dbg_cmd_bp(): void {
     dbg_skip_spaces();
     let addr: u64;
     let alen: i32 = dbg_token_len();
@@ -585,7 +605,7 @@ function dbg_cmd_bp(): void {
     kputs("OK\n");
 }
 
-function dbg_cmd_bc(): void {
+unsafe function dbg_cmd_bc(): void {
     dbg_skip_spaces();
     let addr: u64;
     let alen: i32 = dbg_token_len();
@@ -615,7 +635,7 @@ function dbg_cmd_bc(): void {
     kputs("OK\n");
 }
 
-function dbg_cmd_bl(): void {
+unsafe function dbg_cmd_bl(): void {
     let i: i32 = 0;
     while (i < 8) {
         if (g_dbg_bp_active[i] != 0) {
@@ -629,12 +649,12 @@ function dbg_cmd_bl(): void {
     kputs("OK\n");
 }
 
-function dbg_cmd_si(): void {
+unsafe function dbg_cmd_si(): void {
     let f: pointer(InterruptFrame) = g_dbg_frame;
     f.rflags = f.rflags | cast(u64, 0x100);
 }
 
-function dbg_cmd_cont(): void {
+unsafe function dbg_cmd_cont(): void {
     let f: pointer(InterruptFrame) = g_dbg_frame;
     if (g_dbg_at_bp != cast(u64, 0)) {
         g_dbg_stepping = 1;
@@ -645,12 +665,12 @@ function dbg_cmd_cont(): void {
     dbg_repatch_all();
 }
 
-function dbg_cmd_halt(): void {
+unsafe function dbg_cmd_halt(): void {
     kputs("System halted.\n");
     cpu_halt_loop();
 }
 
-function dbg_exec(): i32 {
+unsafe function dbg_exec(): i32 {
     g_dbg_pos = 0;
     dbg_skip_spaces();
     if (g_dbg_pos >= g_dbg_len) { return 0; }
@@ -671,7 +691,7 @@ function dbg_exec(): i32 {
     return 0;
 }
 
-function dbg_line_read(): void {
+unsafe function dbg_line_read(): void {
     while (1) {
         let ch: u8 = kgetc();
         let c: i32 = cast(i32, ch);
@@ -695,7 +715,7 @@ function dbg_line_read(): void {
     }
 }
 
-function dbg_loop(): void {
+unsafe function dbg_loop(): void {
     // The stop arrived through an interrupt gate (IF cleared), which masks IRQ1
     // and would drop PS/2 keystrokes typed at the GUI. Re-enable interrupts so
     // the keyboard ring buffer is filled and kgetc can serve both COM1 and PS/2.
@@ -710,7 +730,7 @@ function dbg_loop(): void {
     }
 }
 
-function dbg_stop(frame: pointer(InterruptFrame), reason: pointer(u8)): void {
+unsafe function dbg_stop(frame: pointer(InterruptFrame), reason: pointer(u8)): void {
     g_dbg_frame = frame;
     kputs("DEBUG stop=");
     kputs(reason);
@@ -722,7 +742,7 @@ function dbg_stop(frame: pointer(InterruptFrame), reason: pointer(u8)): void {
 
 // Stable panic-code table (INV-03): every vector maps to a printable name,
 // defaulting to "?" so isr_dispatch never dereferences a null description.
-function panic_desc_init(): void {
+unsafe function panic_desc_init(): void {
     let i: i32 = 0;
     while (i < 32) {
         g_panic_desc[i] = "?";
@@ -739,7 +759,7 @@ function panic_desc_init(): void {
 // ADR-0004 panic report protocol: one field per line, fixed order.
 // Vectors 1 (#DB) and 3 (#BP) are debugger stops (ADR-0011); every other
 // vector keeps the panic path below.
-export function isr_dispatch(frame: pointer(InterruptFrame)): void {
+export unsafe function isr_dispatch(frame: pointer(InterruptFrame)): void {
     if (frame.vec == cast(u64, 1)) {
         frame.rflags = frame.rflags & cast(u64, 0xFFFFFFFFFFFFFEFF);
         if (g_dbg_stepping != 0) {
@@ -809,7 +829,7 @@ export function isr_dispatch(frame: pointer(InterruptFrame)): void {
 }
 
 // ---- 64-bit IDT & 8259 PIC ----
-function idt_set_gate(vec: i32, handler: u64): void {
+unsafe function idt_set_gate(vec: i32, handler: u64): void {
     let lo: u64 = (handler & cast(u64, 0xFFFF)) |
                   (cast(u64, 0x18) << cast(u64, 16)) |
                   (cast(u64, 0x8E00) << cast(u64, 32)) |
@@ -819,7 +839,7 @@ function idt_set_gate(vec: i32, handler: u64): void {
     g_idt[vec * 2 + 1] = hi;
 }
 
-function pic_init(): void {
+unsafe function pic_init(): void {
     // ICW1
     outb(cast(u16, 0x20), cast(u8, 0x11));
     outb(cast(u16, 0xA0), cast(u8, 0x11));
@@ -837,7 +857,7 @@ function pic_init(): void {
     outb(cast(u16, 0xA1), cast(u8, 0xFF));
 }
 
-function idt_init(): void {
+unsafe function idt_init(): void {
     let spurious_addr: u64 = isr_spurious_addr();
     let irq1_addr: u64 = isr_irq1_addr();
     let i: i32 = 0;
@@ -862,7 +882,7 @@ function idt_init(): void {
 }
 
 // ---- PS/2 Keyboard Scancode Set 1 ----
-function scancode_to_ascii(sc: i32, shift: i32): u8 {
+unsafe function scancode_to_ascii(sc: i32, shift: i32): u8 {
     let normal: pointer(u8) = "  1234567890-=  qwertyuiop[]\n asdfghjkl;'` \\zxcvbnm,./ *               789-456+1230.";
     let shifted: pointer(u8) = "  !@#$%^&*()_+  QWERTYUIOP{}\n ASDFGHJKL:\"~ |ZXCVBNM<>? *               789-456+1230.";
     if (sc == 0x0E) { return cast(u8, 8); }   // Backspace
@@ -873,7 +893,7 @@ function scancode_to_ascii(sc: i32, shift: i32): u8 {
     return dereference(normal + cast(i64, sc));
 }
 
-export function kbd_irq_handler(): void {
+export unsafe function kbd_irq_handler(): void {
     let sc: i32 = cast(i32, inb(cast(u16, 0x60)));
     if (sc == 0x2A || sc == 0x36) {
         g_kbd_shift = 1;
@@ -893,7 +913,7 @@ export function kbd_irq_handler(): void {
     outb(cast(u16, 0x20), cast(u8, 0x20));
 }
 
-function kgetc(): u8 {
+unsafe function kgetc(): u8 {
     while (1) {
         if (g_kbd_tail != g_kbd_head) {
             let ch: u8 = g_kbd_buf[g_kbd_tail];
@@ -911,7 +931,7 @@ function kgetc(): u8 {
 // One bit per frame; byte index = frame>>3, bit index = frame&7 (looked up in
 // g_pmm_mask / g_pmm_not_mask so no variable shift is emitted by either frontend).
 
-function pmm_bit_set(frame: u64): void {
+unsafe function pmm_bit_set(frame: u64): void {
     let byte_off: i32 = cast(i32, frame >> cast(u64, 3));
     let bit: i32 = cast(i32, frame & cast(u64, 7));
     let mask: u8 = g_pmm_mask[bit];
@@ -919,7 +939,7 @@ function pmm_bit_set(frame: u64): void {
     g_pmm_bitmap[byte_off] = cast(u8, cast(i32, cur) | cast(i32, mask));
 }
 
-function pmm_bit_clear(frame: u64): void {
+unsafe function pmm_bit_clear(frame: u64): void {
     let byte_off: i32 = cast(i32, frame >> cast(u64, 3));
     let bit: i32 = cast(i32, frame & cast(u64, 7));
     let not_mask: u8 = g_pmm_not_mask[bit];
@@ -927,7 +947,7 @@ function pmm_bit_clear(frame: u64): void {
     g_pmm_bitmap[byte_off] = cast(u8, cast(i32, cur) & cast(i32, not_mask));
 }
 
-function pmm_bit_get(frame: u64): i32 {
+unsafe function pmm_bit_get(frame: u64): i32 {
     let byte_off: i32 = cast(i32, frame >> cast(u64, 3));
     let bit: i32 = cast(i32, frame & cast(u64, 7));
     let mask: u8 = g_pmm_mask[bit];
@@ -936,7 +956,7 @@ function pmm_bit_get(frame: u64): i32 {
     return 0;
 }
 
-function pmm_init(): void {
+unsafe function pmm_init(): void {
     g_pmm_mask[0] = cast(u8, 0x01);
     g_pmm_mask[1] = cast(u8, 0x02);
     g_pmm_mask[2] = cast(u8, 0x04);
@@ -1024,7 +1044,7 @@ function pmm_init(): void {
     g_pmm_next_hint = 0;
 }
 
-function pmm_alloc_page(): u64 {
+unsafe function pmm_alloc_page(): u64 {
     let scanned: u64 = 0;
     let f: u64 = g_pmm_next_hint;
     while (scanned < g_pmm_total_frames) {
@@ -1045,7 +1065,7 @@ function pmm_alloc_page(): u64 {
     return cast(u64, 0);
 }
 
-function pmm_free_page(addr: u64): void {
+unsafe function pmm_free_page(addr: u64): void {
     if (addr == cast(u64, 0)) { return; }
     let frame: u64 = addr / cast(u64, 4096);
     if (frame >= g_pmm_total_frames) { return; }
@@ -1056,7 +1076,7 @@ function pmm_free_page(addr: u64): void {
     }
 }
 
-function pmm_self_test(): void {
+unsafe function pmm_self_test(): void {
     let f0: u64 = g_pmm_free_frames;
     let p1: u64 = pmm_alloc_page();
     let p2: u64 = pmm_alloc_page();
@@ -1101,7 +1121,7 @@ function pmm_self_test(): void {
 // fresh 4KiB page table (allocated via PMM) under an empty PDE and writes one
 // PTE; all base addresses are <4 GiB so the 0xFFFFF000 mask is sufficient.
 
-function vmm_map_page(virt: u64, phys: u64, flags: u64): i32 {
+unsafe function vmm_map_page(virt: u64, phys: u64, flags: u64): i32 {
     let pml4_idx: i32 = cast(i32, (virt >> cast(u64, 39)) & cast(u64, 0x1FF));
     let pdpt_idx: i32 = cast(i32, (virt >> cast(u64, 30)) & cast(u64, 0x1FF));
     let pd_idx: i32 = cast(i32, (virt >> cast(u64, 21)) & cast(u64, 0x1FF));
@@ -1138,7 +1158,7 @@ function vmm_map_page(virt: u64, phys: u64, flags: u64): i32 {
     return 1;
 }
 
-function vmm_unmap_page(virt: u64): void {
+unsafe function vmm_unmap_page(virt: u64): void {
     let pml4_idx: i32 = cast(i32, (virt >> cast(u64, 39)) & cast(u64, 0x1FF));
     let pdpt_idx: i32 = cast(i32, (virt >> cast(u64, 30)) & cast(u64, 0x1FF));
     let pd_idx: i32 = cast(i32, (virt >> cast(u64, 21)) & cast(u64, 0x1FF));
@@ -1160,7 +1180,7 @@ function vmm_unmap_page(virt: u64): void {
     invlpg_addr(virt);
 }
 
-function vmm_lookup_pte(virt: u64): u64 {
+unsafe function vmm_lookup_pte(virt: u64): u64 {
     let pml4_idx: i32 = cast(i32, (virt >> cast(u64, 39)) & cast(u64, 0x1FF));
     let pdpt_idx: i32 = cast(i32, (virt >> cast(u64, 30)) & cast(u64, 0x1FF));
     let pd_idx: i32 = cast(i32, (virt >> cast(u64, 21)) & cast(u64, 0x1FF));
@@ -1180,7 +1200,7 @@ function vmm_lookup_pte(virt: u64): u64 {
     return dereference(pt + pt_idx);
 }
 
-function vmm_self_test(): void {
+unsafe function vmm_self_test(): void {
     let magic: u64 = cast(u64, 0x12345678);
     let data_phys: u64 = pmm_alloc_page();
     let ok: i32 = 1;
@@ -1215,7 +1235,7 @@ function vmm_self_test(): void {
 }
 
 // ---- Runtime guard (ADR-0009): stable code 0x90 for violated invariants ----
-function guard(cond: i32, desc: pointer(u8)): void {
+unsafe function guard(cond: i32, desc: pointer(u8)): void {
     if (cond != 0) { return; }
     kputs("PANIC code=");
     kput_u64(cast(u64, 0x90));
@@ -1226,7 +1246,7 @@ function guard(cond: i32, desc: pointer(u8)): void {
 }
 
 // ---- Storage panic (ADR-0006): stable code 0x80 = ATA, 0x81 = FAT32 ----
-function panic_storage(code: u64, desc: pointer(u8)): void {
+unsafe function panic_storage(code: u64, desc: pointer(u8)): void {
     kputs("PANIC code=");
     kput_u64(code);
     kputs(" desc=");
@@ -1239,7 +1259,7 @@ function panic_storage(code: u64, desc: pointer(u8)): void {
 // Polling LBA28 on the primary channel (0x1F0), master device, no interrupts.
 // All timeouts and device errors halt with a stable ATA panic code.
 
-function ata_wait_not_busy(): i32 {
+unsafe function ata_wait_not_busy(): i32 {
     let spins: i32 = 0;
     while (spins < 100000) {
         let st: u8 = inb(cast(u16, 0x1F7));
@@ -1249,7 +1269,7 @@ function ata_wait_not_busy(): i32 {
     return 0;
 }
 
-function ata_read_sector(lba: u32, buf: pointer(u8)): void {
+unsafe function ata_read_sector(lba: u32, buf: pointer(u8)): void {
     if (ata_wait_not_busy() == 0) {
         panic_storage(cast(u64, 0x80), "ATA not-busy timeout");
         return;
@@ -1284,7 +1304,7 @@ function ata_read_sector(lba: u32, buf: pointer(u8)): void {
     panic_storage(cast(u64, 0x80), "ATA DRQ timeout");
 }
 
-function ata_write_sector(lba: u32, buf: pointer(u8)): void {
+unsafe function ata_write_sector(lba: u32, buf: pointer(u8)): void {
     if (ata_wait_not_busy() == 0) {
         panic_storage(cast(u64, 0x80), "ATA not-busy timeout");
         return;
@@ -1335,13 +1355,13 @@ function ata_write_sector(lba: u32, buf: pointer(u8)): void {
 // ---- FAT32 volume parser (FR-09) ----
 // Read-only single-volume parser. All multi-byte fields are little-endian.
 
-function read_u16_le(buf: pointer(u8), off: i32): u32 {
+unsafe function read_u16_le(buf: pointer(u8), off: i32): u32 {
     let b0: u32 = cast(u32, dereference(buf + off));
     let b1: u32 = cast(u32, dereference(buf + off + 1));
     return b0 | (b1 << cast(u32, 8));
 }
 
-function read_u32_le(buf: pointer(u8), off: i32): u32 {
+unsafe function read_u32_le(buf: pointer(u8), off: i32): u32 {
     let b0: u32 = cast(u32, dereference(buf + off));
     let b1: u32 = cast(u32, dereference(buf + off + 1));
     let b2: u32 = cast(u32, dereference(buf + off + 2));
@@ -1349,23 +1369,23 @@ function read_u32_le(buf: pointer(u8), off: i32): u32 {
     return b0 | (b1 << cast(u32, 8)) | (b2 << cast(u32, 16)) | (b3 << cast(u32, 24));
 }
 
-function write_u16_le(buf: pointer(u8), off: i32, val: u32): void {
+unsafe function write_u16_le(buf: pointer(u8), off: i32, val: u32): void {
     dereference(buf + off) = cast(u8, val & cast(u32, 0xFF));
     dereference(buf + off + 1) = cast(u8, (val >> cast(u32, 8)) & cast(u32, 0xFF));
 }
 
-function write_u32_le(buf: pointer(u8), off: i32, val: u32): void {
+unsafe function write_u32_le(buf: pointer(u8), off: i32, val: u32): void {
     dereference(buf + off) = cast(u8, val & cast(u32, 0xFF));
     dereference(buf + off + 1) = cast(u8, (val >> cast(u32, 8)) & cast(u32, 0xFF));
     dereference(buf + off + 2) = cast(u8, (val >> cast(u32, 16)) & cast(u32, 0xFF));
     dereference(buf + off + 3) = cast(u8, (val >> cast(u32, 24)) & cast(u32, 0xFF));
 }
 
-function fat32_cluster_lba(cluster: u32): u32 {
+unsafe function fat32_cluster_lba(cluster: u32): u32 {
     return g_fat32_first_data_sector + (cluster - cast(u32, 2)) * g_fat32_sectors_per_cluster;
 }
 
-function fat32_next_cluster(cluster: u32): u32 {
+unsafe function fat32_next_cluster(cluster: u32): u32 {
     let byte_off: u32 = cluster * cast(u32, 4);
     let fat_idx: u32 = byte_off / cast(u32, 512);
     let ent_off: u32 = byte_off - fat_idx * cast(u32, 512);
@@ -1374,7 +1394,7 @@ function fat32_next_cluster(cluster: u32): u32 {
     return read_u32_le(cast(pointer(u8), address(g_ata_buf[0])), cast(i32, ent_off)) & cast(u32, 0x0FFFFFFF);
 }
 
-function fat32_mount(): void {
+unsafe function fat32_mount(): void {
     ata_read_sector(cast(u32, 0), cast(pointer(u8), address(g_ata_buf[0])));
     let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
     if (dereference(buf + 510) != cast(u8, 0x55) || dereference(buf + 511) != cast(u8, 0xAA)) {
@@ -1401,7 +1421,7 @@ function fat32_mount(): void {
 
 // ---- Minimal VFS (ADR-0006): single read-only volume mounted at / ----
 
-function fat32_print_name(ent: pointer(u8)): void {
+unsafe function fat32_print_name(ent: pointer(u8)): void {
     let end: i32 = 8;
     while (end > 0) {
         if (dereference(ent + (end - 1)) != cast(u8, 32)) { break; }
@@ -1428,9 +1448,218 @@ function fat32_print_name(ent: pointer(u8)): void {
     kputs("\n");
 }
 
-function vfs_list(dir_cluster: u32): void {
+// ---- FAT32 VFAT long file name (LFN) helpers (ADR-0017 / FR-18) ----
+
+// VFAT short-name checksum: fold the 11-byte short name with the MS
+// rotate-and-add recurrence; verified against each LFN entry's checksum byte.
+unsafe function lfn_checksum(ent11: pointer(u8)): u8 {
+    let sum: u8 = cast(u8, 0);
+    let i: i32 = 0;
+    while (i < 11) {
+        let s: i32 = cast(i32, sum);
+        let rot: i32 = ((s & 1) << 7) | (s >> 1);
+        sum = cast(u8, (rot + cast(i32, dereference(ent11 + i))) & 0xFF);
+        i = i + 1;
+    }
+    return sum;
+}
+
+// Accumulate one LFN directory entry (attr == 0x0F) into g_lfn_slots. Entries
+// arrive in disk order (last LFN entry first, sequence bit 0x40 set), so the
+// final name is assembled from slot (count-1) down to slot 0.
+unsafe function lfn_accumulate(ent: pointer(u8)): void {
+    let attr: u8 = dereference(ent + 11);
+    if ((cast(i32, attr) & 0x0F) != 0x0F) { return; }
+    let seq: u8 = dereference(ent + 0);
+    if ((cast(i32, seq) & 0x40) != 0) {
+        g_lfn_count = 0;
+    }
+    if (g_lfn_count >= 20) { return; }
+    let base: i32 = g_lfn_count * 26;
+    let j: i32 = 0;
+    while (j < 10) {
+        g_lfn_slots[base + j] = dereference(ent + 1 + j);
+        j = j + 1;
+    }
+    let k: i32 = 0;
+    while (k < 12) {
+        g_lfn_slots[base + 10 + k] = dereference(ent + 14 + k);
+        k = k + 1;
+    }
+    g_lfn_slots[base + 22] = dereference(ent + 28);
+    g_lfn_slots[base + 23] = dereference(ent + 29);
+    g_lfn_slots[base + 24] = dereference(ent + 30);
+    g_lfn_slots[base + 25] = dereference(ent + 31);
+    g_lfn_last_checksum = dereference(ent + 13);
+    g_lfn_count = g_lfn_count + 1;
+}
+
+// Collect the accumulated LFN code units (in name order) into g_lfn_utf16.
+// Slots are read from (count-1) down to 0; 0x0000 / 0xFFFF terminate.
+unsafe function lfn_collect_units(): void {
+    g_lfn_units = 0;
+    let si: i32 = g_lfn_count - 1;
+    while (si >= 0) {
+        let base: i32 = si * 26;
+        let u: i32 = 0;
+        while (u < 13) {
+            let lo: i32 = cast(i32, g_lfn_slots[base + u * 2]);
+            let hi: i32 = cast(i32, g_lfn_slots[base + u * 2 + 1]);
+            let cu: i32 = lo | (hi << 8);
+            if (cu == 0 || cu == 0xFFFF) { return; }
+            if (g_lfn_units < 255) {
+                g_lfn_utf16[g_lfn_units * 2] = cast(u8, cu & 0xFF);
+                g_lfn_utf16[g_lfn_units * 2 + 1] = cast(u8, (cu >> 8) & 0xFF);
+                g_lfn_units = g_lfn_units + 1;
+            }
+            u = u + 1;
+        }
+        si = si - 1;
+    }
+}
+
+// Encode one Unicode code point as UTF-8 into g_lfn_name (bounded to 127 bytes).
+unsafe function lfn_put_codepoint(cp: i32): void {
+    if (g_lfn_len >= 124) { return; }
+    if (cp < 0x80) {
+        g_lfn_name[g_lfn_len] = cast(u8, cp);
+        g_lfn_len = g_lfn_len + 1;
+    } elseif (cp < 0x800) {
+        g_lfn_name[g_lfn_len] = cast(u8, 0xC0 | (cp >> 6));
+        g_lfn_name[g_lfn_len + 1] = cast(u8, 0x80 | (cp & 0x3F));
+        g_lfn_len = g_lfn_len + 2;
+    } elseif (cp < 0x10000) {
+        g_lfn_name[g_lfn_len] = cast(u8, 0xE0 | (cp >> 12));
+        g_lfn_name[g_lfn_len + 1] = cast(u8, 0x80 | ((cp >> 6) & 0x3F));
+        g_lfn_name[g_lfn_len + 2] = cast(u8, 0x80 | (cp & 0x3F));
+        g_lfn_len = g_lfn_len + 3;
+    } else {
+        g_lfn_name[g_lfn_len] = cast(u8, 0xF0 | (cp >> 18));
+        g_lfn_name[g_lfn_len + 1] = cast(u8, 0x80 | ((cp >> 12) & 0x3F));
+        g_lfn_name[g_lfn_len + 2] = cast(u8, 0x80 | ((cp >> 6) & 0x3F));
+        g_lfn_name[g_lfn_len + 3] = cast(u8, 0x80 | (cp & 0x3F));
+        g_lfn_len = g_lfn_len + 4;
+    }
+}
+
+// Decode g_lfn_utf16 (UTF-16LE code units) into g_lfn_name as UTF-8 and set
+// g_lfn_have. Surrogate pairs become a 4-byte UTF-8 sequence.
+unsafe function lfn_utf16_to_utf8(): void {
+    lfn_collect_units();
+    g_lfn_len = 0;
+    let i: i32 = 0;
+    while (i < g_lfn_units) {
+        let lo: i32 = cast(i32, g_lfn_utf16[i * 2]);
+        let hi: i32 = cast(i32, g_lfn_utf16[i * 2 + 1]);
+        let cu: i32 = lo | (hi << 8);
+        if (cu >= 0xD800 && cu <= 0xDBFF && i + 1 < g_lfn_units) {
+            let lo2: i32 = cast(i32, g_lfn_utf16[(i + 1) * 2]);
+            let hi2: i32 = cast(i32, g_lfn_utf16[(i + 1) * 2 + 1]);
+            let cu2: i32 = lo2 | (hi2 << 8);
+            if (cu2 >= 0xDC00 && cu2 <= 0xDFFF) {
+                let cp: i32 = 0x10000 + ((cu - 0xD800) << 10) + (cu2 - 0xDC00);
+                lfn_put_codepoint(cp);
+                i = i + 2;
+            } else {
+                i = i + 1;
+            }
+        } else {
+            lfn_put_codepoint(cu);
+            i = i + 1;
+        }
+    }
+    g_lfn_have = 1;
+}
+
+// Encode the lookup target g_lfn_target (UTF-8 bytes) as UTF-16LE code units
+// into g_lfn_utf16 for writing LFN entries. Surrogate pairs encode code points
+// beyond U+FFFF.
+unsafe function lfn_utf8_to_utf16(): void {
+    g_lfn_units = 0;
+    let i: i32 = 0;
+    while (i < g_lfn_target_len) {
+        let b0: i32 = cast(i32, g_lfn_target[i]);
+        let cp: i32 = 0;
+        let adv: i32 = 1;
+        if (b0 < 0x80) {
+            cp = b0;
+        } elseif ((b0 & 0xE0) == 0xC0 && i + 1 < g_lfn_target_len) {
+            cp = ((b0 & 0x1F) << 6) | (cast(i32, g_lfn_target[i + 1]) & 0x3F);
+            adv = 2;
+        } elseif ((b0 & 0xF0) == 0xE0 && i + 2 < g_lfn_target_len) {
+            cp = ((b0 & 0x0F) << 12) | ((cast(i32, g_lfn_target[i + 1]) & 0x3F) << 6) | (cast(i32, g_lfn_target[i + 2]) & 0x3F);
+            adv = 3;
+        } elseif ((b0 & 0xF8) == 0xF0 && i + 3 < g_lfn_target_len) {
+            cp = ((b0 & 0x07) << 18) | ((cast(i32, g_lfn_target[i + 1]) & 0x3F) << 12) | ((cast(i32, g_lfn_target[i + 2]) & 0x3F) << 6) | (cast(i32, g_lfn_target[i + 3]) & 0x3F);
+            adv = 4;
+        } else {
+            cp = 0xFFFD;
+        }
+        if (cp < 0x10000) {
+            if (g_lfn_units < 255) {
+                g_lfn_utf16[g_lfn_units * 2] = cast(u8, cp & 0xFF);
+                g_lfn_utf16[g_lfn_units * 2 + 1] = cast(u8, (cp >> 8) & 0xFF);
+                g_lfn_units = g_lfn_units + 1;
+            }
+        } else {
+            let v: i32 = cp - 0x10000;
+            let hi_s: i32 = 0xD800 + (v >> 10);
+            let lo_s: i32 = 0xDC00 + (v & 0x3FF);
+            if (g_lfn_units < 254) {
+                g_lfn_utf16[g_lfn_units * 2] = cast(u8, hi_s & 0xFF);
+                g_lfn_utf16[g_lfn_units * 2 + 1] = cast(u8, (hi_s >> 8) & 0xFF);
+                g_lfn_utf16[g_lfn_units * 2 + 2] = cast(u8, lo_s & 0xFF);
+                g_lfn_utf16[g_lfn_units * 2 + 3] = cast(u8, (lo_s >> 8) & 0xFF);
+                g_lfn_units = g_lfn_units + 2;
+            }
+        }
+        i = i + adv;
+    }
+}
+
+// Return 1 when the UTF-8 name (g_lfn_target) cannot be stored as a plain 8.3
+// entry and therefore needs LFN entries, else 0. 8.3 is ASCII (no spaces,
+// controls or non-ASCII), upper-case letters and digits plus a few symbols,
+// a single '.' separating a non-empty base of at most 8 from an extension of
+// at most 3.
+unsafe function lfn_needs_long(): i32 {
+    let dot: i32 = -1;
+    let dots: i32 = 0;
+    let i: i32 = 0;
+    while (i < g_lfn_target_len) {
+        let c: i32 = cast(i32, g_lfn_target[i]);
+        if (c < 33 || c >= 127) { return 1; }
+        if (c >= 97 && c <= 122) { return 1; }
+        if (c == 46) { dot = i; dots = dots + 1; }
+        if (c == 34 || c == 42 || c == 47 || c == 58 || c == 60 || c == 62 || c == 63 || c == 92 || c == 124) {
+            return 1;
+        }
+        i = i + 1;
+    }
+    if (dots > 1) { return 1; }
+    let base: i32 = g_lfn_target_len;
+    if (dot >= 0) { base = dot; }
+    let ext: i32 = 0;
+    if (dot >= 0) { ext = g_lfn_target_len - dot - 1; }
+    if (base == 0 || base > 8) { return 1; }
+    if (ext > 3) { return 1; }
+    return 0;
+}
+
+// Print the decoded long name (g_lfn_name) as UTF-8 bytes plus a newline.
+unsafe function lfn_print_name(): void {
+    let i: i32 = 0;
+    while (i < g_lfn_len) {
+        kputc(g_lfn_name[i]);
+        i = i + 1;
+    }
+    kputs("\n");
+}
+
+unsafe function vfs_list(dir_cluster: u32): void {
     let cluster: u32 = dir_cluster;
     let done: i32 = 0;
+    g_lfn_count = 0;
     while (done == 0) {
         if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
         let lba: u32 = fat32_cluster_lba(cluster);
@@ -1446,10 +1675,23 @@ function vfs_list(dir_cluster: u32): void {
                     done = 1;
                 } elseif (first != cast(u8, 0xE5)) {
                     let attr: u8 = dereference(buf + off + 11);
-                    if ((cast(i32, attr) & 0x0F) != 0x0F) {
+                    if ((cast(i32, attr) & 0x0F) == 0x0F) {
+                        lfn_accumulate(buf + off);
+                    } else {
+                        g_lfn_have = 0;
+                        if (g_lfn_count > 0) {
+                            if (g_lfn_last_checksum == lfn_checksum(buf + off)) {
+                                lfn_utf16_to_utf8();
+                            }
+                        }
+                        g_lfn_count = 0;
                         if ((cast(i32, attr) & 0x08) == 0) {
                             if (first != cast(u8, 46)) {
-                                fat32_print_name(buf + off);
+                                if (g_lfn_have != 0) {
+                                    lfn_print_name();
+                                } else {
+                                    fat32_print_name(buf + off);
+                                }
                             }
                         }
                     }
@@ -1464,7 +1706,7 @@ function vfs_list(dir_cluster: u32): void {
     }
 }
 
-function fat32_name_eq(ent: pointer(u8), target: pointer(u8)): i32 {
+unsafe function fat32_name_eq(ent: pointer(u8), target: pointer(u8)): i32 {
     let i: i32 = 0;
     while (i < 11) {
         if (dereference(ent + i) != dereference(target + i)) { return 0; }
@@ -1473,8 +1715,10 @@ function fat32_name_eq(ent: pointer(u8), target: pointer(u8)): i32 {
     return 1;
 }
 
-function fat32_find(dir_cluster: u32, target: pointer(u8)): u32 {
+unsafe function fat32_find(dir_cluster: u32, target: pointer(u8)): u32 {
     g_fat32_found = 0;
+    g_lfn_have = 0;
+    g_lfn_count = 0;
     let cluster: u32 = dir_cluster;
     let done: i32 = 0;
     while (done == 0) {
@@ -1492,8 +1736,30 @@ function fat32_find(dir_cluster: u32, target: pointer(u8)): u32 {
                     done = 1;
                 } elseif (first != cast(u8, 0xE5)) {
                     let attr: u8 = dereference(buf + off + 11);
-                    if ((cast(i32, attr) & 0x0F) != 0x0F) {
-                        if (fat32_name_eq(buf + off, target) != 0) {
+                    if ((cast(i32, attr) & 0x0F) == 0x0F) {
+                        lfn_accumulate(buf + off);
+                    } else {
+                        g_lfn_have = 0;
+                        if (g_lfn_count > 0) {
+                            if (g_lfn_last_checksum == lfn_checksum(buf + off)) {
+                                lfn_utf16_to_utf8();
+                            }
+                        }
+                        g_lfn_count = 0;
+                        let match: i32 = 0;
+                        if (g_lfn_have != 0 && g_lfn_target_len > 0 && g_lfn_len == g_lfn_target_len) {
+                            let eq: i32 = 1;
+                            let m: i32 = 0;
+                            while (m < g_lfn_len) {
+                                if (g_lfn_name[m] != g_lfn_target[m]) { eq = 0; }
+                                m = m + 1;
+                            }
+                            if (eq != 0) { match = 1; }
+                        }
+                        if (match == 0) {
+                            if (fat32_name_eq(buf + off, target) != 0) { match = 1; }
+                        }
+                        if (match != 0) {
                             g_fat32_file_size = read_u32_le(buf, off + 28);
                             g_fat32_found = 1;
                             g_fat32_found_lba = lba + s;
@@ -1516,7 +1782,7 @@ function fat32_find(dir_cluster: u32, target: pointer(u8)): u32 {
     return cast(u32, 0);
 }
 
-function fat32_encode_83(name: pointer(u8), n: i32, out11: pointer(u8)): void {
+unsafe function fat32_encode_83(name: pointer(u8), n: i32, out11: pointer(u8)): void {
     let i: i32 = 0;
     while (i < 11) {
         dereference(out11 + i) = cast(u8, 32);
@@ -1548,7 +1814,109 @@ function fat32_encode_83(name: pointer(u8), n: i32, out11: pointer(u8)): void {
     }
 }
 
-function vfs_cat(cluster: u32, size: u32): void {
+// Copy a path component's UTF-8 bytes into g_lfn_target (bounded to 127) so
+// fat32_find can match it against decoded long names.
+unsafe function lfn_set_target(name: pointer(u8), n: i32): void {
+    let lim: i32 = n;
+    if (lim > 127) { lim = 127; }
+    let i: i32 = 0;
+    while (i < lim) {
+        g_lfn_target[i] = dereference(name + i);
+        i = i + 1;
+    }
+    g_lfn_target_len = lim;
+}
+
+// Build a collision-free 8.3 alias for g_lfn_target into g_fat32_target (the
+// 11-byte name11). ASCII letters and digits survive (upper-cased), everything
+// else is dropped; the base is truncated to leave room for "~N" and the
+// extension keeps at most 3 characters. N starts at 1 and increments until the
+// alias is absent from dir_cluster (short-name match only).
+unsafe function lfn_generate_alias(dir_cluster: u32): void {
+    let base: u8[8];
+    let base_len: i32 = 0;
+    let ext: u8[3];
+    let ext_len: i32 = 0;
+    let dot: i32 = -1;
+    let i: i32 = 0;
+    while (i < g_lfn_target_len) {
+        if (g_lfn_target[i] == cast(u8, 46)) { dot = i; }
+        i = i + 1;
+    }
+    let base_end: i32 = g_lfn_target_len;
+    if (dot >= 0) { base_end = dot; }
+    let ext_start: i32 = g_lfn_target_len;
+    if (dot >= 0) { ext_start = dot + 1; }
+    let j: i32 = 0;
+    while (j < base_end && base_len < 6) {
+        let c: i32 = cast(i32, g_lfn_target[j]);
+        if (c >= 97 && c <= 122) { c = c - 32; }
+        if ((c >= 65 && c <= 90) || (c >= 48 && c <= 57)) {
+            base[base_len] = cast(u8, c);
+            base_len = base_len + 1;
+        }
+        j = j + 1;
+    }
+    let k: i32 = ext_start;
+    while (k < g_lfn_target_len && ext_len < 3) {
+        let c2: i32 = cast(i32, g_lfn_target[k]);
+        if (c2 >= 97 && c2 <= 122) { c2 = c2 - 32; }
+        if ((c2 >= 65 && c2 <= 90) || (c2 >= 48 && c2 <= 57)) {
+            ext[ext_len] = cast(u8, c2);
+            ext_len = ext_len + 1;
+        }
+        k = k + 1;
+    }
+    let n: i32 = 1;
+    while (n < 100000) {
+        let digits: u8[8];
+        let digits_len: i32 = 0;
+        let v: i32 = n;
+        while (v > 0) {
+            digits[digits_len] = cast(u8, 48 + (v % 10));
+            digits_len = digits_len + 1;
+            v = v / 10;
+        }
+        let max_base: i32 = 7 - digits_len;
+        if (max_base > 6) { max_base = 6; }
+        if (max_base < 1) { max_base = 1; }
+        let f: i32 = 0;
+        while (f < 11) {
+            g_fat32_target[f] = cast(u8, 32);
+            f = f + 1;
+        }
+        let pos: i32 = 0;
+        let m: i32 = 0;
+        while (m < base_len && pos < max_base) {
+            g_fat32_target[pos] = base[m];
+            pos = pos + 1;
+            m = m + 1;
+        }
+        g_fat32_target[pos] = cast(u8, 126);
+        pos = pos + 1;
+        let d: i32 = digits_len - 1;
+        while (d >= 0) {
+            g_fat32_target[pos] = digits[d];
+            pos = pos + 1;
+            d = d - 1;
+        }
+        let e2: i32 = 0;
+        while (e2 < ext_len) {
+            g_fat32_target[8 + e2] = ext[e2];
+            e2 = e2 + 1;
+        }
+        let saved: i32 = g_lfn_target_len;
+        g_lfn_target_len = 0;
+        fat32_find(dir_cluster, cast(pointer(u8), address(g_fat32_target[0])));
+        g_lfn_target_len = saved;
+        if (g_fat32_found == 0) {
+            return;
+        }
+        n = n + 1;
+    }
+}
+
+unsafe function vfs_cat(cluster: u32, size: u32): void {
     let remaining: u32 = size;
     let clu: u32 = cluster;
     while (remaining > cast(u32, 0)) {
@@ -1578,7 +1946,7 @@ function vfs_cat(cluster: u32, size: u32): void {
 // Single-cluster create only. The volume stays structurally read-only for
 // everything else (no overwrite, delete, LFN, subdirectories, multi-cluster).
 
-function fat32_alloc_cluster(): u32 {
+unsafe function fat32_alloc_cluster(): u32 {
     let entries_per_sector: u32 = cast(u32, 512) / cast(u32, 4);
     let total_entries: u32 = g_fat32_sectors_per_fat * entries_per_sector;
     let cluster: u32 = cast(u32, 2);
@@ -1597,7 +1965,7 @@ function fat32_alloc_cluster(): u32 {
     return cast(u32, 0);
 }
 
-function fat32_write_fat_entry(cluster: u32, value: u32): void {
+unsafe function fat32_write_fat_entry(cluster: u32, value: u32): void {
     let byte_off: u32 = cluster * cast(u32, 4);
     let fat_idx: u32 = byte_off / cast(u32, 512);
     let ent_off: u32 = byte_off - fat_idx * cast(u32, 512);
@@ -1619,7 +1987,9 @@ function fat32_write_fat_entry(cluster: u32, value: u32): void {
     ata_write_sector(fat2_lba, cast(pointer(u8), address(g_ata_buf[0])));
 }
 
-function fat32_find_free_dir_entry(dir_cluster: u32): i32 {
+unsafe function fat32_find_free_dir_entry(dir_cluster: u32, need: i32): i32 {
+    if (need < 1) { need = 1; }
+    if (need > 16) { need = 16; }
     let cluster: u32 = dir_cluster;
     let done: i32 = 0;
     while (done == 0) {
@@ -1631,12 +2001,19 @@ function fat32_find_free_dir_entry(dir_cluster: u32): i32 {
             let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
             let e: i32 = 0;
             while (e < 16 && done == 0) {
-                let ent_off: i32 = e * 32;
-                guard(ent_off + 32 <= 512, "FAT32 dir entry offset");
-                let first: u8 = dereference(buf + ent_off);
-                if (first == cast(u8, 0) || first == cast(u8, 0xE5)) {
+                let run: i32 = 0;
+                let x: i32 = e;
+                while (x < 16 && run < need) {
+                    let ent_off: i32 = x * 32;
+                    guard(ent_off + 32 <= 512, "FAT32 dir entry offset");
+                    let first: u8 = dereference(buf + ent_off);
+                    if (first != cast(u8, 0) && first != cast(u8, 0xE5)) { break; }
+                    run = run + 1;
+                    x = x + 1;
+                }
+                if (run >= need) {
                     g_fat32_free_dir_lba = lba + s;
-                    g_fat32_free_dir_off = ent_off;
+                    g_fat32_free_dir_off = e * 32;
                     return 1;
                 }
                 e = e + 1;
@@ -1650,7 +2027,60 @@ function fat32_find_free_dir_entry(dir_cluster: u32): i32 {
     return 0;
 }
 
-function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster: u32, size: u32, attr: u8): void {
+// Write g_lfn_units UTF-16LE code units as VFAT LFN entries at consecutive
+// directory entries starting at (lba, off). Entries carry sequence number 1
+// last; the final short entry's checksum (computed from name11) is stored in
+// each LFN entry's checksum byte. Returns the number of entries written.
+unsafe function lfn_write_entries(lba: u32, off: i32, name11: pointer(u8)): i32 {
+    let total: i32 = (g_lfn_units + 12) / 13;
+    if (total == 0) { return 0; }
+    let cs: u8 = lfn_checksum(name11);
+    let written: i32 = 0;
+    let seq: i32 = total;
+    while (seq >= 1 && written < total) {
+        let eoff: i32 = off + written * 32;
+        if (eoff >= 512) { return written; }
+        ata_read_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
+        let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+        let d: i32 = 0;
+        while (d < 32) { dereference(buf + eoff + d) = cast(u8, 0); d = d + 1; }
+        let order: i32 = seq;
+        if (seq == total) { order = seq | 0x40; }
+        dereference(buf + eoff + 0) = cast(u8, order);
+        dereference(buf + eoff + 11) = cast(u8, 0x0F);
+        dereference(buf + eoff + 12) = cast(u8, 0);
+        dereference(buf + eoff + 13) = cs;
+        dereference(buf + eoff + 26) = cast(u8, 0);
+        dereference(buf + eoff + 27) = cast(u8, 0);
+        let data_start: i32 = (seq - 1) * 13;
+        let u: i32 = 0;
+        while (u < 13) {
+            let cu: i32 = 0xFFFF;
+            if (data_start + u < g_lfn_units) {
+                cu = cast(i32, g_lfn_utf16[(data_start + u) * 2]) | (cast(i32, g_lfn_utf16[(data_start + u) * 2 + 1]) << 8);
+            }
+            if (u < 5) {
+                dereference(buf + eoff + 1 + u * 2) = cast(u8, cu & 0xFF);
+                dereference(buf + eoff + 1 + u * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
+            } elseif (u >= 5 && u < 11) {
+                let m: i32 = u - 5;
+                dereference(buf + eoff + 14 + m * 2) = cast(u8, cu & 0xFF);
+                dereference(buf + eoff + 14 + m * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
+            } else {
+                let m2: i32 = u - 11;
+                dereference(buf + eoff + 28 + m2 * 2) = cast(u8, cu & 0xFF);
+                dereference(buf + eoff + 28 + m2 * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
+            }
+            u = u + 1;
+        }
+        ata_write_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
+        written = written + 1;
+        seq = seq - 1;
+    }
+    return written;
+}
+
+unsafe function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster: u32, size: u32, attr: u8): void {
     ata_read_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
     let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
     let i: i32 = 0;
@@ -1679,7 +2109,7 @@ function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster:
 // the name is absent (fat32_write_file); returns 1 on success, 0 when out of
 // space. Allocates ceil(size / cluster_bytes) clusters, links them and writes
 // `size` data bytes across the chain, zero-padding the final cluster's tail.
-function fat32_create_new(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+unsafe function fat32_create_new(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
     let cluster_bytes: u32 = g_fat32_sectors_per_cluster * cast(u32, 512);
     let needed: u32 = (size + cluster_bytes - cast(u32, 1)) / cluster_bytes;
     if (needed == cast(u32, 0)) { needed = cast(u32, 1); }
@@ -1735,7 +2165,11 @@ function fat32_create_new(dir_cluster: u32, name11: pointer(u8), content: pointe
         c_idx = c_idx + cast(u32, 1);
     }
 
-    if (fat32_find_free_dir_entry(dir_cluster) == 0) {
+    let total: i32 = 1;
+    if (g_lfn_units > 0) {
+        total = (g_lfn_units + 12) / 13 + 1;
+    }
+    if (fat32_find_free_dir_entry(dir_cluster, total) == 0) {
         let f2: u32 = head;
         while (f2 >= cast(u32, 2) && f2 < cast(u32, 0x0FFFFFF8)) {
             let nxt: u32 = fat32_next_cluster(f2);
@@ -1744,16 +2178,33 @@ function fat32_create_new(dir_cluster: u32, name11: pointer(u8), content: pointe
         }
         return 0;
     }
-    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, head, size, cast(u8, 0x20));
+    if (g_lfn_units > 0) {
+        lfn_write_entries(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11);
+    }
+    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off + (total - 1) * 32, name11, head, size, cast(u8, 0x20));
     return 1;
 }
 
 // Create-or-overwrite dispatch (ADR-0010 / FR-11, ADR-0015 / P9). Result codes:
 //   0 created, 1 overwritten, 2 too large (> MAX_CAPTURE, unreachable through
 //     capture, kept defensively), 3 not a regular file, 4 no space.
-function fat32_write_file(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+unsafe function fat32_write_file(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+    g_lfn_units = 0;
+    let needs_lfn: i32 = lfn_needs_long();
+    if (needs_lfn != 0) {
+        lfn_generate_alias(dir_cluster);
+        let m: i32 = 0;
+        while (m < 11) {
+            dereference(name11 + m) = g_fat32_target[m];
+            m = m + 1;
+        }
+    }
     let cluster: u32 = fat32_find(dir_cluster, name11);
     if (g_fat32_found == 0) {
+        g_lfn_units = 0;
+        if (needs_lfn != 0) {
+            lfn_utf8_to_utf16();
+        }
         if (fat32_create_new(dir_cluster, name11, content, size) != 0) {
             return 0;
         }
@@ -1872,7 +2323,7 @@ function fat32_write_file(dir_cluster: u32, name11: pointer(u8), content: pointe
 // ADR-0015 / P9). Result codes: 0 appended, 2 too large (new_size >
 // MAX_CAPTURE), 3 not a regular file, 4 no such file, 5 no space (allocation
 // failure while growing).
-function fat32_append_file(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+unsafe function fat32_append_file(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
     let cluster: u32 = fat32_find(dir_cluster, name11);
     if (g_fat32_found == 0) {
         return 4;
@@ -1980,7 +2431,7 @@ function fat32_append_file(dir_cluster: u32, name11: pointer(u8), content: point
 // Frees the whole cluster chain in both FAT copies and tags the matched
 // directory entry as free (first byte 0xE5). The FSInfo free count is left
 // untouched: the kernel allocates by linear FAT scan and never reads it.
-function fat32_delete_file(dir_cluster: u32, name11: pointer(u8)): i32 {
+unsafe function fat32_delete_file(dir_cluster: u32, name11: pointer(u8)): i32 {
     let cluster: u32 = fat32_find(dir_cluster, name11);
     if (g_fat32_found == 0) {
         return 1;
@@ -2011,6 +2462,24 @@ function fat32_delete_file(dir_cluster: u32, name11: pointer(u8)): i32 {
     let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
     dereference(buf + g_fat32_found_off) = cast(u8, 0xE5);
     ata_write_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+
+    // Release any preceding LFN entries (attr == 0x0F) in the same sector.
+    let lfn_off: i32 = g_fat32_found_off;
+    let guard_i: i32 = 0;
+    while (guard_i < 20) {
+        if (lfn_off < 32) { break; }
+        lfn_off = lfn_off - 32;
+        ata_read_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+        let buf2: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+        let la: u8 = dereference(buf2 + lfn_off + 11);
+        if ((cast(i32, la) & 0x0F) == 0x0F) {
+            dereference(buf2 + lfn_off) = cast(u8, 0xE5);
+            ata_write_sector(dir_lba, cast(pointer(u8), address(g_ata_buf[0])));
+        } else {
+            break;
+        }
+        guard_i = guard_i + 1;
+    }
     return 0;
 }
 
@@ -2018,7 +2487,7 @@ function fat32_delete_file(dir_cluster: u32, name11: pointer(u8)): i32 {
 // A directory's ".." entry names its parent; the root's ".." entry stores
 // cluster 0, so we map that back to the root cluster. This is the only place
 // that ever needs to climb upward: `cd ..` and intermediate ".." components.
-function vfs_parent(dir_cluster: u32): u32 {
+unsafe function vfs_parent(dir_cluster: u32): u32 {
     let p: pointer(u8) = cast(pointer(u8), address(g_dir_name[0]));
     let k: i32 = 0;
     while (k < 11) {
@@ -2039,7 +2508,7 @@ function vfs_parent(dir_cluster: u32): u32 {
 // other component must name an existing directory. On failure g_path_status is
 // set (1 missing, 2 not a directory) and 0 is returned; otherwise the final
 // directory cluster is returned and g_path_status is 0.
-function vfs_walk_dir(path: pointer(u8), start: i32, end: i32, base: u32): u32 {
+unsafe function vfs_walk_dir(path: pointer(u8), start: i32, end: i32, base: u32): u32 {
     g_path_status = 0;
     let cur: u32 = base;
     let i: i32 = start;
@@ -2058,6 +2527,7 @@ function vfs_walk_dir(path: pointer(u8), start: i32, end: i32, base: u32): u32 {
             i = j;
             continue;
         }
+        lfn_set_target(path + i, comp_n);
         fat32_encode_83(path + i, comp_n, cast(pointer(u8), address(g_fat32_target[0])));
         let clu: u32 = fat32_find(cur, cast(pointer(u8), address(g_fat32_target[0])));
         if (g_fat32_found == 0) {
@@ -2077,7 +2547,7 @@ function vfs_walk_dir(path: pointer(u8), start: i32, end: i32, base: u32): u32 {
 // Resolve a whole path as a directory (used by `cd` and `ls`). A leading `/`
 // anchors to the root cluster; otherwise resolution starts at the cwd. A bare
 // "/" (or empty path) resolves to the anchor itself.
-function vfs_resolve_path(path: pointer(u8), n: i32): u32 {
+unsafe function vfs_resolve_path(path: pointer(u8), n: i32): u32 {
     let base: u32 = g_cwd_cluster;
     let start: i32 = 0;
     if (n > 0 && dereference(path + 0) == cast(u8, 47)) {
@@ -2095,7 +2565,7 @@ function vfs_resolve_path(path: pointer(u8), n: i32): u32 {
 // out11). Returns the parent directory cluster. g_path_status is set to
 // 0 ok, 1 missing component, 2 component not a directory, or 3 no final name
 // (trailing slash / bare "/"). The final name is never looked up here.
-function vfs_split_path(path: pointer(u8), n: i32, out11: pointer(u8)): u32 {
+unsafe function vfs_split_path(path: pointer(u8), n: i32, out11: pointer(u8)): u32 {
     let last: i32 = -1;
     let i: i32 = 0;
     while (i < n) {
@@ -2121,6 +2591,7 @@ function vfs_split_path(path: pointer(u8), n: i32, out11: pointer(u8)): u32 {
         parent = vfs_walk_dir(path, dstart, dir_end, base);
         if (g_path_status != 0) { return cast(u32, 0); }
     }
+    lfn_set_target(path + name_start, name_n);
     fat32_encode_83(path + name_start, name_n, out11);
     g_path_status = 0;
     return parent;
@@ -2129,7 +2600,17 @@ function vfs_split_path(path: pointer(u8), n: i32, out11: pointer(u8)): u32 {
 // Create a directory (ADR-0016). Returns 0 created, 1 already exists,
 // 4 no space. Allocates a single cluster, seeds it with "." and "..", then
 // links a directory entry into `parent`.
-function fat32_mkdir(parent: u32, name11: pointer(u8)): i32 {
+unsafe function fat32_mkdir(parent: u32, name11: pointer(u8)): i32 {
+    g_lfn_units = 0;
+    if (lfn_needs_long() != 0) {
+        lfn_utf8_to_utf16();
+        lfn_generate_alias(parent);
+        let m: i32 = 0;
+        while (m < 11) {
+            dereference(name11 + m) = g_fat32_target[m];
+            m = m + 1;
+        }
+    }
     let existing: u32 = fat32_find(parent, name11);
     if (g_fat32_found != 0) { return 1; }
 
@@ -2172,17 +2653,24 @@ function fat32_mkdir(parent: u32, name11: pointer(u8)): i32 {
     fat32_write_dir_entry(lba, 32, p, parent, cast(u32, 0), cast(u8, 0x10));
 
     // Link into the parent directory.
-    if (fat32_find_free_dir_entry(parent) == 0) {
+    let total: i32 = 1;
+    if (g_lfn_units > 0) {
+        total = (g_lfn_units + 12) / 13 + 1;
+    }
+    if (fat32_find_free_dir_entry(parent, total) == 0) {
         fat32_write_fat_entry(clu, cast(u32, 0));
         return 4;
     }
-    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, clu, cast(u32, 0), cast(u8, 0x10));
+    if (g_lfn_units > 0) {
+        lfn_write_entries(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11);
+    }
+    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off + (total - 1) * 32, name11, clu, cast(u32, 0), cast(u8, 0x10));
     return 0;
 }
 
 // Remove an empty directory (ADR-0016). Returns 0 removed, 1 not found,
 // 2 not a directory, 3 not empty, 4 cannot remove "." or "..".
-function fat32_rmdir(parent: u32, name11: pointer(u8)): i32 {
+unsafe function fat32_rmdir(parent: u32, name11: pointer(u8)): i32 {
     let clu: u32 = fat32_find(parent, name11);
     if (g_fat32_found == 0) { return 1; }
     if ((cast(i32, g_fat32_found_attr) & 0x10) == 0) { return 2; }
@@ -2229,10 +2717,28 @@ function fat32_rmdir(parent: u32, name11: pointer(u8)): i32 {
     let buf3: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
     dereference(buf3 + g_fat32_found_off) = cast(u8, 0xE5);
     ata_write_sector(g_fat32_found_lba, cast(pointer(u8), address(g_ata_buf[0])));
+
+    // Release any preceding LFN entries (attr == 0x0F) in the same sector.
+    let lfn_off: i32 = g_fat32_found_off;
+    let guard_i: i32 = 0;
+    while (guard_i < 20) {
+        if (lfn_off < 32) { break; }
+        lfn_off = lfn_off - 32;
+        ata_read_sector(g_fat32_found_lba, cast(pointer(u8), address(g_ata_buf[0])));
+        let buf4: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+        let la: u8 = dereference(buf4 + lfn_off + 11);
+        if ((cast(i32, la) & 0x0F) == 0x0F) {
+            dereference(buf4 + lfn_off) = cast(u8, 0xE5);
+            ata_write_sector(g_fat32_found_lba, cast(pointer(u8), address(g_ata_buf[0])));
+        } else {
+            break;
+        }
+        guard_i = guard_i + 1;
+    }
     return 0;
 }
 
-function cmd_cat(): void {
+unsafe function cmd_cat(): void {
     let start: i32 = 4;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
     let n: i32 = g_cmd_len - start;
@@ -2253,7 +2759,7 @@ function cmd_cat(): void {
     vfs_cat(clu, g_fat32_file_size);
 }
 
-function cmd_rm(): void {
+unsafe function cmd_rm(): void {
     let start: i32 = 3;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
     let n: i32 = g_cmd_len - start;
@@ -2276,7 +2782,7 @@ function cmd_rm(): void {
     }
 }
 
-function cmd_mkdir(): void {
+unsafe function cmd_mkdir(): void {
     let start: i32 = 6;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
     let n: i32 = g_cmd_len - start;
@@ -2303,7 +2809,7 @@ function cmd_mkdir(): void {
     }
 }
 
-function cmd_cd(): void {
+unsafe function cmd_cd(): void {
     let start: i32 = 3;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
     let n: i32 = g_cmd_len - start;
@@ -2318,7 +2824,7 @@ function cmd_cd(): void {
     g_cwd_cluster = clu;
 }
 
-function cmd_rmdir(): void {
+unsafe function cmd_rmdir(): void {
     let start: i32 = 6;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
     let n: i32 = g_cmd_len - start;
@@ -2350,7 +2856,7 @@ function cmd_rmdir(): void {
 }
 
 // ---- Command Line Interpreter (Shell) ----
-function cmd_eq(p: pointer(u8)): i32 {
+unsafe function cmd_eq(p: pointer(u8)): i32 {
     let slen: i64 = str_len_raw(p);
     if (cast(i64, g_cmd_len) != slen) { return 0; }
     let i: i32 = 0;
@@ -2361,7 +2867,7 @@ function cmd_eq(p: pointer(u8)): i32 {
     return 1;
 }
 
-function cmd_starts_with(prefix: pointer(u8)): i32 {
+unsafe function cmd_starts_with(prefix: pointer(u8)): i32 {
     let plen: i64 = str_len_raw(prefix);
     if (cast(i64, g_cmd_len) < plen) { return 0; }
     let i: i64 = 0;
@@ -2372,7 +2878,7 @@ function cmd_starts_with(prefix: pointer(u8)): i32 {
     return 1;
 }
 
-function cmd_mem(): void {
+unsafe function cmd_mem(): void {
     let cnt_ptr: pointer(u32) = cast(pointer(u32), g_boot_info);
     let count: i32 = cast(i32, dereference(cnt_ptr));
     kputs("E820 regions: ");
@@ -2421,7 +2927,7 @@ function cmd_mem(): void {
     kputs(" KiB\n");
 }
 
-function shell_exec(): void {
+unsafe function shell_exec(): void {
     if (g_cmd_len == 0) { return; }
     let start: i32 = 0;
     while (start < g_cmd_len && g_cmd[start] == 32) {
@@ -2523,7 +3029,7 @@ function shell_exec(): void {
 // `emit <n>` prints exactly n bytes (0..65535) of the repeating 16-byte
 // pattern 0123456789ABCDEF with no trailing newline (ADR-0015). Byte k is
 // pattern[k & 15]; a missing or non-numeric count prints "emit: bad count".
-function cmd_emit(): void {
+unsafe function cmd_emit(): void {
     let i: i32 = 5;
     let n: u64 = cast(u64, 0);
     let digits: i32 = 0;
@@ -2556,7 +3062,7 @@ function cmd_emit(): void {
     }
 }
 
-function shell_exec_body(): void {
+unsafe function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
         kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg\n");
@@ -2691,7 +3197,7 @@ function shell_exec_body(): void {
     kputs("\n");
 }
 
-function shell_loop(): void {
+unsafe function shell_loop(): void {
     while (1) {
         kputs("matum> ");
         g_cmd_len = 0;
@@ -2723,7 +3229,7 @@ function shell_loop(): void {
 }
 
 // ---- Kernel Entry Point ----
-function kernel_main(boot_info: pointer(byte)): void {
+unsafe function kernel_main(boot_info: pointer(byte)): void {
     g_boot_info = boot_info;
     pmm_init();
     serial_init();

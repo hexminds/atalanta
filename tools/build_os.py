@@ -863,6 +863,38 @@ def main() -> int:
               and "System halted." in serial_dbg,
               f"serial={serial_dbg[:400]!r}")
 
+        # Boot 9: VFAT long file names (ADR-0017 / FR-18): the pre-seeded
+        # LongFileName.TXT is readable by its long name and by its 8.3 alias
+        # (LONGFI~1.TXT); a newly created long name is listed, read via both
+        # names, then both files are deleted (which releases their LFN entries).
+        os_lfn = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_lfn.img")
+        serial_lfn, _, _ = boot_and_drive(tmp, os_lfn, root_img, [
+            (b"ls /\n", "LongFileName.TXT", 3.0),
+            (b"cat /LongFileName.TXT\n", "This is a long file name.", 3.0),
+            (b"cat /LONGFI~1.TXT\n", "This is a long file name.", 3.0),
+            (b"echo lfn-write > /MyLongFile.TXT\n", "write ok", 3.0),
+            (b"ls /\n", "MyLongFile.TXT", 3.0),
+            (b"cat /MyLongFile.TXT\n", "lfn-write\n", 3.0),
+            (b"cat /MYLONG~1.TXT\n", "lfn-write\n", 3.0),
+            (b"rm /MyLongFile.TXT\n", "rm ok", 3.0),
+            (b"cat /MyLongFile.TXT\n", "cat: file not found", 3.0),
+            (b"rm /LongFileName.TXT\n", "rm ok", 3.0),
+            (b"cat /LongFileName.TXT\n", "cat: file not found", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("fat32_lfn_read",
+              "LongFileName.TXT" in serial_lfn
+              and serial_lfn.count("This is a long file name.") >= 2,
+              f"serial={serial_lfn[:400]!r}")
+        check("fat32_lfn_write",
+              "MyLongFile.TXT" in serial_lfn
+              and serial_lfn.count("lfn-write\n") >= 2,
+              f"serial={serial_lfn[:400]!r}")
+        check("fat32_lfn_delete",
+              serial_lfn.count("rm ok") >= 2
+              and serial_lfn.count("cat: file not found") >= 2,
+              f"serial={serial_lfn[:400]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 
