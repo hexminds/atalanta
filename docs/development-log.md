@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.18
+version: 0.19
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -251,3 +251,14 @@ source_of_truth: true
 - Synced `requirements.md` (FR-16 Implemented), `traceability.md`, `high-level-design.md` §17, `testing.md` §3, `glossary.md` (added `emit`, `Multi-cluster write`, `Multi-cluster file`), `plan/roadmap.md` (P9 done), `development-status.md` and the `.ai` card/index.
 
 **Verification**: TDD red phase — the `fat32_multicluster` check against the pre-kernel-change build fails (`[FAIL] fat32_multicluster`, 18 passed / 1 failed, exit 1), per the card's Test Plan. Green phase — `python tools/build_os.py` reports `19 passed, 0 failed` (1 build + 1 `persist_disk` + 17 boot); `python tools/build_os.py --check-golden` reports `20 passed, 0 failed` including `fat32_multicluster` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash `d944b68d…` reproduces across a second `--build-only` run; the root hash `9c99c1af…` is unchanged. Document gates re-run green.
+
+## 2026-12-20 — FAT32 subdirectories through `mkdir`/`cd`/`rmdir` (TC-016 / ADR-0016)
+
+**Scope**: add a FAT32 directory tree with a kernel-global current directory per ADR-0016 / FR-17; long file names and the `|` pipeline stay deferred.
+
+- `kernel/kernel.mtm`: added `g_cwd_cluster: u32` (initialized to `g_fat32_root_cluster`), generalized `fat32_find`/`vfs_list`/`fat32_find_free_dir_entry` and the delete/write/append entry location to take a `dir_cluster` (via a new `fat32_find_in(dir_cluster, name)`), added `vfs_resolve_path(path, want_dir)`/`vfs_split_path` that split on `/` and walk `.`/`..`/8.3 components, and added `fat32_mkdir`/`fat32_rmdir` plus the `mkdir`/`cd`/`rmdir` shell commands. `mkdir /SUB` prints `mkdir ok` (rejections `mkdir: already exists`/`mkdir: no space`/`mkdir: no such directory`/`mkdir: missing path`); `cd` sets `g_cwd_cluster` silently (`cd: no such directory` on failure); `rmdir` prints `rmdir ok` (rejections `rmdir: not empty`/`rmdir: no such directory`/`rmdir: not a directory`/`rmdir: missing path`/`rmdir: cannot remove`). `ls`/`cat`/`rm`/`>`/`>>` resolve nested absolute and relative paths; `rm` on a directory stays `rm: not a file`.
+- `tools/build_os.py`: extended Boot 6 with the subdirectory round and added the `fat32_subdir` check (the existing `fat32_*` checks stay unchanged).
+- `tools/golden-images.sha256`: floppy hash regenerated (kernel bytes changed); root image unchanged (INV-02/INV-08).
+- Synced `requirements.md`/`traceability.md` (FR-17 Implemented), `high-level-design.md` §6/§18, `testing.md` §3, `glossary.md` (added `Directory`/`Current directory`/`mkdir`/`cd`/`rmdir`), `plan/roadmap.md` (P10 done), `development-status.md`, the ADR index and the `.ai` card/index.
+
+**Verification**: TDD red phase — `python tools/build_os.py` fails with `[FAIL] fat32_subdir` (the shell answers `Unknown command: mkdir /SUB`) while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `20 passed, 0 failed` (1 build + 1 `persist_disk` + 18 boot); `python tools/build_os.py --check-golden` reports `21 passed, 0 failed` including `fat32_subdir` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: the floppy hash reproduces across a second `--build-only` run; the root hash is unchanged. Document gates re-run green.

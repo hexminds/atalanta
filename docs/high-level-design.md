@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.15
+version: 0.16
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -81,8 +81,8 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
 | Console | Framebuffer ownership and text output. |
 | Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
-| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append, delete (cluster-chain free) and multi-cluster create/overwrite/append up to four clusters (chain link/extend/free); owns no path policy. |
-| VFS | The single `/` mount, 8.3 path resolution and create-overwrite-append-or-delete of an 8.3 file (up to four clusters); owns no on-disk format. |
+| FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append, delete (cluster-chain free), multi-cluster create/overwrite/append up to four clusters (chain link/extend/free) and component-wise directory lookup/create/remove (`fat32_find_in`, `fat32_mkdir`, `fat32_rmdir`); owns no path policy. |
+| VFS | The single `/` mount, 8.3 absolute/relative path resolution (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of an 8.3 file plus directory create/enter/remove; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 
 ## 7. Host build (Windows-first)
@@ -178,3 +178,13 @@ The full decision is in [`adr/0014-fat32-delete.md`](adr/0014-fat32-delete.md).
 - Verification: a new `fat32_multicluster` boot check (inside the Boot 6 FAT32 round) asserts `emit 5000 > /MULTI.TXT` (`write ok` + two-cluster read-back), `echo tiny > /BIG.TXT` (overwrite-shrink), `emit 16000 > /BIG.TXT` (overwrite-grow to four clusters), `emit 500 >> /BIG.TXT` (`append: file too large` with unchanged bytes) and `emit 3200 >> /MULTI.TXT` (`append ok` across a cluster boundary); `fat32_overwrite`/`fat32_append` are updated in place because the two-cluster `BIG.TXT` is now writable. The default build flow now runs 19 checks (20 with `--check-golden`).
 
 The full decision is in [`adr/0015-writable-multicluster-fat32.md`](adr/0015-writable-multicluster-fat32.md).
+
+## 18. Decided by ADR-0016
+
+- Current directory: a kernel-global `g_cwd_cluster: u32` starts at the root cluster; an absolute path (leading `/`) resolves from the root, a relative path from `g_cwd_cluster`. There are no processes, so one global cwd suffices.
+- On-disk directories: a directory is a cluster chain of 32-byte entries like the root; its first two entries are `.` (own cluster) and `..` (parent cluster), both attribute `0x10`. `mkdir` allocates one cluster, writes the dot entries and writes a `0x10` entry in the resolved parent.
+- Path resolution: `vfs_resolve_path(path, want_dir)` splits on `/`, skips empty components and `.`, and walks each component with `fat32_find_in(dir_cluster, name)`; a `..` component reads the current directory's `..` entry. The directory primitives (`fat32_find`, `vfs_list`, `fat32_find_free_dir_entry` and the delete/write/append entry location) are generalized to take a `dir_cluster`, so root callers are unchanged.
+- Shell commands: `mkdir <path>` prints `mkdir ok` (rejections `mkdir: already exists`, `mkdir: no space`, `mkdir: no such directory`, `mkdir: missing path`); `cd <path>`/`cd`/`cd /`/`cd ..` sets `g_cwd_cluster` silently (`cd: no such directory` on failure); `rmdir <path>` prints `rmdir ok` (rejections `rmdir: not empty`, `rmdir: no such directory`, `rmdir: not a directory`, `rmdir: missing path`); removing the root or the current directory prints `rmdir: cannot remove`.
+- Nested paths: `ls [path]`, `cat <path>`, `rm <path>` and `>`/`>>` to `<path>` resolve through `vfs_resolve_path`; `rm` on a directory stays `rm: not a file`. Root-level single-component messages are preserved.
+
+The full decision is in [`adr/0016-fat32-subdirectories.md`](adr/0016-fat32-subdirectories.md).

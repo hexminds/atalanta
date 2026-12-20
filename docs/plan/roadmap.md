@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.17
+version: 0.18
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -109,7 +109,7 @@ Exit criteria for P8: FR-15, the design documents, ADR-0014, the `fat32_delete` 
 
 ## 9. Phase P9 — Writable multi-cluster files (done)
 
-P9.1 is implemented per ADR-0015 (TC-015). Out of P9 scope and still deferred: long file names, subdirectories and the `|` pipeline.
+P9.1 is implemented per ADR-0015 (TC-015). Out of P9 scope and still deferred: long file names and the `|` pipeline.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
@@ -117,7 +117,17 @@ P9.1 is implemented per ADR-0015 (TC-015). Out of P9 scope and still deferred: l
 
 Exit criteria for P9: FR-16, the design documents, ADR-0015, the `fat32_multicluster` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 10. Sequencing rules
+## 10. Phase P10 — FAT32 subdirectories (done)
+
+P10.1 is implemented per ADR-0016 (TC-016). Out of P10 scope and still deferred: long file names and the `|` pipeline.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P10.1 | FAT32 subdirectories through `mkdir`/`cd`/`rmdir` (TC-016 / ADR-0016) — a kernel-global current directory (`g_cwd_cluster`, initialized to the root cluster), component-wise path resolution that walks `.`/`..` and 8.3 directory entries, and the directory primitives generalized to take a `dir_cluster`; `mkdir`/`cd`/`rmdir` create, enter and remove an empty directory (writing `.`/`..` dot entries with attribute `0x10`), while `ls`/`cat`/`rm`/`>`/`>>` operate on nested absolute and relative paths | L2 | The boot smoke test creates a directory at runtime (`mkdir /SUB` prints `mkdir ok`), writes into it (`echo hi > /SUB/INSIDE.TXT` prints `write ok`), lists it (`ls /SUB` lists `INSIDE.TXT`), reads it (`cat /SUB/INSIDE.TXT` prints `hi`), enters it (`cd /SUB`) and reads by relative name (`cat INSIDE.TXT` prints `hi`), returns (`cd ..`), nests and removes a directory (`mkdir /SUB/NEST` prints `mkdir ok`, `rmdir /SUB/NEST` prints `rmdir ok`), rejects a non-empty `rmdir` (`rmdir /SUB` prints `rmdir: not empty`) and a path through a missing directory (`cat /NOPE/X` prints `cat: file not found`); the `fat32_subdir` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P10: FR-17, the design documents, ADR-0016, the `fat32_subdir` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 11. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

@@ -738,10 +738,21 @@ def main() -> int:
             (b"echo x >> /MISSING.TXT\n", "append: no such file", 3.0),
             (b"emit 3200 >> /MULTI.TXT\n", "append ok", 3.0),
             (b"cat /MULTI.TXT\n", "0123456789ABCDEF\n", 8.0),
+            (b"mkdir /SUB\n", "mkdir ok", 3.0),
+            (b"echo hi > /SUB/INSIDE.TXT\n", "write ok", 3.0),
+            (b"cat /SUB/INSIDE.TXT\n", "hi\n", 5.0),
+            (b"cd /SUB\n", "matum> ", 3.0),
+            (b"cat INSIDE.TXT\n", "hi\n", 5.0),
+            (b"cd ..\n", "matum> ", 3.0),
+            (b"mkdir /SUB/NEST\n", "mkdir ok", 3.0),
+            (b"rmdir /SUB/NEST\n", "rmdir ok", 3.0),
+            (b"rmdir /SUB\n", "rmdir: not empty", 3.0),
+            (b"cat /NOPE/X\n", "cat: file not found", 3.0),
             (b"rm /WRITE.TXT\n", "rm ok", 3.0),
             (b"cat /WRITE.TXT\n", "cat: file not found", 3.0),
             (b"rm /BIG.TXT\n", "rm ok", 3.0),
             (b"cat /BIG.TXT\n", "cat: file not found", 3.0),
+            (b"ls /SUB\n", "INSIDE.TXT", 3.0),
             (b"rm /MISSING.TXT\n", "rm: no such file", 3.0),
             (b"echo reuse-after-delete > /REUSED.TXT\n", "write ok", 3.0),
             (b"cat /REUSED.TXT\n", "reuse-after-delete\n", 3.0),
@@ -802,6 +813,15 @@ def main() -> int:
             and "reuse-after-delete\n" in after_rm
         )
         check("fat32_delete", fat_delete_ok,
+              f"serial_tail={serial_fat[-600:]!r}")
+        fat_subdir_ok = (
+            "mkdir ok" in serial_fat
+            and "ls /SUB\nINSIDE.TXT\n" in serial_fat
+            and serial_fat.count("hi\n") >= 2
+            and "rmdir ok" in serial_fat
+            and "rmdir: not empty" in serial_fat
+        )
+        check("fat32_subdir", fat_subdir_ok,
               f"serial_tail={serial_fat[-600:]!r}")
 
         # Boot 7: runtime guard panic via 'santest' (ADR-0009).

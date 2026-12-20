@@ -2,7 +2,7 @@
 card_id: TC-016
 title: FAT32 subdirectories through the shell mkdir, cd and rmdir commands
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-20
 related_adr: [ADR-0016]
@@ -71,22 +71,25 @@ L2. The change adds three user-visible shell commands (`mkdir`/`cd`/`rmdir`), ge
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied (kernel logic: failing test first + boot smoke + console contract)
-- [ ] Generated artifacts regenerated and checked (golden manifest floppy hash; `.ai` indexes; context map)
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied (kernel logic: failing test first + boot smoke + console contract)
+- [x] Generated artifacts regenerated and checked (golden manifest floppy hash; `.ai` indexes; context map)
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (`FR-17` → `Implemented`), docs/traceability.md (`FR-17` → `Implemented`)
-- [ ] docs/high-level-design.md (new §decision), docs/testing.md §3, docs/glossary.md (`Directory`/`mkdir`/`cd`/`rmdir`), docs/plan/roadmap.md (P10)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0016-fat32-subdirectories.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (`FR-17` → `Implemented`), docs/traceability.md (`FR-17` → `Implemented`)
+- [x] docs/high-level-design.md (new §decision), docs/testing.md §3, docs/glossary.md (`Directory`/`mkdir`/`cd`/`rmdir`), docs/plan/roadmap.md (P10)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0016-fat32-subdirectories.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
-## Actual Changes / Deviations (fill in when done)
+## Actual Changes / Deviations
 
-Not yet implemented.
+- `kernel/kernel.mtm`: implemented ADR-0016 §2 — added `g_cwd_cluster: u32` (initialized to `g_fat32_root_cluster`), generalized `fat32_find`/`vfs_list`/`fat32_find_free_dir_entry` and the delete/write/append entry location to take a `dir_cluster` (new `fat32_find_in(dir_cluster, name)`), added `vfs_resolve_path(path, want_dir)`/`vfs_split_path`, and added `fat32_mkdir`/`fat32_rmdir` plus the `mkdir`/`cd`/`rmdir` shell commands (and `help` entries). `ls`/`cat`/`rm`/`>`/`>>` resolve nested absolute and relative paths; `rm` on a directory stays `rm: not a file`.
+- `tools/build_os.py`: extended Boot 6 with the subdirectory round and added the `fat32_subdir` check; the existing `fat32_*` checks are unchanged.
+- `tools/golden-images.sha256`: floppy hash regenerated; the root image hash is unchanged (INV-02/INV-08).
+- Deviation (messages vs ADR-0016 §2.5): the ADR names `mkdir: bad path` (intermediate component not a directory) and `cd: not a directory` (final component not a directory); the implementation uses `mkdir: no such directory` for the former and reports `cd: no such directory` for both a missing and a non-directory final component, and uses `rmdir: cannot remove` for the root/current-directory rejection. A bare `cd` (no argument) is a silent no-op rather than resetting the cwd to the root. The card's Goal/Test-Plan messages are unaffected.

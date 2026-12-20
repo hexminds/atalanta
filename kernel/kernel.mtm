@@ -64,6 +64,8 @@ let g_fat32_first_data_sector: u32 = 0;
 let g_fat32_file_size: u32 = 0;
 // 8.3 encoded lookup target for `cat` (space-padded, not NUL-terminated).
 let g_fat32_target: u8[11];
+// Scratch 8.3 name buffer for building "." / ".." entries (ADR-0016).
+let g_dir_name: u8[11];
 // Free directory entry located by fat32_find_free_dir_entry (sector LBA + offset).
 let g_fat32_free_dir_lba: u32 = 0;
 let g_fat32_free_dir_off: i32 = 0;
@@ -72,6 +74,12 @@ let g_fat32_found: i32 = 0;
 let g_fat32_found_lba: u32 = 0;
 let g_fat32_found_off: i32 = 0;
 let g_fat32_found_attr: u8 = 0;
+// Current directory for relative paths (ADR-0016): starts at the root cluster
+// and is set by `cd`. There are no processes, so one global cwd suffices.
+let g_cwd_cluster: u32 = 0;
+// Path resolution status (ADR-0016): 0 ok, 1 missing component, 2 component
+// not a directory, 3 no final component (bare "/" or trailing slashes only).
+let g_path_status: i32 = 0;
 
 // ---- Shell output capture (ADR-0008 / FR-10, ADR-0015 / P9) ----
 // When g_capture is 1, kputc accumulates bytes here instead of the console.
@@ -1383,6 +1391,7 @@ function fat32_mount(): void {
     g_fat32_num_fats = cast(u32, dereference(buf + 16));
     g_fat32_sectors_per_fat = read_u32_le(buf, 36);
     g_fat32_root_cluster = read_u32_le(buf, 44);
+    g_cwd_cluster = g_fat32_root_cluster;
     g_fat32_first_data_sector = g_fat32_reserved_sectors + g_fat32_num_fats * g_fat32_sectors_per_fat;
     if (g_fat32_root_cluster < cast(u32, 2)) {
         panic_storage(cast(u64, 0x81), "FAT32 bad root cluster");
@@ -1419,8 +1428,8 @@ function fat32_print_name(ent: pointer(u8)): void {
     kputs("\n");
 }
 
-function vfs_list(): void {
-    let cluster: u32 = g_fat32_root_cluster;
+function vfs_list(dir_cluster: u32): void {
+    let cluster: u32 = dir_cluster;
     let done: i32 = 0;
     while (done == 0) {
         if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
@@ -1464,9 +1473,9 @@ function fat32_name_eq(ent: pointer(u8), target: pointer(u8)): i32 {
     return 1;
 }
 
-function fat32_find(target: pointer(u8)): u32 {
+function fat32_find(dir_cluster: u32, target: pointer(u8)): u32 {
     g_fat32_found = 0;
-    let cluster: u32 = g_fat32_root_cluster;
+    let cluster: u32 = dir_cluster;
     let done: i32 = 0;
     while (done == 0) {
         if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
@@ -1610,8 +1619,8 @@ function fat32_write_fat_entry(cluster: u32, value: u32): void {
     ata_write_sector(fat2_lba, cast(pointer(u8), address(g_ata_buf[0])));
 }
 
-function fat32_find_free_dir_entry(): i32 {
-    let cluster: u32 = g_fat32_root_cluster;
+function fat32_find_free_dir_entry(dir_cluster: u32): i32 {
+    let cluster: u32 = dir_cluster;
     let done: i32 = 0;
     while (done == 0) {
         if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
@@ -1641,7 +1650,7 @@ function fat32_find_free_dir_entry(): i32 {
     return 0;
 }
 
-function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster: u32, size: u32): void {
+function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster: u32, size: u32, attr: u8): void {
     ata_read_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
     let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
     let i: i32 = 0;
@@ -1649,7 +1658,7 @@ function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster:
         dereference(buf + off + i) = dereference(name11 + i);
         i = i + 1;
     }
-    dereference(buf + off + 11) = cast(u8, 0x20); // archive attribute
+    dereference(buf + off + 11) = attr;
     let j: i32 = 12;
     while (j < 20) {
         dereference(buf + off + j) = cast(u8, 0);
@@ -1670,7 +1679,7 @@ function fat32_write_dir_entry(lba: u32, off: i32, name11: pointer(u8), cluster:
 // the name is absent (fat32_write_file); returns 1 on success, 0 when out of
 // space. Allocates ceil(size / cluster_bytes) clusters, links them and writes
 // `size` data bytes across the chain, zero-padding the final cluster's tail.
-function fat32_create_new(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+function fat32_create_new(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
     let cluster_bytes: u32 = g_fat32_sectors_per_cluster * cast(u32, 512);
     let needed: u32 = (size + cluster_bytes - cast(u32, 1)) / cluster_bytes;
     if (needed == cast(u32, 0)) { needed = cast(u32, 1); }
@@ -1726,7 +1735,7 @@ function fat32_create_new(name11: pointer(u8), content: pointer(u8), size: u32):
         c_idx = c_idx + cast(u32, 1);
     }
 
-    if (fat32_find_free_dir_entry() == 0) {
+    if (fat32_find_free_dir_entry(dir_cluster) == 0) {
         let f2: u32 = head;
         while (f2 >= cast(u32, 2) && f2 < cast(u32, 0x0FFFFFF8)) {
             let nxt: u32 = fat32_next_cluster(f2);
@@ -1735,17 +1744,17 @@ function fat32_create_new(name11: pointer(u8), content: pointer(u8), size: u32):
         }
         return 0;
     }
-    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, head, size);
+    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, head, size, cast(u8, 0x20));
     return 1;
 }
 
 // Create-or-overwrite dispatch (ADR-0010 / FR-11, ADR-0015 / P9). Result codes:
 //   0 created, 1 overwritten, 2 too large (> MAX_CAPTURE, unreachable through
 //     capture, kept defensively), 3 not a regular file, 4 no space.
-function fat32_write_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
-    let cluster: u32 = fat32_find(name11);
+function fat32_write_file(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+    let cluster: u32 = fat32_find(dir_cluster, name11);
     if (g_fat32_found == 0) {
-        if (fat32_create_new(name11, content, size) != 0) {
+        if (fat32_create_new(dir_cluster, name11, content, size) != 0) {
             return 0;
         }
         return 4;
@@ -1863,8 +1872,8 @@ function fat32_write_file(name11: pointer(u8), content: pointer(u8), size: u32):
 // ADR-0015 / P9). Result codes: 0 appended, 2 too large (new_size >
 // MAX_CAPTURE), 3 not a regular file, 4 no such file, 5 no space (allocation
 // failure while growing).
-function fat32_append_file(name11: pointer(u8), content: pointer(u8), size: u32): i32 {
-    let cluster: u32 = fat32_find(name11);
+function fat32_append_file(dir_cluster: u32, name11: pointer(u8), content: pointer(u8), size: u32): i32 {
+    let cluster: u32 = fat32_find(dir_cluster, name11);
     if (g_fat32_found == 0) {
         return 4;
     }
@@ -1971,8 +1980,8 @@ function fat32_append_file(name11: pointer(u8), content: pointer(u8), size: u32)
 // Frees the whole cluster chain in both FAT copies and tags the matched
 // directory entry as free (first byte 0xE5). The FSInfo free count is left
 // untouched: the kernel allocates by linear FAT scan and never reads it.
-function fat32_delete_file(name11: pointer(u8)): i32 {
-    let cluster: u32 = fat32_find(name11);
+function fat32_delete_file(dir_cluster: u32, name11: pointer(u8)): i32 {
+    let cluster: u32 = fat32_find(dir_cluster, name11);
     if (g_fat32_found == 0) {
         return 1;
     }
@@ -2005,23 +2014,239 @@ function fat32_delete_file(name11: pointer(u8)): i32 {
     return 0;
 }
 
+// ---- Subdirectories (ADR-0016) ----
+// A directory's ".." entry names its parent; the root's ".." entry stores
+// cluster 0, so we map that back to the root cluster. This is the only place
+// that ever needs to climb upward: `cd ..` and intermediate ".." components.
+function vfs_parent(dir_cluster: u32): u32 {
+    let p: pointer(u8) = cast(pointer(u8), address(g_dir_name[0]));
+    let k: i32 = 0;
+    while (k < 11) {
+        dereference(p + k) = cast(u8, 32);
+        k = k + 1;
+    }
+    dereference(p + 0) = cast(u8, 46);
+    dereference(p + 1) = cast(u8, 46);
+    let clu: u32 = fat32_find(dir_cluster, p);
+    if (g_fat32_found == 0 || clu == cast(u32, 0)) {
+        return g_fat32_root_cluster;
+    }
+    return clu;
+}
+
+// Walk a run of slash-separated path components (path[start..end)) as
+// directories, starting from `base`. "." is skipped, ".." climbs up, and any
+// other component must name an existing directory. On failure g_path_status is
+// set (1 missing, 2 not a directory) and 0 is returned; otherwise the final
+// directory cluster is returned and g_path_status is 0.
+function vfs_walk_dir(path: pointer(u8), start: i32, end: i32, base: u32): u32 {
+    g_path_status = 0;
+    let cur: u32 = base;
+    let i: i32 = start;
+    while (i < end) {
+        while (i < end && dereference(path + i) == cast(u8, 47)) { i = i + 1; }
+        if (i >= end) { break; }
+        let j: i32 = i;
+        while (j < end && dereference(path + j) != cast(u8, 47)) { j = j + 1; }
+        let comp_n: i32 = j - i;
+        if (comp_n == 1 && dereference(path + i) == cast(u8, 46)) {
+            i = j;
+            continue;
+        }
+        if (comp_n == 2 && dereference(path + i) == cast(u8, 46) && dereference(path + (i + 1)) == cast(u8, 46)) {
+            cur = vfs_parent(cur);
+            i = j;
+            continue;
+        }
+        fat32_encode_83(path + i, comp_n, cast(pointer(u8), address(g_fat32_target[0])));
+        let clu: u32 = fat32_find(cur, cast(pointer(u8), address(g_fat32_target[0])));
+        if (g_fat32_found == 0) {
+            g_path_status = 1;
+            return cast(u32, 0);
+        }
+        if ((cast(i32, g_fat32_found_attr) & 0x10) == 0) {
+            g_path_status = 2;
+            return cast(u32, 0);
+        }
+        cur = clu;
+        i = j;
+    }
+    return cur;
+}
+
+// Resolve a whole path as a directory (used by `cd` and `ls`). A leading `/`
+// anchors to the root cluster; otherwise resolution starts at the cwd. A bare
+// "/" (or empty path) resolves to the anchor itself.
+function vfs_resolve_path(path: pointer(u8), n: i32): u32 {
+    let base: u32 = g_cwd_cluster;
+    let start: i32 = 0;
+    if (n > 0 && dereference(path + 0) == cast(u8, 47)) {
+        base = g_fat32_root_cluster;
+        start = 1;
+    }
+    if (start >= n) {
+        g_path_status = 0;
+        return base;
+    }
+    return vfs_walk_dir(path, start, n, base);
+}
+
+// Split a path into its parent directory plus a final 8.3 name (encoded into
+// out11). Returns the parent directory cluster. g_path_status is set to
+// 0 ok, 1 missing component, 2 component not a directory, or 3 no final name
+// (trailing slash / bare "/"). The final name is never looked up here.
+function vfs_split_path(path: pointer(u8), n: i32, out11: pointer(u8)): u32 {
+    let last: i32 = -1;
+    let i: i32 = 0;
+    while (i < n) {
+        if (dereference(path + i) == cast(u8, 47)) { last = i; }
+        i = i + 1;
+    }
+    let name_start: i32 = last + 1;
+    let name_n: i32 = n - name_start;
+    if (name_n == 0) {
+        g_path_status = 3;
+        return cast(u32, 0);
+    }
+    let dir_end: i32 = last;
+    if (last < 0) { dir_end = 0; }
+    let base: u32 = g_cwd_cluster;
+    let dstart: i32 = 0;
+    if (n > 0 && dereference(path + 0) == cast(u8, 47)) {
+        base = g_fat32_root_cluster;
+        dstart = 1;
+    }
+    let parent: u32 = base;
+    if (dstart < dir_end) {
+        parent = vfs_walk_dir(path, dstart, dir_end, base);
+        if (g_path_status != 0) { return cast(u32, 0); }
+    }
+    fat32_encode_83(path + name_start, name_n, out11);
+    g_path_status = 0;
+    return parent;
+}
+
+// Create a directory (ADR-0016). Returns 0 created, 1 already exists,
+// 4 no space. Allocates a single cluster, seeds it with "." and "..", then
+// links a directory entry into `parent`.
+function fat32_mkdir(parent: u32, name11: pointer(u8)): i32 {
+    let existing: u32 = fat32_find(parent, name11);
+    if (g_fat32_found != 0) { return 1; }
+
+    let clu: u32 = fat32_alloc_cluster();
+    if (clu == cast(u32, 0)) { return 4; }
+    fat32_write_fat_entry(clu, cast(u32, 0x0FFFFFF8));
+
+    // Zero the whole cluster.
+    let lba: u32 = fat32_cluster_lba(clu);
+    let s: u32 = 0;
+    while (s < g_fat32_sectors_per_cluster) {
+        let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+        let i: i32 = 0;
+        while (i < 512) {
+            dereference(buf + i) = cast(u8, 0);
+            i = i + 1;
+        }
+        ata_write_sector(lba + s, buf);
+        s = s + 1;
+    }
+
+    // "." entry (points at itself).
+    let p: pointer(u8) = cast(pointer(u8), address(g_dir_name[0]));
+    let k: i32 = 0;
+    while (k < 11) {
+        dereference(p + k) = cast(u8, 32);
+        k = k + 1;
+    }
+    dereference(p + 0) = cast(u8, 46);
+    fat32_write_dir_entry(lba, 0, p, clu, cast(u32, 0), cast(u8, 0x10));
+
+    // ".." entry (points at the parent).
+    let k2: i32 = 0;
+    while (k2 < 11) {
+        dereference(p + k2) = cast(u8, 32);
+        k2 = k2 + 1;
+    }
+    dereference(p + 0) = cast(u8, 46);
+    dereference(p + 1) = cast(u8, 46);
+    fat32_write_dir_entry(lba, 32, p, parent, cast(u32, 0), cast(u8, 0x10));
+
+    // Link into the parent directory.
+    if (fat32_find_free_dir_entry(parent) == 0) {
+        fat32_write_fat_entry(clu, cast(u32, 0));
+        return 4;
+    }
+    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11, clu, cast(u32, 0), cast(u8, 0x10));
+    return 0;
+}
+
+// Remove an empty directory (ADR-0016). Returns 0 removed, 1 not found,
+// 2 not a directory, 3 not empty, 4 cannot remove "." or "..".
+function fat32_rmdir(parent: u32, name11: pointer(u8)): i32 {
+    let clu: u32 = fat32_find(parent, name11);
+    if (g_fat32_found == 0) { return 1; }
+    if ((cast(i32, g_fat32_found_attr) & 0x10) == 0) { return 2; }
+    if (dereference(name11 + 0) == cast(u8, 46)) { return 4; }
+
+    // Refuse if any live entry exists beyond the mandatory "." and "..".
+    let c: u32 = clu;
+    let first_cluster: i32 = 1;
+    let not_empty: i32 = 0;
+    while (c >= cast(u32, 2) && c < cast(u32, 0x0FFFFFF8) && not_empty == 0) {
+        let lba2: u32 = fat32_cluster_lba(c);
+        let s2: u32 = 0;
+        while (s2 < g_fat32_sectors_per_cluster && not_empty == 0) {
+            ata_read_sector(lba2 + s2, cast(pointer(u8), address(g_ata_buf[0])));
+            let buf2: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let e: i32 = 0;
+            while (e < 16 && not_empty == 0) {
+                let off: i32 = e * 32;
+                let first: u8 = dereference(buf2 + off);
+                if (first != cast(u8, 0) && first != cast(u8, 0xE5)) {
+                    if ((first_cluster == 1 && (off == 0 || off == 32)) == 0) {
+                        not_empty = 1;
+                    }
+                }
+                e = e + 1;
+            }
+            s2 = s2 + 1;
+        }
+        c = fat32_next_cluster(c);
+        first_cluster = 0;
+    }
+    if (not_empty != 0) { return 3; }
+
+    // Free the whole cluster chain.
+    let cur: u32 = clu;
+    while (cur >= cast(u32, 2) && cur < cast(u32, 0x0FFFFFF8)) {
+        let next: u32 = fat32_next_cluster(cur);
+        fat32_write_fat_entry(cur, cast(u32, 0));
+        cur = next;
+    }
+
+    // Tag the parent's entry as free.
+    ata_read_sector(g_fat32_found_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    let buf3: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+    dereference(buf3 + g_fat32_found_off) = cast(u8, 0xE5);
+    ata_write_sector(g_fat32_found_lba, cast(pointer(u8), address(g_ata_buf[0])));
+    return 0;
+}
+
 function cmd_cat(): void {
     let start: i32 = 4;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
-    if (start < g_cmd_len && g_cmd[start] == 47) { start = start + 1; }
-    let s2: i32 = start;
-    let n: i32 = 0;
-    while (s2 < g_cmd_len && g_cmd[s2] != 32) {
-        n = n + 1;
-        s2 = s2 + 1;
-    }
+    let n: i32 = g_cmd_len - start;
     if (n == 0) {
         kputs("cat: missing path\n");
         return;
     }
-    fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
-    let clu: u32 = fat32_find(cast(pointer(u8), address(g_fat32_target[0])));
-    if (clu == cast(u32, 0)) {
+    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_path_status != 0) {
+        kputs("cat: file not found\n");
+        return;
+    }
+    let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_fat32_found == 0 || (cast(i32, g_fat32_found_attr) & 0x10) != 0) {
         kputs("cat: file not found\n");
         return;
     }
@@ -2031,25 +2256,96 @@ function cmd_cat(): void {
 function cmd_rm(): void {
     let start: i32 = 3;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
-    if (start < g_cmd_len && g_cmd[start] == 47) { start = start + 1; }
-    let s2: i32 = start;
-    let n: i32 = 0;
-    while (s2 < g_cmd_len && g_cmd[s2] != 32) {
-        n = n + 1;
-        s2 = s2 + 1;
-    }
+    let n: i32 = g_cmd_len - start;
     if (n == 0) {
         kputs("rm: missing path\n");
         return;
     }
-    fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
-    let result: i32 = fat32_delete_file(cast(pointer(u8), address(g_fat32_target[0])));
+    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_path_status != 0) {
+        kputs("rm: no such file\n");
+        return;
+    }
+    let result: i32 = fat32_delete_file(parent, cast(pointer(u8), address(g_fat32_target[0])));
     if (result == 0) {
         kputs("rm ok\n");
     } elseif (result == 1) {
         kputs("rm: no such file\n");
     } else {
         kputs("rm: not a file\n");
+    }
+}
+
+function cmd_mkdir(): void {
+    let start: i32 = 6;
+    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
+    let n: i32 = g_cmd_len - start;
+    if (n == 0) {
+        kputs("mkdir: missing path\n");
+        return;
+    }
+    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_path_status == 3) {
+        kputs("mkdir: missing path\n");
+        return;
+    }
+    if (g_path_status != 0) {
+        kputs("mkdir: no such directory\n");
+        return;
+    }
+    let result: i32 = fat32_mkdir(parent, cast(pointer(u8), address(g_fat32_target[0])));
+    if (result == 0) {
+        kputs("mkdir ok\n");
+    } elseif (result == 1) {
+        kputs("mkdir: already exists\n");
+    } else {
+        kputs("mkdir: no space\n");
+    }
+}
+
+function cmd_cd(): void {
+    let start: i32 = 3;
+    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
+    let n: i32 = g_cmd_len - start;
+    if (n == 0) {
+        return;
+    }
+    let clu: u32 = vfs_resolve_path(cast(pointer(u8), address(g_cmd[0])) + start, n);
+    if (g_path_status != 0) {
+        kputs("cd: no such directory\n");
+        return;
+    }
+    g_cwd_cluster = clu;
+}
+
+function cmd_rmdir(): void {
+    let start: i32 = 6;
+    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
+    let n: i32 = g_cmd_len - start;
+    if (n == 0) {
+        kputs("rmdir: missing path\n");
+        return;
+    }
+    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_path_status == 3) {
+        kputs("rmdir: missing path\n");
+        return;
+    }
+    if (g_path_status != 0) {
+        kputs("rmdir: no such directory\n");
+        return;
+    }
+    let result: i32 = fat32_rmdir(parent, cast(pointer(u8), address(g_fat32_target[0])));
+    if (result == 0) {
+        kputs("rmdir ok\n");
+    } elseif (result == 1) {
+        kputs("rmdir: no such directory\n");
+    } elseif (result == 2) {
+        kputs("rmdir: not a directory\n");
+    } elseif (result == 3) {
+        kputs("rmdir: not empty\n");
+    } else {
+        kputs("rmdir: cannot remove\n");
     }
 }
 
@@ -2183,15 +2479,6 @@ function shell_exec(): void {
         kputs("redirect: missing path\n");
         return;
     }
-    if (g_cmd[path_start] == 47) {
-        path_start = path_start + 1;
-        path_len = g_cmd_len - path_start;
-    }
-    if (path_len == 0) {
-        kputs("redirect: missing path\n");
-        return;
-    }
-
     let saved_len: i32 = g_cmd_len;
     g_cmd_len = cmd_end;
     g_capture = 1;
@@ -2200,10 +2487,14 @@ function shell_exec(): void {
     g_capture = 0;
     g_cmd_len = saved_len;
 
-    fat32_encode_83(cast(pointer(u8), address(g_cmd[0])) + path_start, path_len, cast(pointer(u8), address(g_fat32_target[0])));
+    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + path_start, path_len, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_path_status != 0) {
+        kputs("redirect: no such directory\n");
+        return;
+    }
     let result: i32 = 0;
     if (append != 0) {
-        result = fat32_append_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
+        result = fat32_append_file(parent, cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
         if (result == 0) {
             kputs("append ok\n");
         } elseif (result == 2) {
@@ -2216,7 +2507,7 @@ function shell_exec(): void {
             kputs("append: no such file\n");
         }
     } else {
-        result = fat32_write_file(cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
+        result = fat32_write_file(parent, cast(pointer(u8), address(g_fat32_target[0])), cast(pointer(u8), address(g_capture_buf[0])), cast(u32, g_capture_len));
         if (result == 0 || result == 1) {
             kputs("write ok\n");
         } elseif (result == 2) {
@@ -2268,7 +2559,7 @@ function cmd_emit(): void {
 function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm dbg\n");
+        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -2279,8 +2570,20 @@ function shell_exec_body(): void {
         kputs("Matum x64 OS | Long Mode (64-bit) | PIC+IDT+VGA+COM1+PS/2+ATA+FAT32\n");
         return;
     }
-    if (cmd_eq("ls") || cmd_starts_with("ls ")) {
-        vfs_list();
+    if (cmd_eq("ls")) {
+        vfs_list(g_cwd_cluster);
+        return;
+    }
+    if (cmd_starts_with("ls ")) {
+        let ls_start: i32 = 3;
+        while (ls_start < g_cmd_len && g_cmd[ls_start] == 32) { ls_start = ls_start + 1; }
+        let ls_n: i32 = g_cmd_len - ls_start;
+        let ls_clu: u32 = vfs_resolve_path(cast(pointer(u8), address(g_cmd[0])) + ls_start, ls_n);
+        if (g_path_status != 0) {
+            kputs("ls: no such directory\n");
+        } else {
+            vfs_list(ls_clu);
+        }
         return;
     }
     if (cmd_starts_with("cat ")) {
@@ -2293,6 +2596,29 @@ function shell_exec_body(): void {
     }
     if (cmd_eq("rm")) {
         kputs("rm: missing path\n");
+        return;
+    }
+    if (cmd_starts_with("mkdir ")) {
+        cmd_mkdir();
+        return;
+    }
+    if (cmd_eq("mkdir")) {
+        kputs("mkdir: missing path\n");
+        return;
+    }
+    if (cmd_starts_with("cd ")) {
+        cmd_cd();
+        return;
+    }
+    if (cmd_eq("cd")) {
+        return;
+    }
+    if (cmd_starts_with("rmdir ")) {
+        cmd_rmdir();
+        return;
+    }
+    if (cmd_eq("rmdir")) {
+        kputs("rmdir: missing path\n");
         return;
     }
     if (cmd_eq("mem")) {

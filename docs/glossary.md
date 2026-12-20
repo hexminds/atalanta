@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.12
+version: 0.13
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -64,7 +64,7 @@ source_of_truth: true
 | **Boot medium** | The 1.44 MB raw floppy that carries the boot chain and the kernel; not FAT12-formatted | "boot disk", "system floppy" |
 | **Data medium** | The 64 MB full-disk FAT32 volume mounted at the path root `/` | "data disk" (when contrasting with the boot floppy), "drive" |
 | **Block device driver** | The kernel module that reads/writes 512-byte sectors from the ATA primary master via PIO | "disk driver", "IDE driver" |
-| **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters), reads files, creates/overwrites/appends a single-cluster or multi-cluster file (up to four clusters) and deletes files | "filesystem module", "fs layer" |
+| **FAT32 driver** | The kernel module that parses the FAT32 on-disk format (BPB, FAT, clusters), reads files, creates/overwrites/appends a single-cluster or multi-cluster file (up to four clusters), deletes files, and creates/removes directories and looks up entries in any directory cluster (ADR-0016) | "filesystem module", "fs layer" |
 | **Output redirection** | The shell `>` syntax that captures a command's stdout and writes it to a new or existing 8.3 file (up to four clusters) on the FAT32 volume | "pipe to file" |
 | **Single-cluster file** | A file whose data fits in one cluster (4096 bytes) | "big file", "streamed file" |
 | **Multi-cluster write** | The `>`/`>>` path that creates, overwrites or appends an 8.3 file by allocating, linking, zero-padding or freeing clusters to grow or shrink its chain up to four clusters (ADR-0015) | "big write", "stream write" |
@@ -72,10 +72,15 @@ source_of_truth: true
 | **Append** | The `>>` path that writes captured stdout to the end of an existing 8.3 file, extending its cluster chain when the appended bytes cross a cluster boundary and updating the directory-entry size without truncating the existing bytes (ADR-0013, ADR-0015) | "add to file" (it does not create a missing file), "write at end" |
 | **Delete** | The `rm` path that removes an existing single-cluster or multi-cluster 8.3 regular file by freeing its whole cluster chain in both FAT copies and tagging its directory entry free (ADR-0014) | "erase" (the data bytes are not zeroed; only the FAT chain is freed and the entry is tagged free) |
 | **Multi-cluster file** | A file whose FAT32 cluster chain has more than one cluster, up to four clusters (16384 bytes); `cat` reads it and `>`/`>>` can create, overwrite and append it (ADR-0015) | "chained file", "large file" |
-| **VFS** | The single-mount layer that maps the FAT32 root directory to the path root `/`; a naming convention, not POSIX | "path layer", "mount manager" |
+| **VFS** | The single-mount layer that maps the FAT32 root directory to the path root `/` and resolves absolute or relative 8.3 paths component-wise with a kernel-global current directory (ADR-0016); a naming convention, not POSIX | "path layer", "mount manager" |
 | **Mount** | The one mapping of the FAT32 root directory to `/`; there is exactly one | "attach", "assign drive letter" |
 | **Root directory** | The FAT32 root directory, stored at the root cluster (cluster 2) | "top folder", "C:\" |
-| **Path** | A `/`-separated name under the root, e.g. `/HELLO.TXT` | "file address", "full path" (it is not a POSIX path) |
+| **Directory** | A FAT32 directory entry with attribute `0x10` whose cluster chain holds 32-byte entries; the first two are `.` (own cluster) and `..` (parent cluster) (ADR-0016) | "folder" |
+| **Current directory** | The kernel-global `g_cwd_cluster` that a relative path resolves from; it starts at the root and `cd` changes it (ADR-0016) | "working directory", "cwd" |
+| **mkdir** | The shell command that creates a directory at an absolute or relative path — allocating one cluster, writing the `.`/`..` entries and a `0x10` entry in the parent — printing `mkdir ok` (ADR-0016) | "make directory", "create folder" |
+| **cd** | The shell command that changes the current directory to an absolute or relative directory path, silently on success (`cd` with no argument returns to the root) (ADR-0016) | "chdir" |
+| **rmdir** | The shell command that removes an empty directory — freeing its single cluster and tagging its parent entry free — printing `rmdir ok` (ADR-0016) | "remove directory", "delete folder" |
+| **Path** | A `/`-separated sequence of 8.3 components resolved from the root (a leading `/`) or the current directory, e.g. `/SUB/INSIDE.TXT` (ADR-0016) | "file address", "full path" (it is not a POSIX path) |
 | **Superfloppy** | A full-disk FAT32 volume whose very first sector is the BPB (no MBR partition table) | "partitionless disk", "raw FAT" |
 | **Persistent root disk** | The fixed FAT32 data-disk image `<out_dir>/atalanta-persist-root.img` created from the deterministic root template on the first `--run-gui --persist` launch, reused untouched on later launches and kept after Bochs exits; deleting it is the reformat action (ADR-0012) | "save disk", "root snapshot", "disk override" |
 
