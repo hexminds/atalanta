@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.19
+version: 0.20
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-20
@@ -53,6 +53,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0013](0013-fat32-append.md) | Append to a single-cluster FAT32 file through shell redirection | Accepted |
 | [ADR-0014](0014-fat32-delete.md) | Delete a FAT32 file through the shell rm command | Accepted |
 | [ADR-0015](0015-writable-multicluster-fat32.md) | Writable multi-cluster 8.3 files through the shell > and >> redirection | Accepted |
+| [ADR-0016](0016-fat32-subdirectories.md) | FAT32 subdirectories through the shell mkdir, cd and rmdir commands | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.
