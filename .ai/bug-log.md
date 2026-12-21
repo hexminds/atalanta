@@ -51,3 +51,12 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 - **Fix**: rebuild the LFN units after the alias/lookup scans (`g_lfn_units = 0; lfn_utf8_to_utf16()`), matching the order already used by `fat32_write_file`.
 - **Verification**: a new boot check creates `mkdir /hello`, enters it and lists it back by its long name (`fat32_subdir` regression), and the floppy golden hash is refreshed (root image unchanged).
 - **Lesson**: any scan that mutates the global LFN state (`g_lfn_units`/`g_lfn_utf16`) must be followed by rebuilding that state before LFN entries are written.
+
+## BUG-004
+
+- **Symptom**: after a relative `cd` from the root (`cd etc`), `pwd` printed `//etc` and the prompt showed `Hermes //etc> ` — a doubled leading slash.
+- **Trigger**: a relative `cd` into a subdirectory while the current directory was the bare root `/` (i.e. `g_cwd_path` length == 1).
+- **Root cause**: `cwd_apply` appended a `/` separator before every appended component unconditionally; when the string mirror was already the bare root `"/"` (len == 1), the separator produced `"//etc"`. Only the display path (`g_cwd_path`) was affected — the resolved cluster (`g_cwd_cluster`) stayed correct, so file operations were unaffected.
+- **Fix**: special-case `len == 1` in `cwd_apply` to skip the separator (`if (len != 1)`), so `"/" + "etc"` becomes `"/etc"`. A fresh absolute path still starts at `len == 0` and keeps its leading slash.
+- **Verification**: Boot 15 regression `shell_relative_cd_no_double_slash` covers relative `cd`, the `..` clamp at the root, and a write/read round-trip (`echo hi > ok.txt` then `cat /etc/ok.txt`); the full suite passes with no regression.
+- **Lesson**: a string mirror of a resolved path must special-case the root's pre-existing trailing separator when appending a component; the root boundary is the one place where the path already ends in `/`, so only `len == 1` (not `len == 0`) should skip the separator.

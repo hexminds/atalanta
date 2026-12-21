@@ -3880,7 +3880,7 @@ unsafe function shell_exec_body(): void {
 
 unsafe function shell_loop(): void {
     while (1) {
-        kputs("Hermes ");
+        kputs("root ");
         kputs(cast(pointer(u8), address(g_cwd_path[0])));
         kputs("> ");
         g_cmd_len = 0;

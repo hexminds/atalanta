@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.29
+version: 0.30
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -395,3 +395,16 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - Moved `FR-23` to `Implemented`, `ADR-0022` to `Accepted` and `TC-022` to `Done`; added `docs/high-level-design.md` §24; updated `docs/adr/README.md`, `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md` (`Hermes`/`prompt`/`shell variable`/`environment variable`), `docs/plan/roadmap.md` (P16 `done`), `docs/requirements.md`, `docs/traceability.md`, `docs/development-status.md` and this log.
 
 **Verification**: TDD red phase — the new `shell_vars`/`shell_var_table_full` checks against the pre-kernel-change build fail (the old `matum> ` prompt appears and `pwd`/`exit`/`$x = hello`/`echo $x`/`echo $env:OS` report `Unknown command`) while the existing checks fail on the prompt marker, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `28 passed, 0 failed` (1 build + 1 `persist_disk` + 26 boot); `python tools/build_os.py --check-golden` reports `29 passed, 0 failed` including `shell_vars`, `shell_var_table_full` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.
+
+
+## 2026-12-21 — Prompt shows `root`, not `Hermes` (ADR-0023 / TC-023) + BUG-004 `//etc` double-slash fix
+
+**Scope**: change the shell prompt marker from the shell name to the interactive user — `root /> ` at root and `root /SUB> ` after `cd /SUB` (ADR-0023 §2) — while the shell stays named Hermes (`$env:SHELL` still returns `Hermes`, the boot banner and `info` stay `Matum x64 OS`). The batch also records the BUG-004 double-slash fix and its Boot 15 regression check, which share this batch's test markers.
+
+- `kernel/kernel.mtm`: `shell_loop` now prints `root ` + `g_cwd_path` + `> ` (the `Hermes ` prefix was replaced); the shell name, `$env:SHELL` value and OS banner are unchanged. The BUG-004 fix to `cwd_apply` — skip the `/` separator when the string mirror is the bare root `"/"` (len == 1), so `cd etc` yields `/etc` not `//etc` — landed in HEAD 671d7df together with the Boot 15 check.
+- `tools/build_os.py`: replaced every `Hermes ...> ` prompt marker with the `root ...> ` form (`root /> `, `root /SUB> `, `root /hello> `, `root /etc> `); Boot 15 `shell_relative_cd_no_double_slash` (from 671d7df) covers relative `cd`, the `..` clamp at the root, and a write/read round-trip (`echo hi > ok.txt` then `cat /etc/ok.txt`). The default pass count is 29 (1 build + 1 `persist_disk` + 27 boot) and `--check-golden` is 30.
+- `tools/golden-images.sha256`: floppy hash regenerated to `0073c123…` (the root hash is unchanged; no new fixture) — the floppy hash moves with the kernel bytes from both the BUG-004 fix and the prompt change (INV-08).
+- Added `docs/adr/0023-prompt-root-user.md` (`Accepted`) and the amendment note at the top of `docs/adr/0022-shell-variables-hermes-prompt.md`; registered ADR-0023 in `docs/adr/README.md`; amended FR-02's boot marker and FR-23's acceptance markers (`root /> ` / `root /SUB> `) in `docs/requirements.md` and `docs/traceability.md`; updated `docs/high-level-design.md` §24, `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md`, `docs/plan/roadmap.md` (P16) and `docs/development-status.md`; recorded BUG-004 in `.ai/bug-log.md`; and added this entry.
+- `.ai/task-cards/TC-023-prompt-root-user.md` (`Done`), `.ai/sessions/SESSION-20261221-09.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
+
+**Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `29 passed, 0 failed` (1 build + 1 `persist_disk` + 27 boot, including `shell_relative_cd_no_double_slash`); `python tools/build_os.py --check-golden` reports `30 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. The persistent-disk cross-boot round-trip (`echo hi > /etc/ok.txt` on one boot, `cat /etc/ok.txt` on the next) confirms the FAT32 write/read chain (BUG-004 was display-only; the resolved cluster was always correct). Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.

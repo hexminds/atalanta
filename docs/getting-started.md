@@ -1,7 +1,7 @@
 ---
 title: Getting Started — compile, configure Bochs, boot
 doc_id: GETTING-STARTED
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -42,7 +42,7 @@ The build is deterministic: the same sources produce a byte-identical image (INV
 
 ## 3. Boot smoke test
 
-`python tools/build_os.py` ends by booting the image in Bochs headlessly and driving the console over COM1 and the `0xE9` debug port. Success looks like the banner `Matum x64 OS booted in 64-bit Long Mode!` followed by a `Hermes /> ` prompt. If Bochs is not installed, the smoke test SKIPs and the command still reports a successful build.
+`python tools/build_os.py` ends by booting the image in Bochs headlessly and driving the console over COM1 and the `0xE9` debug port. Success looks like the banner `Matum x64 OS booted in 64-bit Long Mode!` followed by a `root /> ` prompt. If Bochs is not installed, the smoke test SKIPs and the command still reports a successful build.
 
 ## 4. Run interactively in Bochs (GUI)
 
@@ -59,7 +59,7 @@ By default `--run-gui` boots from per-launch copies of both images and removes t
 
 The `--run-gui` configuration is `floppya` = the per-launch floppy copy, `ata0-master` = the per-launch root copy (or `atalanta-persist-root.img` with `--persist`, C=256 H=16 S=32), `boot: floppy`. It differs from the smoke-test configuration only in two ways: it keeps the GUI (no `display_library: nogui`) and it records COM1 to a file instead of a socket.
 
-The kernel boots from the floppy, mounts the FAT32 root at `/`, prints the banner to the VGA console and the COM1 log, and drops to the `Hermes /> ` prompt. `help`, `info`, `mem`, `echo`, `ls`, `cat`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `wc`, `head`, `tail`, `exit` and `halt` are available at the prompt, plus PowerShell-style shell variables (`$name = value`, `$PWD`) and the read-only `$env:OS`/`$env:ARCH`/`$env:SHELL` entries. Pressing the power button, running `exit` or running `halt` ends the session.
+The kernel boots from the floppy, mounts the FAT32 root at `/`, prints the banner to the VGA console and the COM1 log, and drops to the `root /> ` prompt. `help`, `info`, `mem`, `echo`, `ls`, `cat`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `wc`, `head`, `tail`, `exit` and `halt` are available at the prompt, plus PowerShell-style shell variables (`$name = value`, `$PWD`) and the read-only `$env:OS`/`$env:ARCH`/`$env:SHELL` entries. Pressing the power button, running `exit` or running `halt` ends the session.
 
 ## 5. Troubleshooting
 

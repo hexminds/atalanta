@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.22
+version: 0.23
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -242,7 +242,7 @@ The full decision is in [`adr/0021-shell-pipeline-completion.md`](adr/0021-shell
 
 ## 24. Decided by ADR-0022
 
-- Naming: the interactive shell is named **Hermes**; the boot banner and `info` still report `Matum x64 OS` (the shell name is not the OS name). The prompt is `Hermes ` + current path + `> `, i.e. `Hermes /> ` at the root and `Hermes /SUB> ` after `cd /SUB`.
+- Naming: the interactive shell is named **Hermes**; the boot banner and `info` still report `Matum x64 OS` (the shell name is not the OS name). The prompt is `root ` + current path + `> `, i.e. `root /> ` at the root and `root /SUB> ` after `cd /SUB` (ADR-0023 amends the prompt marker from `Hermes ` to `root `).
 - Variables: PowerShell-style `$name` syntax with a deliberately minimal, kernel-owned set. Built-ins are `$PWD` (current path) and the read-only `$env:` namespace, which exposes only three fixed entries the kernel itself knows from boot — `$env:OS` (`Matum x64 OS`), `$env:ARCH` (`x64`), `$env:SHELL` (`Hermes`). There is no `$PSVersionTable`, `$?`, `$LASTEXITCODE`, `$null`, no mutable environment, no inheritance, and no `$env:PATH`/`$env:HOME`.
 - Assignment: `$name = value` stores a user variable (silent on success); assigning to `$PWD` or any `$env:` name prints `set: read-only`. The user variable table is a fixed 16-entry table; a 17th distinct variable prints `var: table full`.
 - Expansion: a `shell_preprocess()` pass runs before dispatch and expands every `$name` and `$env:NAME` reference into a second command buffer (`g_cmd2`). `$PWD` expands to the current path; an undefined variable or unknown `$env:` name prints `var: not found` and the line is not executed.

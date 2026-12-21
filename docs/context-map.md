@@ -47,8 +47,8 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P16 complete — Hermes shell variables, `$env:` and prompt (ADR-0022 `Accepted` / TC-022 `Done`)` | 16 | 11.2 |
-| `## Status highlights` | 46 | 3.2 |
+| `## Current phase: P16 complete — Hermes shell variables, `$env:` and prompt (ADR-0022 `Accepted`, ADR-0023 `Accepted` / TC-022 `Done`, TC-023 `Done`)` | 16 | 11.3 |
+| `## Status highlights` | 46 | 3.3 |
 | `## Next steps (recommended order)` | 55 | 0.3 |
 | `## Open items and known issues` | 60 | 1.2 |
 | `## Key numbers (measured 2026-12-21)` | 69 | 0.6 |
@@ -103,7 +103,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 21. Decided by ADR-0019` | 214 | 1.4 |
 | `## 22. Decided by ADR-0020` | 224 | 1.2 |
 | `## 23. Decided by ADR-0021` | 234 | 1.6 |
-| `## 24. Decided by ADR-0022` | 243 | 1.6 |
+| `## 24. Decided by ADR-0022` | 243 | 1.7 |
 
 ### `docs/testing.md` — 11 KB / 87 lines
 
@@ -188,7 +188,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (done)` | 150 | 1.5 |
 | `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (done)` | 160 | 1.5 |
 | `## 15. Phase P15 — Shell pipeline completion (done)` | 170 | 1.5 |
-| `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 1.9 |
+| `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.0 |
 | `## 17. Sequencing rules` | 190 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
