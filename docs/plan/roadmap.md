@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.23
+version: 0.24
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -157,7 +157,17 @@ P13.1 is implemented per ADR-0019 (TC-019). Out of P13 scope and still deferred:
 
 Exit criteria for P13: FR-20, the design documents, ADR-0019, the `shell_pipeline` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 14. Sequencing rules
+## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (planned)
+
+P14.1 is planned per ADR-0020 (TC-020). Out of P14 scope and still deferred: `>`/`>>` in a non-final stage, and a general streaming stdin abstraction.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P14.1 | Three stdin consumers `wc`/`head`/`tail` through the shell (TC-020 / ADR-0020) — each reads a file path or (with no path) the piped stdin from `g_stdin_buf`; `wc` prints `<lines> <words> <bytes>` (whitespace-split words), `head`/`tail` print the first/last 10 lines (no flags), `tail` buffers the whole ≤ 16384-byte input in the reused `g_stdin_buf`; stable `<cmd>: missing input` / `<cmd>: file not found` messages | L2 | The boot smoke test runs `wc /HELLO.TXT` (prints `1 3 22`), `wc /BIG.TXT` (prints `0 1 5000`), `head /HELLO.TXT` and `tail /HELLO.TXT` (print `Hello Atalanta FAT32!`), `echo hello world | wc` (prints `1 2 12`), `echo hello | head` and `echo hello | tail` (print `hello`) and `ls / | wc` (prints `3 3 35`); a bare `wc`/`head`/`tail` prints `<cmd>: missing input` and `wc /MISSING.TXT` prints `wc: file not found`; the `stdin_consumers` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P14: FR-21, the design documents, ADR-0020, the `stdin_consumers` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged).
+
+## 15. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

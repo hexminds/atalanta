@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.24
+version: 0.25
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -319,3 +319,24 @@ source_of_truth: true
 - Moved `FR-20` to `Implemented` and `ADR-0019` to `Accepted`, updated the design/testing/roadmap/status/log documents, and marked `TC-019` Done.
 
 **Verification**: TDD red phase — the extended `shell_pipeline` check against the pre-kernel-change build fails (`echo hello | cat | cat` and `echo hi | cat > /PIPE.TXT` still print `pipeline: unsupported`) while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `24 passed, 0 failed` (1 build + 1 `persist_disk` + 22 boot); `python tools/build_os.py --check-golden` reports `25 passed, 0 failed` including `shell_pipeline` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.
+
+## P14 planning — shell stdin consumers `wc`/`head`/`tail` (2026-12-21, session `.ai/sessions/SESSION-20261221-04.md`)
+
+Planning batch only; no implementation code was written. Goal: lay the P14 groundwork for the additional stdin consumers `wc`/`head`/`tail` under the existing chained `|` pipeline.
+
+**Documents added**:
+
+- `docs/adr/0020-shell-stdin-consumers.md` (version 0.1, `Proposed`): records the decision to add `wc`/`head`/`tail` as stdin consumers that read either an optional file path or the piped `g_stdin_buf`, with fixed stable messages (`wc: missing input`, `head: missing input`, `tail: missing input`) when there is neither a path nor a pipe; scopes out `>`/`>>` in a non-final stage and a general streaming stdin abstraction (ADR-0019 §5), and reuses the existing `g_stdin_buf`/`g_capture_buf` rather than adding new globals.
+- `.ai/task-cards/TC-020-shell-stdin-consumers.md` (`Draft`): defines the acceptance criteria, the file whitelist (`kernel/kernel.mtm`, `tools/build_os.py`, `tools/golden-images.sha256`), the explicit non-goals (no changes to the existing redirection path or its messages), and the `stdin_consumers` boot-smoke test plan (red/green phases).
+
+**Documents synchronized**:
+
+- `docs/adr/README.md` (0.27 -> 0.28): added the ADR-0020 row (`Proposed`).
+- `docs/plan/roadmap.md` (0.23 -> 0.24): added the P14 stage (`planned`) with its task group, acceptance criteria and exit conditions.
+- `docs/requirements.md` (0.23 -> 0.24): added FR-21 (`Not started`) with acceptance criteria.
+- `docs/traceability.md` (0.23 -> 0.24): added the FR-21 row (design §1/§6/§21, ADR-0020, `cmd_wc`/`cmd_head`/`cmd_tail`, `stdin_consumers` check, `Not started`) and the planned gap note.
+- `docs/glossary.md` (0.16 -> 0.17): added `wc`/`head`/`tail` entries and updated the `stdin`/`pipe` entries to reference the new consumers and ADR-0020.
+- `docs/development-status.md` (0.26 -> 0.27): rewritten to the P14-planned snapshot (phase line, `Planned` bullet, deferred list, next steps, open items, key numbers: 21 FR, 20 ADRs, 20 task cards).
+- `docs/development-log.md` (0.24 -> 0.25): this entry.
+
+**Verification**: the six document gates (`check_docs`, `doc_version`, `gen_ai_index`, `gen_context_map`, `check_context_budget`) re-run green; no boot-smoke or golden-image check was run because no code changed (planning only). Implementation starts only after the owner accepts ADR-0020 and confirms TC-020.

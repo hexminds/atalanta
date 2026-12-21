@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.16
+version: 0.17
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -51,9 +51,12 @@ source_of_truth: true
 | **Handoff state** | The documented register/segment contract passed from bootloader to kernel (INV-07) | "entry args" |
 | **Stdout** | The console output stream of a command; `>` redirects it into a capture buffer | "screen output", "console echo" |
 | **Output capture** | The `kputc` branch that accumulates bytes into a 16384-byte buffer (four clusters) while redirection is active | "pipe buffer", "tee" |
-| **stdin** | The input stream a command reads; for the `|` pipeline it is the previous stage's captured stdout handed off into `g_stdin_buf` for the next stage's bare `cat` to echo (ADR-0019) | "keyboard stream" (the shell prompt reads PS/2 + serial input, not stdin) |
-| **pipe** | The shell `|` operator that feeds one command's captured stdout to the next command's stdin (`cat` with no path); chained across any number of stages and composed with `>`/`>>` on the final command with POSIX semantics (ADR-0019) | "redirection" |
+| **stdin** | The input stream a command reads; for the `|` pipeline it is the previous stage's captured stdout handed off into `g_stdin_buf` for the next stage's bare `cat`, `wc`, `head` or `tail` to consume (ADR-0020) | "keyboard stream" (the shell prompt reads PS/2 + serial input, not stdin) |
+| **pipe** | The shell `|` operator that feeds one command's captured stdout to the next command's stdin (`cat` with no path, `wc`, `head` or `tail`); chained across any number of stages and composed with `>`/`>>` on the final command with POSIX semantics (ADR-0019) | "redirection" |
 | **emit** | The shell command `emit <n>` that prints exactly `n` bytes (0–65535) of the repeating 16-byte pattern `0123456789ABCDEF` with no trailing newline, used to generate deterministic multi-cluster test content (ADR-0015) | "pattern writer", "random data generator" |
+| **wc** | The shell command `wc [path]` that prints `<lines> <words> <bytes>` for a file path or the piped stdin — a `\n`-terminated line, a maximal run of non-space/tab/newline bytes as a word, and the input length in bytes — and prints `wc: missing input` with no path and no pipe (ADR-0020) | "word count", "line count" |
+| **head** | The shell command `head [path]` that prints the first 10 lines of a file path or the piped stdin verbatim (no count flag), and prints `head: missing input` with no path and no pipe (ADR-0020) | "first lines", "top" |
+| **tail** | The shell command `tail [path]` that prints the last 10 lines of a file path or the piped stdin verbatim (buffering the ≤ 16384-byte input in `g_stdin_buf`, no count flag), and prints `tail: missing input` with no path and no pipe (ADR-0020) | "last lines", "bottom" |
 | **Debugger monitor** | The interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with prompt `dbg> `, responding `OK` or `ERR <reason>` (ADR-0011) | "debug shell", "gdb" |
 | **Debugger stop** | The transition from executing code into the monitor, reported as `DEBUG stop=<entry\|bp\|step> rip=0x<hex>` (ADR-0011) | "break", "trap" |
 | **Breakpoint** | A software breakpoint that replaces the first byte of an address with `0xCC` (`int3`) and restores it while stopped (ADR-0011) | "watchpoint", "hardware breakpoint" |

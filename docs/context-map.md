@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 15 KB / 85 lines
+### `docs/development-status.md` — 16 KB / 87 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P13 complete — shell chained `\|` pipeline with `>`/`>>` composition (TC-019 / ADR-0019)` | 16 | 8.7 |
-| `## Status highlights` | 43 | 2.7 |
-| `## Next steps (recommended order)` | 52 | 0.5 |
-| `## Open items and known issues` | 58 | 1.5 |
-| `## Key numbers (measured 2026-12-21)` | 68 | 0.6 |
-| `## Document map and maintenance` | 80 | 0.3 |
+| `## Current phase: P14 planned — shell stdin consumers `wc`/`head`/`tail` (TC-020 / ADR-0020)` | 16 | 8.8 |
+| `## Status highlights` | 44 | 2.7 |
+| `## Next steps (recommended order)` | 53 | 0.6 |
+| `## Open items and known issues` | 60 | 1.7 |
+| `## Key numbers (measured 2026-12-21)` | 70 | 0.7 |
+| `## Document map and maintenance` | 82 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,14 +67,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 12 KB / 64 lines
+### `docs/requirements.md` — 13 KB / 65 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 10.5 |
-| `## 2. Non-functional requirements` | 41 | 0.8 |
-| `## 3. Users` | 50 | 0.3 |
-| `## 4. Rules` | 58 | 0.4 |
+| `## 1. Functional requirements` | 16 | 11.4 |
+| `## 2. Non-functional requirements` | 42 | 0.8 |
+| `## 3. Users` | 51 | 0.3 |
+| `## 4. Rules` | 59 | 0.4 |
 
 ### `docs/high-level-design.md` — 27 KB / 223 lines
 
@@ -136,11 +136,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 7 KB / 46 lines
+### `docs/traceability.md` — 8 KB / 47 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 43 | 1.8 |
+| `## Gaps` | 44 | 1.9 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -166,7 +166,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 18 KB / 167 lines
+### `docs/plan/roadmap.md` — 19 KB / 177 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -183,7 +183,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 11. Phase P11 — FAT32 long file names (done)` | 130 | 1.4 |
 | `## 12. Phase P12 — Shell `\|` pipeline (done)` | 140 | 1.2 |
 | `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (done)` | 150 | 1.5 |
-| `## 14. Sequencing rules` | 160 | 0.5 |
+| `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (planned)` | 160 | 1.4 |
+| `## 15. Sequencing rules` | 170 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 
