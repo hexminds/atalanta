@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.25
+version: 0.26
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -167,7 +167,17 @@ P14.1 is implemented per ADR-0020 (TC-020). Out of P14 scope and still deferred:
 
 Exit criteria for P14: FR-21, the design documents, ADR-0020, the `stdin_consumers` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 15. Sequencing rules
+## 15. Phase P15 — Shell pipeline completion (planned)
+
+P15.1 is planned per ADR-0021 (TC-021) and covers the two items left on ADR-0019 §5: `>`/`>>` in a non-final stage and a general streaming stdin abstraction. Out of P15 scope and still deferred: none of the ADR-0019 §5 items remain; a true concurrent streaming model stays a non-goal until the kernel gains multitasking.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P15.1 | Non-final `>`/`>>` redirection plus a streaming stdin abstraction through the shell (TC-021 / ADR-0021) — a non-final stage carrying `>`/`>>` runs the existing redirection path and feeds empty stdin to the next stage (POSIX `a > f | b`), `pipeline: unsupported` is retired, and `cat`/`wc`/`head`/`tail` share one `stdin_getc()` byte-reader over a buffer-or-file source with unchanged output | L2 | The boot smoke test runs `echo saved > /FILE.TXT | wc` (prints `write ok` then `0 0 0`, then `cat /FILE.TXT` prints `saved`), `echo x >> /FILE.TXT | wc` (prints `append ok` then `0 0 0`) and `echo a | wc > /COUNT.TXT | head` (prints `write ok`, then `cat /COUNT.TXT` prints `1 1 2`); an empty stage still prints `pipeline: missing command`; the existing `shell_pipeline`/`stdin_consumers` checks stay unchanged (the `pipeline_redirect` check) |
+
+Exit criteria for P15: FR-22, the design documents, ADR-0021, the `pipeline_redirect` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 16. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

@@ -42,3 +42,12 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 - **Fix**: add `mov bx, di` before the read call so the destination is in the register the BIOS expects.
 - **Verification**: the floppy boots, the loader runs and the kernel reaches the FAT32 mount banner.
 - **Lesson**: `int 0x13 AH=0x02` reads to `ES:BX`; a `DI`-based buffer must be copied to `BX` first.
+
+## BUG-003
+
+- **Symptom**: a lower-case directory created with `mkdir` (e.g. `mkdir /hello`) was created without its long file name — only the generated 8.3 alias appeared in `ls`.
+- **Trigger**: `fat32_mkdir` on a name that needs an LFN entry, when the parent directory already contains long-named entries (e.g. the seeded `LongFileName.TXT` in `/`).
+- **Root cause**: `fat32_mkdir` encoded the name to UTF-16 (`g_lfn_units`/`g_lfn_utf16`) *before* `lfn_generate_alias` and the parent-directory scan ran; those scans decode any pre-existing LFN entries and reset `g_lfn_units`/`g_lfn_utf16`, so the LFN entries were then written with a cleared unit count and the directory kept only its 8.3 alias.
+- **Fix**: rebuild the LFN units after the alias/lookup scans (`g_lfn_units = 0; lfn_utf8_to_utf16()`), matching the order already used by `fat32_write_file`.
+- **Verification**: a new boot check creates `mkdir /hello`, enters it and lists it back by its long name (`fat32_subdir` regression), and the floppy golden hash is refreshed (root image unchanged).
+- **Lesson**: any scan that mutates the global LFN state (`g_lfn_units`/`g_lfn_utf16`) must be followed by rebuilding that state before LFN entries are written.

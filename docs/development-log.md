@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.26
+version: 0.27
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -351,3 +351,25 @@ Planning batch only; no implementation code was written. Goal: lay the P14 groun
 - Moved `FR-21` to `Implemented` and `ADR-0020` to `Accepted`, added `docs/high-level-design.md` §22, updated the design/testing/roadmap/status/log documents, and marked `TC-020` Done.
 
 **Verification**: TDD red phase — the new `stdin_consumers` check against the pre-kernel-change build fails (`wc`/`head`/`tail` print `unknown command`) while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `25 passed, 0 failed` (1 build + 1 `persist_disk` + 23 boot); `python tools/build_os.py --check-golden` reports `26 passed, 0 failed` including `stdin_consumers` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.
+
+## 2026-12-21 — P15 planning: shell pipeline completion + BUG-003 record (session `.ai/sessions/SESSION-20261221-06.md`)
+
+Planning batch only; no implementation code was written. Goal: after the owner's decision to continue from ADR-0019 §5 (rather than wait on the Matum Linux/macOS port, which unblocks only NFR-04) and to plan both pipeline-extension items together, lay the P15 groundwork — non-final `>`/`>>` redirection plus a general streaming stdin abstraction — and complete the missing bug record for the HEAD commit 90bcfec.
+
+**Documents added**:
+
+- `docs/adr/0021-shell-pipeline-completion.md` (version 0.1, `Proposed`, L2): records the decision to retire `pipeline: unsupported` and honor `>`/`>>` in a non-final stage with POSIX semantics (`a > f | b` redirects the stage's stdout to `f` and feeds empty stdin to `b`; `a >> f | b` appends) by reusing the existing `shell_exec_one()` redirection path plus `g_stdin_len = 0; g_stdin_active = 1`; and to introduce a single `stdin_getc()` streaming stdin source (none/buffer/file) that `cat`/`wc`/`head`/`tail` share with unchanged output. Rejects a true concurrent streaming model (single-threaded kernel).
+- `.ai/task-cards/TC-021-shell-pipeline-completion.md` (`Draft`, L2): the five-element design proposal, file whitelist, non-goals, and the `pipeline_redirect` boot-smoke test plan (red/green phases).
+- `.ai/bug-log.md` BUG-003: retroactive record of the LFN `mkdir` defect already fixed in HEAD 90bcfec — `fat32_mkdir` encoded the name to UTF-16 (`g_lfn_units`/`g_lfn_utf16`) before the alias/lookup scans reset that state, so the LFN entries were written with a cleared unit count and only the 8.3 alias survived; fixed by rebuilding the LFN units after the scans, matching `fat32_write_file`.
+
+**Documents synchronized**:
+
+- `docs/adr/README.md`: added the ADR-0021 row (`Proposed`).
+- `docs/plan/roadmap.md`: added the P15 phase (`planned`) with its task group, acceptance criteria and exit conditions; sequencing rules renumbered to §16.
+- `docs/requirements.md`: added FR-22 (`Not started`) and amended FR-20 to drop the non-final-rejection clause (now composed per FR-22).
+- `docs/traceability.md`: added the FR-22 row (`Not started`) and the planned gap note; noted the FR-20 amendment.
+- `docs/glossary.md`: added the `streaming stdin` term and updated `stdin`/`pipe` to reference ADR-0021.
+- `docs/development-status.md`: snapshot rewritten to P15-planned (phase line, `Planned`/`Deferred` lists, documents, next steps, open items, key numbers: 22 FR, 21 ADRs, 21 task cards).
+- `docs/development-log.md`: this entry.
+
+**Verification**: the document gates (`check_docs.py`, `doc_version.py`, `gen_ai_index.py`, `gen_context_map.py`, `check_context_budget.py`) re-run green; no boot-smoke or golden-image check was run because no code changed (planning only). Implementation starts only after the owner accepts ADR-0021 and confirms TC-021.
