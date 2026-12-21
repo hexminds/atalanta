@@ -895,17 +895,22 @@ def main() -> int:
               and serial_lfn.count("cat: file not found") >= 2,
               f"serial={serial_lfn[:400]!r}")
 
-        # Boot 10: single-stage `|` pipeline (ADR-0018 / FR-19): the left
-        # command's captured stdout is promoted to the right `cat`'s stdin;
-        # chained or `>`-mixed pipelines and empty sides are rejected.
+        # Boot 10: chained `|` pipeline with `>`/`>>` composition (ADR-0019 /
+        # FR-20): stages run left-to-right; `>`/`>>` binds to the final stage;
+        # a `>` in a non-final stage or an empty stage is rejected.
         os_pipe = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_pipe.img")
         serial_pipe, _, _ = boot_and_drive(tmp, os_pipe, root_img, [
             (b"echo hello | cat\n", "hello\n", 3.0),
             (b"emit 5000 | cat\n", emit_bytes(5000), 3.0),
             (b"ls / | cat\n", "HELLO.TXT", 3.0),
+            (b"echo hello | cat | cat\n", "hello\n", 3.0),
+            (b"ls / | cat | cat\n", "HELLO.TXT", 3.0),
+            (b"echo hi | cat > /PIPE.TXT\n", "write ok", 3.0),
+            (b"cat /PIPE.TXT\n", "hi\n", 3.0),
+            (b"emit 1000 | cat >> /PIPE.TXT\n", "append ok", 3.0),
             (b"cat\n", "cat: missing path", 3.0),
-            (b"echo a | cat | cat\n", "pipeline: unsupported", 3.0),
-            (b"echo a | cat > /P.TXT\n", "pipeline: unsupported", 3.0),
+            (b"echo a | b > c | d\n", "pipeline: unsupported", 3.0),
+            (b"echo a | | cat\n", "pipeline: missing command", 3.0),
             (b"| cat\n", "pipeline: missing command", 3.0),
             (b"echo a |\n", "pipeline: missing command", 3.0),
             (b"halt\n", "System halted.", 3.0),
@@ -914,9 +919,14 @@ def main() -> int:
               "hello\n" in serial_pipe
               and emit_bytes(5000) in serial_pipe
               and "HELLO.TXT" in serial_pipe
+              and serial_pipe.count("hello\n") >= 2
+              and serial_pipe.count("HELLO.TXT") >= 2
+              and "write ok" in serial_pipe
+              and "hi\n" in serial_pipe
+              and "append ok" in serial_pipe
               and "cat: missing path" in serial_pipe
-              and serial_pipe.count("pipeline: unsupported") == 2
-              and serial_pipe.count("pipeline: missing command") == 2,
+              and serial_pipe.count("pipeline: unsupported") == 1
+              and serial_pipe.count("pipeline: missing command") == 3,
               f"serial={serial_pipe[:500]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")

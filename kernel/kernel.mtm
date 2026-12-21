@@ -110,13 +110,15 @@ let g_capture: i32 = 0;
 let g_capture_buf: u8[16384];
 let g_capture_len: i32 = 0;
 
-// ---- Shell pipeline stdin (ADR-0018 / FR-19) ----
-// When g_stdin_active is 1, a bare `cat` echoes g_capture_buf[0..g_stdin_len)
-// to the console instead of printing "cat: missing path". The buffer itself is
-// the existing g_capture_buf (single-buffer reuse: the right side of a
-// single-stage pipeline never re-enters capture).
+// ---- Shell pipeline stdin (ADR-0019 / FR-20) ----
+// When g_stdin_active is 1, a bare `cat` echoes g_stdin_buf[0..g_stdin_len)
+// to the console instead of printing "cat: missing path". A middle stage must
+// read its stdin while capturing its own stdout, so the stdin buffer is a
+// dedicated second 16384-byte buffer; between stages the shell copies
+// g_capture_buf into it (double-buffer hand-off, ADR-0019).
 let g_stdin_active: i32 = 0;
 let g_stdin_len: i32 = 0;
+let g_stdin_buf: u8[16384];
 
 // ---- Panic report (ADR-0004): stable code table, vector -> description ----
 // Table-driven (INV-03). Index is the x86 exception vector; every entry is a
@@ -2751,11 +2753,11 @@ unsafe function cmd_cat(): void {
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
     let n: i32 = g_cmd_len - start;
     if (n <= 0) {
-        // No path: echo piped stdin if present, else the stable message (ADR-0018).
+        // No path: echo piped stdin if present, else the stable message (ADR-0019).
         if (g_stdin_active != 0) {
             let k: i32 = 0;
             while (k < g_stdin_len) {
-                kputc(g_capture_buf[k]);
+                kputc(g_stdin_buf[k]);
                 k = k + 1;
             }
         } else {
@@ -2963,64 +2965,110 @@ unsafe function shell_exec(): void {
     }
     if (g_cmd_len == 0) { return; }
 
-    // Single-stage `|` pipeline (ADR-0018): scan for `|` (124) and `>` (62).
-    // A chained `|` or a `|` mixed with `>`/`>>` is rejected, not interpreted.
-    let pipe_at: i32 = -1;
+    // Chained `|` pipeline (ADR-0019 / FR-20): split on `|` (124) into stages
+    // and run them left-to-right. `>` (62) redirection is honored only in the
+    // final stage (POSIX: redirection binds to the last command); a `>`/`>>`
+    // in a non-final stage or an empty stage is rejected with a stable message.
     let pipe_count: i32 = 0;
-    let has_gt: i32 = 0;
     let sc: i32 = 0;
     while (sc < g_cmd_len) {
         if (g_cmd[sc] == 124) {
-            if (pipe_count == 0) {
-                pipe_at = sc;
-            }
             pipe_count = pipe_count + 1;
-        } elseif (g_cmd[sc] == 62) {
-            has_gt = 1;
         }
         sc = sc + 1;
     }
-    if (pipe_count > 1 || (pipe_count == 1 && has_gt != 0)) {
-        kputs("pipeline: unsupported\n");
-        return;
-    }
-    if (pipe_count == 1) {
-        let left_end: i32 = pipe_at;
-        while (left_end > 0 && g_cmd[left_end - 1] == 32) {
-            left_end = left_end - 1;
+    if (pipe_count > 0) {
+        // Record the trimmed [start, len) of every stage. The 128-byte command
+        // buffer bounds the stage count at 64 single-character stages.
+        let seg_start: i32[64];
+        let seg_len: i32[64];
+        let seg_count: i32 = 0;
+        let pos: i32 = 0;
+        let seg_beg: i32 = 0;
+        while (pos <= g_cmd_len) {
+            if (pos == g_cmd_len || g_cmd[pos] == 124) {
+                let s: i32 = seg_beg;
+                while (s < pos && g_cmd[s] == 32) {
+                    s = s + 1;
+                }
+                let e: i32 = pos;
+                while (e > s && g_cmd[e - 1] == 32) {
+                    e = e - 1;
+                }
+                if (e <= s) {
+                    kputs("pipeline: missing command\n");
+                    return;
+                }
+                seg_start[seg_count] = s;
+                seg_len[seg_count] = e - s;
+                seg_count = seg_count + 1;
+                if (pos == g_cmd_len) {
+                    break;
+                }
+                seg_beg = pos + 1;
+            }
+            pos = pos + 1;
         }
-        let right_start: i32 = pipe_at + 1;
-        while (right_start < g_cmd_len && g_cmd[right_start] == 32) {
-            right_start = right_start + 1;
+        // Reject a `>`/`>>` (62) in any non-final stage (out of scope).
+        let si: i32 = 0;
+        while (si < seg_count - 1) {
+            let sj: i32 = 0;
+            while (sj < seg_len[si]) {
+                if (g_cmd[seg_start[si] + sj] == 62) {
+                    kputs("pipeline: unsupported\n");
+                    return;
+                }
+                sj = sj + 1;
+            }
+            si = si + 1;
         }
-        if (left_end == 0 || right_start == g_cmd_len) {
-            kputs("pipeline: missing command\n");
-            return;
-        }
+        // Run the stages in order; each stage's captured stdout is handed to
+        // the next stage as stdin via a double-buffer hand-off (ADR-0019).
         let orig_len: i32 = g_cmd_len;
-        // Left command: its stdout accumulates in g_capture_buf, as `>` does.
-        g_cmd_len = left_end;
-        g_capture = 1;
-        g_capture_len = 0;
-        shell_exec_body();
-        g_capture = 0;
-        g_cmd_len = orig_len;
-        // Promote the captured stdout to the right command's stdin.
-        g_stdin_len = g_capture_len;
-        g_stdin_active = 1;
-        // Shift the right command to g_cmd[0] and run it uncaptured.
-        let rlen: i32 = g_cmd_len - right_start;
-        let rk: i32 = 0;
-        while (rk < rlen) {
-            g_cmd[rk] = g_cmd[right_start + rk];
-            rk = rk + 1;
+        let st: i32 = 0;
+        while (st < seg_count) {
+            let slen: i32 = seg_len[st];
+            let ssrc: i32 = seg_start[st];
+            let ck: i32 = 0;
+            while (ck < slen) {
+                g_cmd[ck] = g_cmd[ssrc + ck];
+                ck = ck + 1;
+            }
+            g_cmd_len = slen;
+            if (st == seg_count - 1) {
+                // Final stage: `>`/`>>` redirection or plain console output.
+                shell_exec_one();
+            } else {
+                // Non-final stage: capture stdout for the next stage.
+                g_capture = 1;
+                g_capture_len = 0;
+                shell_exec_body();
+                g_capture = 0;
+                // Hand the captured stdout off to the next stage's stdin.
+                let hk: i32 = 0;
+                while (hk < g_capture_len) {
+                    g_stdin_buf[hk] = g_capture_buf[hk];
+                    hk = hk + 1;
+                }
+                g_stdin_len = g_capture_len;
+                g_stdin_active = 1;
+            }
+            st = st + 1;
         }
-        g_cmd_len = rlen;
-        shell_exec_body();
         g_cmd_len = orig_len;
         g_stdin_active = 0;
         return;
     }
+
+    shell_exec_one();
+}
+
+// Run the command currently in g_cmd[0..g_cmd_len], honoring an optional
+// `>`/`>>` redirection (62 = '>'). Without `>` this is a plain dispatch; with
+// `>`/`>>` the command's stdout is captured into g_capture_buf and written or
+// appended to the named file (ADR-0008 / FR-10). Used both for a bare command
+// and for the final stage of a `|` pipeline (ADR-0019).
+unsafe function shell_exec_one(): void {
 
     // Locate the `>` (or `>>`) redirection operator (62 = '>').
     let gt: i32 = -1;
