@@ -1,7 +1,7 @@
 ---
 title: Prompt shows the interactive user, not the shell name (root />)
 adr_id: ADR-0023
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -12,6 +12,8 @@ source_of_truth: false
 ---
 
 # ADR-0023 Prompt shows the interactive user, not the shell name (`root /> `)
+
+> **Amended by [ADR-0024](0024-prompt-root-at-hermes-default-cwd.md)**: the prompt marker is now `root@hermes: ` + path + ` #` (`root@hermes: /home/root #` at the default working directory) and the default working directory is `/home/root`, not `/`; the mount message is `Mounted FAT32 volume at / (read-write)`, and the root image pre-seeds `/etc`, `/etc/ok.txt`, `/home` and `/home/root`.
 
 ## 1. Context
 

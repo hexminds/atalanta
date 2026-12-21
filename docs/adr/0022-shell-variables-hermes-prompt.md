@@ -1,7 +1,7 @@
 ---
 title: Shell variables, environment variables, pwd/exit, and the Hermes PowerShell-style prompt
 adr_id: ADR-0022
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -13,7 +13,9 @@ source_of_truth: false
 
 # ADR-0022 Shell variables, environment variables, `pwd`/`exit`, and the Hermes PowerShell-style prompt
 
-> **Amended by [ADR-0023](0023-prompt-root-user.md)**: the prompt marker is now `root ` + path + `> ` (`root /> ` at root), not `Hermes ` + path + `> `. The shell name, `$env:SHELL` (`Hermes`) and the OS banner are unchanged.
+> **Amended by [ADR-0023](0023-prompt-root-user.md)**: the prompt marker changed from `Hermes ` + path + `> ` to `root ` + path + `> ` (`root /> ` at root). The shell name, `$env:SHELL` (`Hermes`) and the OS banner are unchanged.
+>
+> **Amended by [ADR-0024](0024-prompt-root-at-hermes-default-cwd.md)**: the prompt marker is now `root@hermes: ` + path + ` #` (`root@hermes: /home/root #` at the default working directory) and the default working directory is `/home/root`, not `/`. The shell name, `$env:SHELL` (`Hermes`) and the OS banner are unchanged.
 
 ## 1. Context
 

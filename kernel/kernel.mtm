@@ -1463,7 +1463,7 @@ unsafe function fat32_mount(): void {
     }
 }
 
-// ---- Minimal VFS (ADR-0006): single read-only volume mounted at / ----
+// ---- Minimal VFS (ADR-0006): single FAT32 volume mounted at / (read-write) ----
 
 unsafe function fat32_print_name(ent: pointer(u8)): void {
     let end: i32 = 8;
@@ -3880,9 +3880,9 @@ unsafe function shell_exec_body(): void {
 
 unsafe function shell_loop(): void {
     while (1) {
-        kputs("root ");
+        kputs("root@hermes: ");
         kputs(cast(pointer(u8), address(g_cwd_path[0])));
-        kputs("> ");
+        kputs(" #");
         g_cmd_len = 0;
         while (1) {
             let ch: u8 = kgetc();
@@ -3923,7 +3923,9 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     cpu_sti();
 
     fat32_mount();
-    kputs("Mounted read-only FAT32 volume at /\n");
+    g_cwd_cluster = vfs_resolve_path("/home/root", 10);
+    cwd_apply("/home/root", 10);
+    kputs("Mounted FAT32 volume at / (read-write)\n");
 
     kputs("Matum x64 OS booted in 64-bit Long Mode!\n");
     kputs("Type 'help' for available commands.\n");

@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 18 KB / 86 lines
+### `docs/development-status.md` — 19 KB / 88 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P16 complete — Hermes shell variables, `$env:` and prompt (ADR-0022 `Accepted`, ADR-0023 `Accepted` / TC-022 `Done`, TC-023 `Done`)` | 16 | 11.3 |
-| `## Status highlights` | 46 | 3.3 |
-| `## Next steps (recommended order)` | 55 | 0.3 |
-| `## Open items and known issues` | 60 | 1.2 |
-| `## Key numbers (measured 2026-12-21)` | 69 | 0.6 |
-| `## Document map and maintenance` | 81 | 0.3 |
+| `## Current phase: P16 complete — Hermes shell variables, `$env:` and prompt (ADR-0022 `Accepted`, ADR-0023 `Accepted`, ADR-0024 `Accepted` / TC-022 `Done`, TC-023 `Done`, TC-024 `Done`)` | 16 | 12.5 |
+| `## Status highlights` | 48 | 3.3 |
+| `## Next steps (recommended order)` | 57 | 0.3 |
+| `## Open items and known issues` | 62 | 1.2 |
+| `## Key numbers (measured 2026-12-21)` | 71 | 0.6 |
+| `## Document map and maintenance` | 83 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -71,7 +71,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 13.4 |
+| `## 1. Functional requirements` | 16 | 13.5 |
 | `## 2. Non-functional requirements` | 44 | 0.8 |
 | `## 3. Users` | 53 | 0.3 |
 | `## 4. Rules` | 61 | 0.4 |
@@ -103,13 +103,13 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 21. Decided by ADR-0019` | 214 | 1.4 |
 | `## 22. Decided by ADR-0020` | 224 | 1.2 |
 | `## 23. Decided by ADR-0021` | 234 | 1.6 |
-| `## 24. Decided by ADR-0022` | 243 | 1.7 |
+| `## 24. Decided by ADR-0022` | 243 | 1.9 |
 
 ### `docs/testing.md` — 11 KB / 87 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Strategy` | 16 | 1.2 |
+| `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
 | `## 3. Tests` | 47 | 7.8 |
 | `## 4. External dependencies` | 65 | 0.3 |
@@ -188,7 +188,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (done)` | 150 | 1.5 |
 | `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (done)` | 160 | 1.5 |
 | `## 15. Phase P15 — Shell pipeline completion (done)` | 170 | 1.5 |
-| `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.0 |
+| `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.1 |
 | `## 17. Sequencing rules` | 190 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines

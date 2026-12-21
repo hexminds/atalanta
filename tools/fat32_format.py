@@ -52,6 +52,20 @@ LFN_FILE_NAME = "LongFileName.TXT"
 LFN_SHORT_NAME = b"LONGFI~1TXT"       # 11-byte 8.3 alias of LFN_FILE_NAME
 LFN_FILE_CONTENT = b"This is a long file name.\n"
 LFN_CLUSTER = 6
+
+# Unix-like boot fixtures (ADR-0024): a pre-seeded /etc directory holding a
+# readable ok.txt, plus a /home/root directory that is the root user's home and
+# the shell's default working directory. Each subdirectory carries the standard
+# "." / ".." entries; /home/root holds no files at format time.
+ETC_NAME = b"ETC        "             # 8.3 alias of "etc"
+ETC_CLUSTER = 7
+ETC_OK_NAME = b"OK      TXT"          # 8.3 alias of "ok.txt"
+ETC_OK_CONTENT = b"ok\n"
+ETC_OK_CLUSTER = 8
+HOME_NAME = b"HOME       "            # 8.3 alias of "home"
+HOME_CLUSTER = 9
+HOME_ROOT_NAME = b"ROOT       "       # 8.3 alias of "root"
+HOME_ROOT_CLUSTER = 10
 # Bochs ata0-master flat geometry (256 * 16 * 32 == 131072 sectors) is mirrored
 # in the BPB so the CHS fields agree with the LBA geometry.
 SECTORS_PER_TRACK = 32
@@ -184,9 +198,9 @@ def format_fat32() -> bytes:
     fsi = bytearray(SECTOR)
     struct.pack_into("<I", fsi, 0, 0x41615252)   # LeadSig
     struct.pack_into("<I", fsi, 484, 0x61417272)  # StructSig
-    free_count = CLUSTER_COUNT - 5               # root + HELLO + two BIG + LFN
+    free_count = CLUSTER_COUNT - 9               # root + HELLO + two BIG + LFN + etc + ok + home + root
     struct.pack_into("<I", fsi, 488, free_count)
-    struct.pack_into("<I", fsi, 492, LFN_CLUSTER + 1)  # NextFree hint
+    struct.pack_into("<I", fsi, 492, HOME_ROOT_CLUSTER + 1)  # NextFree hint
     struct.pack_into("<I", fsi, 508, 0xAA550000)  # TrailSig
     img[SECTOR:2 * SECTOR] = fsi
 
@@ -199,6 +213,10 @@ def format_fat32() -> bytes:
     struct.pack_into("<I", fat, 4 * 4, BIG_SECOND_CLUSTER)  # BIG.TXT: 4 -> 5
     struct.pack_into("<I", fat, 5 * 4, 0x0FFFFFFF)   # BIG.TXT second cluster: EOC
     struct.pack_into("<I", fat, 6 * 4, 0x0FFFFFFF)   # LFN file cluster: EOC
+    struct.pack_into("<I", fat, 7 * 4, 0x0FFFFFFF)   # /etc dir: EOC
+    struct.pack_into("<I", fat, 8 * 4, 0x0FFFFFFF)   # /etc/ok.txt: EOC
+    struct.pack_into("<I", fat, 9 * 4, 0x0FFFFFFF)   # /home dir: EOC
+    struct.pack_into("<I", fat, 10 * 4, 0x0FFFFFFF)  # /home/root dir: EOC
     for fat_idx in range(NUM_FATS):
         off = (RESERVED_SECTORS + fat_idx * FAT_SIZE) * SECTOR
         img[off:off + len(fat)] = fat
@@ -215,6 +233,16 @@ def format_fat32() -> bytes:
     short_off = lfn_off + len(lfn_blob)
     root[short_off:short_off + 32] = _dir_entry(
         LFN_SHORT_NAME, 0x20, LFN_CLUSTER, len(LFN_FILE_CONTENT))
+    etc_blob = _lfn_entries("etc", ETC_NAME)
+    etc_off = short_off + 32
+    root[etc_off:etc_off + len(etc_blob)] = etc_blob
+    etc_short_off = etc_off + len(etc_blob)
+    root[etc_short_off:etc_short_off + 32] = _dir_entry(ETC_NAME, 0x10, ETC_CLUSTER, 0)
+    home_blob = _lfn_entries("home", HOME_NAME)
+    home_off = etc_short_off + 32
+    root[home_off:home_off + len(home_blob)] = home_blob
+    home_short_off = home_off + len(home_blob)
+    root[home_short_off:home_short_off + 32] = _dir_entry(HOME_NAME, 0x10, HOME_CLUSTER, 0)
     root_lba = _cluster_to_lba(ROOT_CLUSTER)
     img[root_lba * SECTOR:(root_lba + SECTORS_PER_CLUSTER) * SECTOR] = root
 
@@ -229,6 +257,41 @@ def format_fat32() -> bytes:
     # --- LFN file data (cluster 6) ---
     lfn_lba = _cluster_to_lba(LFN_CLUSTER)
     img[lfn_lba * SECTOR:lfn_lba * SECTOR + len(LFN_FILE_CONTENT)] = LFN_FILE_CONTENT
+
+    # --- /etc directory (cluster 7): "." + ".." + ok.txt ---
+    etc_dir = bytearray(SECTORS_PER_CLUSTER * SECTOR)
+    etc_dir[0:32] = _dir_entry(b".          ", 0x10, ETC_CLUSTER, 0)
+    etc_dir[32:64] = _dir_entry(b"..         ", 0x10, ROOT_CLUSTER, 0)
+    ok_blob = _lfn_entries("ok.txt", ETC_OK_NAME)
+    ok_off = 64
+    etc_dir[ok_off:ok_off + len(ok_blob)] = ok_blob
+    ok_short_off = ok_off + len(ok_blob)
+    etc_dir[ok_short_off:ok_short_off + 32] = _dir_entry(ETC_OK_NAME, 0x20, ETC_OK_CLUSTER, len(ETC_OK_CONTENT))
+    etc_lba = _cluster_to_lba(ETC_CLUSTER)
+    img[etc_lba * SECTOR:(etc_lba + SECTORS_PER_CLUSTER) * SECTOR] = etc_dir
+
+    # --- /home directory (cluster 9): "." + ".." + root ---
+    home_dir = bytearray(SECTORS_PER_CLUSTER * SECTOR)
+    home_dir[0:32] = _dir_entry(b".          ", 0x10, HOME_CLUSTER, 0)
+    home_dir[32:64] = _dir_entry(b"..         ", 0x10, ROOT_CLUSTER, 0)
+    root_blob = _lfn_entries("root", HOME_ROOT_NAME)
+    root_off = 64
+    home_dir[root_off:root_off + len(root_blob)] = root_blob
+    root_short_off = root_off + len(root_blob)
+    home_dir[root_short_off:root_short_off + 32] = _dir_entry(HOME_ROOT_NAME, 0x10, HOME_ROOT_CLUSTER, 0)
+    home_lba = _cluster_to_lba(HOME_CLUSTER)
+    img[home_lba * SECTOR:(home_lba + SECTORS_PER_CLUSTER) * SECTOR] = home_dir
+
+    # --- /home/root directory (cluster 10): "." + ".." (empty home) ---
+    home_root_dir = bytearray(SECTORS_PER_CLUSTER * SECTOR)
+    home_root_dir[0:32] = _dir_entry(b".          ", 0x10, HOME_ROOT_CLUSTER, 0)
+    home_root_dir[32:64] = _dir_entry(b"..         ", 0x10, HOME_CLUSTER, 0)
+    home_root_lba = _cluster_to_lba(HOME_ROOT_CLUSTER)
+    img[home_root_lba * SECTOR:(home_root_lba + SECTORS_PER_CLUSTER) * SECTOR] = home_root_dir
+
+    # --- /etc/ok.txt data (cluster 8) ---
+    ok_lba = _cluster_to_lba(ETC_OK_CLUSTER)
+    img[ok_lba * SECTOR:ok_lba * SECTOR + len(ETC_OK_CONTENT)] = ETC_OK_CONTENT
 
     return bytes(img)
 

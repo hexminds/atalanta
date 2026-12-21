@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.30
+version: 0.31
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -408,3 +408,17 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - `.ai/task-cards/TC-023-prompt-root-user.md` (`Done`), `.ai/sessions/SESSION-20261221-09.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
 
 **Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `29 passed, 0 failed` (1 build + 1 `persist_disk` + 27 boot, including `shell_relative_cd_no_double_slash`); `python tools/build_os.py --check-golden` reports `30 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. The persistent-disk cross-boot round-trip (`echo hi > /etc/ok.txt` on one boot, `cat /etc/ok.txt` on the next) confirms the FAT32 write/read chain (BUG-004 was display-only; the resolved cluster was always correct). Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.
+
+## 2026-12-21 — Prompt shows `root@hermes` with a `#` terminator and a `/home/root` default working directory (ADR-0024 / TC-024)
+
+**Scope**: change the shell prompt marker to a conventional UNIX-style root prompt — `root@hermes: ` + path + ` #` (`root@hermes: /home/root #` at boot, `root@hermes: /SUB #` after `cd /SUB`) — and move the default working directory from `/` to `/home/root` (ADR-0024 §2). The batch also corrects the stale boot banner (`Mounted read-only FAT32 volume at /` -> `Mounted FAT32 volume at / (read-write)`) and pre-seeds `/etc`, `/etc/ok.txt` (content `ok`), `/home` and `/home/root` in the root image so `cat /etc/ok.txt` works out of the box.
+
+- `kernel/kernel.mtm`: `shell_loop` now prints `root@hermes: ` + `g_cwd_path` + ` #`; `fat32_mount()` prints `Mounted FAT32 volume at / (read-write)` and then initializes the default working directory by resolving `/home/root` into `g_cwd_cluster` and applying it to `g_cwd_path` (so `pwd`/`echo $PWD` print `/home/root` at boot); the `cwd_apply()` root-separator fix (BUG-004) is retained.
+- `tools/fat32_format.py`: pre-seeds the fixtures — `/etc` (directory, cluster 7), `/etc/ok.txt` (file, cluster 8, content `ok`, 8.3 alias `OK.TXT`), `/home` (directory, cluster 9) and `/home/root` (directory, cluster 10, empty) — and updates the FSInfo free count and next-free hint.
+- `tools/build_os.py`: every `root ...> ` prompt marker moved to the `root@hermes: ... #` form; the boot anchor becomes `root@hermes: /home/root #`; Boot 15 now anchors with `cd /`, reads the pre-seeded `/etc/ok.txt` and drops the runtime `mkdir /etc` + `echo hi > ok.txt` steps; `ls / | wc` now prints `5 5 44` (two new directories); `pwd`/`echo $PWD` at boot print `/home/root`.
+- `tools/golden-images.sha256`: both hashes regenerated — the floppy hash with the kernel bytes (prompt + default working directory + mount message) and the root hash with the new fixtures (INV-08).
+- Added `docs/adr/0024-prompt-root-at-hermes-default-cwd.md` (`Accepted`) and amendment notes at the top of `docs/adr/0022-shell-variables-hermes-prompt.md` and `docs/adr/0023-prompt-root-user.md`; registered ADR-0024 in `docs/adr/README.md`; amended FR-02's boot marker and FR-23's acceptance markers (`root@hermes: /home/root #` / `root@hermes: /SUB #`) and FR-21's `ls / | wc` expectation (`5 5 44`) in `docs/requirements.md` and `docs/traceability.md`; updated `docs/high-level-design.md` §24, `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md`, `docs/plan/roadmap.md` (P14/P16) and `docs/development-status.md`; and added this entry.
+- `.ai/task-cards/TC-024-prompt-root-at-hermes-default-cwd.md` (`Done`), `.ai/sessions/SESSION-20261221-10.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
+
+**Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `29 passed, 0 failed` (1 build + 1 `persist_disk` + 27 boot, including `shell_relative_cd_no_double_slash`); `python tools/build_os.py --check-golden` reports `30 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. The pre-seeded `/etc/ok.txt` reads back `ok` out of the box. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.
+

@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.20
+version: 0.21
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -62,8 +62,8 @@ source_of_truth: true
 | **Debugger stop** | The transition from executing code into the monitor, reported as `DEBUG stop=<entry\|bp\|step> rip=0x<hex>` (ADR-0011) | "break", "trap" |
 | **Breakpoint** | A software breakpoint that replaces the first byte of an address with `0xCC` (`int3`) and restores it while stopped (ADR-0011) | "watchpoint", "hardware breakpoint" |
 | **Single-step** | Resuming one instruction by setting RFLAGS.TF so `#DB` re-enters the monitor with `stop=step` (ADR-0011) | "step into", "trace" |
-| **Hermes** | The name of the interactive shell; its prompt is `root ` + current path + `> `, and the boot banner and `info` still report `Matum x64 OS` (the shell name is not the OS name) (ADR-0022, ADR-0023) | "Matum shell", "matum" |
-| **prompt** | The shell's per-line prefix `root <path>> ` that shows the current path (`root /> ` at the root, `root /SUB> ` after `cd /SUB`) and is printed before each input line (ADR-0022, ADR-0023) | "PS1", "command prompt" |
+| **Hermes** | The name of the interactive shell; its prompt is `root@hermes: ` + current path + ` #`, and the boot banner and `info` still report `Matum x64 OS` (the shell name is not the OS name) (ADR-0022, ADR-0023, ADR-0024) | "Matum shell", "matum" |
+| **prompt** | The shell's per-line prefix `root@hermes: <path> #` that shows the current path (`root@hermes: /home/root #` at the default working directory, `root@hermes: /SUB #` after `cd /SUB`) and is printed before each input line (ADR-0022, ADR-0023, ADR-0024) | "PS1", "command prompt" |
 | **Shell variable** | A PowerShell-style `$name` binding set with `$name = value` (silent), stored in a fixed 16-entry user table and expanded by `shell_preprocess()` into `g_cmd2` before dispatch; `$PWD` is a read-only built-in that expands to the current path, assigning to it prints `set: read-only`, and a 17th distinct variable prints `var: table full` (ADR-0022) | "user variable" (when naming the whole mechanism), "export" |
 | **Environment variable** | A read-only `$env:NAME` entry resolved by name from the kernel's own boot identity — exactly `OS` (`Matum x64 OS`), `ARCH` (`x64`) and `SHELL` (`Hermes`) — expanded by `shell_preprocess()`; there is no mutable environment, no inheritance and no `$env:PATH`/`$env:HOME` (ADR-0022) | "process environment", "PATH variable" |
 

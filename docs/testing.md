@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.23
+version: 0.24
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -25,7 +25,7 @@ source_of_truth: true
 | --- | --- |
 | Documentation / comments only | `check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`; no build or ctest |
 | Kernel logic (pure Matum) | Failing test first + boot smoke self-tests (`pmmtest`, `vmmtest`) |
-| Bootloader / boot chain | Boot smoke test reaches the kernel entry (`root /> ` prompt) |
+| Bootloader / boot chain | Boot smoke test reaches the kernel entry (`root@hermes: /home/root #` prompt) |
 | Console driver (clear/write) | Shell CLI `clear`/`echo` driven over COM1 in the boot smoke test |
 | Adding or modifying CTest cases | Register in CMake + add a `test-cases.cmake` entry + regenerate `docs/test-cases.md` |
 | Generated artifacts | Regenerate + the matching `--check` |
@@ -54,7 +54,7 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 | Runtime guard test | Boot 7 runs `santest`, which calls `guard(0, "santest")`, and asserts `PANIC code=144 desc=santest` over COM1 (ADR-0009); the three defensive guards (shell command buffer, PMM frame scan, FAT32 directory-entry offset) are not triggered by the smoke test |
 | Interactive debugger test | Boot 8 sends `dbg` over COM1 and asserts `DEBUG stop=entry` + `dbg> `; `regs` prints `rip=0x` and `rflags=0x`; `w 0x9000 41 42 43 44` -> `OK` and `x 0x9000 4` -> `41 42 43 44`; `bp` + `c` -> `DEBUG stop=bp`; `bl`/`bc` -> `OK`; `si` -> `DEBUG stop=step`; `c` returns to the shell prompt; `halt` -> `System halted.`; error paths assert `ERR range` and `ERR unknown` (ADR-0011, `interactive_debugger` check) |
 | Shell `|` pipeline test | Boot 10 of the smoke test runs the single-stage and chained `|` operator plus `|` composed with `>`/`>>` on the final stage (ADR-0018, ADR-0019): `echo hello | cat` prints `hello`, `emit 5000 | cat` prints the `emit` pattern, `ls / | cat` prints the root listing, `echo hello | cat | cat` prints `hello`, `ls / | cat | cat` prints the root listing, `echo hi | cat > /PIPE.TXT` prints `write ok` and a follow-up `cat /PIPE.TXT` returns `hi`, `emit 1000 | cat >> /PIPE.TXT` prints `append ok`, a bare `cat` with no pipe prints `cat: missing path`, and an empty stage (`echo a | | cat`, `| cat`, `echo a |`) prints `pipeline: missing command` (`shell_pipeline` check) |
-| Shell stdin consumers test | Boot 11 of the smoke test runs the three stdin consumers `wc`/`head`/`tail` (ADR-0020): `wc /HELLO.TXT` prints `1 3 22`, `wc /BIG.TXT` prints `0 1 5000`, `head /HELLO.TXT` and `tail /HELLO.TXT` print `Hello Atalanta FAT32!`, `echo hello world | wc` prints `1 2 12`, `echo hello | head` and `echo hello | tail` print `hello`, and `ls / | wc` prints `3 3 35`; a bare `wc`/`head`/`tail` with no path and no pipe prints `<cmd>: missing input`; `wc /MISSING.TXT` prints `wc: file not found` (`stdin_consumers` check) |
+| Shell stdin consumers test | Boot 11 of the smoke test runs the three stdin consumers `wc`/`head`/`tail` (ADR-0020): `wc /HELLO.TXT` prints `1 3 22`, `wc /BIG.TXT` prints `0 1 5000`, `head /HELLO.TXT` and `tail /HELLO.TXT` print `Hello Atalanta FAT32!`, `echo hello world | wc` prints `1 2 12`, `echo hello | head` and `echo hello | tail` print `hello`, and `ls / | wc` prints `5 5 44`; a bare `wc`/`head`/`tail` with no path and no pipe prints `<cmd>: missing input`; `wc /MISSING.TXT` prints `wc: file not found` (`stdin_consumers` check) |
 | Shell pipeline-redirect test | Boot 12 of the smoke test runs non-final `>`/`>>` redirection and the streaming stdin hand-off (ADR-0021): `echo saved > /FILE.TXT | wc` prints `write ok` then `0 0 0` and a follow-up `cat /FILE.TXT` prints `saved`, `echo x >> /FILE.TXT | wc` prints `append ok` then `0 0 0`, `echo a | wc > /COUNT.TXT | head` prints `write ok` and a follow-up `cat /COUNT.TXT` prints `1 1 2`; the retired `pipeline: unsupported` message is asserted absent on a former `echo a | b > c | d`-style line, and an empty stage still prints `pipeline: missing command` (`pipeline_redirect` check) |
 | Build determinism | `pack_floppy` + `fat32_format.format_fat32()` write two fixed images — a 1.44 MiB boot floppy and a 64 MiB FAT32 root — byte-identical across identical sources (INV-08) |
 | Persistent root disk launcher check | `persist_disk` (no Bochs) exercises `prepare_gui_disks`/`cleanup_gui_disks` per ADR-0012 in a temp directory: a non-persistent launch creates both per-launch copies and removes them on cleanup; the first `--persist` launch creates `atalanta-persist-root.img` from the root template and cleanup keeps it; a simulated guest write survives a second prepare and cleanup; an existing wrong-size disk raises `ValueError` and stays unchanged. It counts toward the build checks: 26 passed by default (build + persist + 24 boot), 27 with `--check-golden`, 3 with `--build-only --check-golden` |

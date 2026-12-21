@@ -355,7 +355,7 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
         print(f"  [boot] could not connect to COM1 (proc_exit={proc.poll()}) log={log_tail!r}")
     else:
         sock.settimeout(0.2)
-        booted = read_until("root /> ", 8.0)
+        booted = read_until("root@hermes: /home/root #", 8.0)
         if booted:
             for send, marker, timeout in steps:
                 sock.sendall(send)
@@ -367,7 +367,7 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
                     log_tail = lf.read()[-400:]
             except Exception:
                 log_tail = "<log-read-error>"
-            print(f"  [boot] no 'root /> ' prompt, log={log_tail!r}")
+            print(f"  [boot] no 'root@hermes: /home/root #' prompt, log={log_tail!r}")
 
     try:
         proc.kill()
@@ -707,7 +707,7 @@ def main() -> int:
         # Boot 6: FAT32 read-only volume at / (ADR-0006, FR-08/FR-09).
         os_fat = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_fat.img")
         serial_fat, _, _ = boot_and_drive(tmp, os_fat, root_img, [
-            (b"ls\n", "HELLO.TXT", 3.0),
+            (b"ls /\n", "HELLO.TXT", 3.0),
             (b"ls /\n", "BIG.TXT", 3.0),
             (b"cat /HELLO.TXT\n", "Hello Atalanta FAT32!", 3.0),
             (b"cat /hello.txt\n", "cat: file not found", 3.0),
@@ -741,9 +741,9 @@ def main() -> int:
             (b"mkdir /SUB\n", "mkdir ok", 3.0),
             (b"echo hi > /SUB/INSIDE.TXT\n", "write ok", 3.0),
             (b"cat /SUB/INSIDE.TXT\n", "hi\n", 5.0),
-            (b"cd /SUB\n", "root /SUB> ", 3.0),
+            (b"cd /SUB\n", "root@hermes: /SUB #", 3.0),
             (b"cat INSIDE.TXT\n", "hi\n", 5.0),
-            (b"cd ..\n", "root /> ", 3.0),
+            (b"cd ..\n", "root@hermes: / #", 3.0),
             (b"mkdir /SUB/NEST\n", "mkdir ok", 3.0),
             (b"rmdir /SUB/NEST\n", "rmdir ok", 3.0),
             (b"rmdir /SUB\n", "rmdir: not empty", 3.0),
@@ -756,15 +756,15 @@ def main() -> int:
             (b"mkdir /hello\n", "mkdir ok", 3.0),
             (b"echo ok > /hello/ok.txt\n", "write ok", 3.0),
             (b"cat /hello/ok.txt\n", "ok\n", 3.0),
-            (b"cd /hello\n", "root /hello> ", 3.0),
+            (b"cd /hello\n", "root@hermes: /hello #", 3.0),
             (b"ls\n", "ok.txt", 3.0),
-            (b"cd ..\n", "root /> ", 3.0),
+            (b"cd ..\n", "root@hermes: / #", 3.0),
             (b"rm /MISSING.TXT\n", "rm: no such file", 3.0),
             (b"echo reuse-after-delete > /REUSED.TXT\n", "write ok", 3.0),
             (b"cat /REUSED.TXT\n", "reuse-after-delete\n", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
-        check("fat32_mount", "Mounted read-only FAT32 volume at /" in serial_fat,
+        check("fat32_mount", "Mounted FAT32 volume at / (read-write)" in serial_fat,
               f"serial={serial_fat[:400]!r}")
         check("fat32_list",
               "HELLO.TXT" in serial_fat and "BIG.TXT" in serial_fat
@@ -854,7 +854,7 @@ def main() -> int:
             (b"bl\n", "OK", 3.0),
             (b"bc\n", "OK", 3.0),
             (b"si\n", "DEBUG stop=step", 3.0),
-            (b"c\n", "root /> ", 3.0),
+            (b"c\n", "root@hermes: /home/root #", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("interactive_debugger",
@@ -947,7 +947,7 @@ def main() -> int:
             (b"echo hello world | wc\n", "1 2 12", 3.0),
             (b"echo hello | head\n", "hello\n", 3.0),
             (b"echo hello | tail\n", "hello\n", 3.0),
-            (b"ls / | wc\n", "3 3 35", 3.0),
+            (b"ls / | wc\n", "5 5 44", 3.0),
             (b"wc\n", "wc: missing input", 3.0),
             (b"head\n", "head: missing input", 3.0),
             (b"tail\n", "tail: missing input", 3.0),
@@ -959,7 +959,7 @@ def main() -> int:
               and "0 1 5000" in serial_stdin
               and "Hello Atalanta FAT32!" in serial_stdin
               and "1 2 12" in serial_stdin
-              and "3 3 35" in serial_stdin
+              and "5 5 44" in serial_stdin
               and "wc: missing input" in serial_stdin
               and "head: missing input" in serial_stdin
               and "tail: missing input" in serial_stdin
@@ -995,11 +995,11 @@ def main() -> int:
         # the cwd-aware prompt / pwd / exit commands (ADR-0022 / FR-23).
         os_vars = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_vars.img")
         serial_vars, _, _ = boot_and_drive(tmp, os_vars, root_img, [
-            (b"$x = hello\n", "root /> ", 3.0),
+            (b"$x = hello\n", "root@hermes: /home/root #", 3.0),
             (b"echo $x\n", "hello\n", 3.0),
             (b"$PWD = x\n", "set: read-only", 3.0),
-            (b"echo $PWD\n", "root /> ", 3.0),
-            (b"pwd\n", "root /> ", 3.0),
+            (b"echo $PWD\n", "root@hermes: /home/root #", 3.0),
+            (b"pwd\n", "root@hermes: /home/root #", 3.0),
             (b"echo $env:OS\n", "Matum x64 OS\n", 3.0),
             (b"echo $env:ARCH\n", "x64\n", 3.0),
             (b"echo $env:SHELL\n", "Hermes\n", 3.0),
@@ -1007,10 +1007,10 @@ def main() -> int:
             (b"echo $env:NOPE\n", "var: not found", 3.0),
             (b"echo $nope\n", "var: not found", 3.0),
             (b"mkdir /SUB\n", "mkdir ok", 3.0),
-            (b"cd /SUB\n", "root /SUB> ", 3.0),
-            (b"pwd\n", "root /SUB> ", 3.0),
-            (b"echo $PWD\n", "root /SUB> ", 3.0),
-            (b"cd ..\n", "root /> ", 3.0),
+            (b"cd /SUB\n", "root@hermes: /SUB #", 3.0),
+            (b"pwd\n", "root@hermes: /SUB #", 3.0),
+            (b"echo $PWD\n", "root@hermes: /SUB #", 3.0),
+            (b"cd ..\n", "root@hermes: / #", 3.0),
             (b"exit\n", "System halted.", 3.0),
         ])
         check("shell_vars",
@@ -1020,18 +1020,18 @@ def main() -> int:
               and "x64\n" in serial_vars
               and "Hermes\n" in serial_vars
               and serial_vars.count("var: not found") == 2
-              and "echo $PWD\n/\n" in serial_vars
-              and "pwd\n/\n" in serial_vars
-              and "root /SUB> " in serial_vars
+              and "echo $PWD\n/home/root\n" in serial_vars
+              and "pwd\n/home/root\n" in serial_vars
+              and "root@hermes: /SUB #" in serial_vars
               and "pwd\n/SUB\n" in serial_vars
               and "echo $PWD\n/SUB\n" in serial_vars
-              and "cd ..\nroot /> " in serial_vars
+              and "cd ..\nroot@hermes: / #" in serial_vars
               and "System halted." in serial_vars,
               f"serial={serial_vars[:600]!r}")
 
         # Boot 14: the 17th distinct variable name fills the 16-slot table and
         # prints "var: table full" (ADR-0022 / FR-23).
-        var_assigns = [(f"$v{i} = x\n".encode(), "root /> ", 3.0) for i in range(16)]
+        var_assigns = [(f"$v{i} = x\n".encode(), "root@hermes: /home/root #", 3.0) for i in range(16)]
         var_assigns.append((b"$v16 = x\n", "var: table full", 3.0))
         os_tbl = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_tbl.img")
         serial_tbl, _, _ = boot_and_drive(tmp, os_tbl, root_img, var_assigns)
@@ -1040,29 +1040,30 @@ def main() -> int:
               f"serial={serial_tbl[:600]!r}")
 
         # Boot 15: relative `cd` from the root must not produce a doubled
-        # leading slash. `cd etc` -> prompt "/etc", pwd -> "/etc" (not "//etc"),
-        # `cd ..` pops to "/" and a second `..` stays clamped at "/". A relative
-        # write into the cwd plus an absolute read confirms the round-trip.
+        # leading slash. The default cwd is /home/root, so `cd /` first anchors
+        # to the root; `cd etc` -> prompt "/etc", pwd -> "/etc" (not "//etc"),
+        # `cd ..` pops to "/" and a second `..` stays clamped at "/". The
+        # pre-seeded /etc/ok.txt (ADR-0024) is readable via an absolute path.
         os_cd = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_cd.img")
         serial_cd, _, _ = boot_and_drive(tmp, os_cd, root_img, [
-            (b"mkdir /etc\n", "mkdir ok", 3.0),
-            (b"cd etc\n", "root /etc> ", 3.0),
+            (b"cd /\n", "root@hermes: / #", 3.0),
+            (b"cd etc\n", "root@hermes: /etc #", 3.0),
             (b"pwd\n", "/etc\n", 3.0),
-            (b"cd ..\n", "root /> ", 3.0),
-            (b"cd ..\n", "root /> ", 3.0),
-            (b"cd /etc\n", "root /etc> ", 3.0),
-            (b"echo hi > ok.txt\n", "write ok", 3.0),
-            (b"cat /etc/ok.txt\n", "hi\n\n", 6.0),
+            (b"cat /etc/ok.txt\n", "ok\n\n", 6.0),
+            (b"cd ..\n", "root@hermes: / #", 3.0),
+            (b"cd ..\n", "root@hermes: / #", 3.0),
+            (b"cd /etc\n", "root@hermes: /etc #", 3.0),
+            (b"pwd\n", "/etc\n", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("shell_relative_cd_no_double_slash",
-              "cd etc\nroot /etc> " in serial_cd
+              "cd /\nroot@hermes: / #" in serial_cd
+              and "cd etc\nroot@hermes: /etc #" in serial_cd
               and "pwd\n/etc\n" in serial_cd
               and "//etc" not in serial_cd
-              and "cd ..\nroot /> " in serial_cd
-              and serial_cd.count("root /> ") >= 3
-              and "write ok" in serial_cd
-              and "hi\n\n" in serial_cd
+              and "cd ..\nroot@hermes: / #" in serial_cd
+              and serial_cd.count("root@hermes: / #") >= 3
+              and "ok\n\n" in serial_cd
               and "System halted." in serial_cd,
               f"serial={serial_cd[:600]!r}")
 

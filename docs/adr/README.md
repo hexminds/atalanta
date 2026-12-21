@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.33
+version: 0.34
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -61,6 +61,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0021](0021-shell-pipeline-completion.md) | Shell pipeline completion: non-final `>`/`>>` redirection and a streaming stdin abstraction | Accepted |
 | [ADR-0022](0022-shell-variables-hermes-prompt.md) | Shell variables, environment variables, pwd/exit, and the Hermes PowerShell-style prompt | Accepted |
 | [ADR-0023](0023-prompt-root-user.md) | Prompt shows the interactive user, not the shell name (root />) | Accepted |
+| [ADR-0024](0024-prompt-root-at-hermes-default-cwd.md) | Prompt shows root@hermes with a # terminator and a /home/root default working directory | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

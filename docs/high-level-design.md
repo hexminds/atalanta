@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.23
+version: 0.24
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -242,10 +242,10 @@ The full decision is in [`adr/0021-shell-pipeline-completion.md`](adr/0021-shell
 
 ## 24. Decided by ADR-0022
 
-- Naming: the interactive shell is named **Hermes**; the boot banner and `info` still report `Matum x64 OS` (the shell name is not the OS name). The prompt is `root ` + current path + `> `, i.e. `root /> ` at the root and `root /SUB> ` after `cd /SUB` (ADR-0023 amends the prompt marker from `Hermes ` to `root `).
+- Naming: the interactive shell is named **Hermes**; the boot banner and `info` still report `Matum x64 OS` (the shell name is not the OS name). The prompt is `root@hermes: ` + current path + ` #`, i.e. `root@hermes: /home/root #` at the default working directory and `root@hermes: /SUB #` after `cd /SUB` (ADR-0023 changed the prompt marker from `Hermes ` to `root `; ADR-0024 changed it to the `root@hermes: ` + path + ` #` form and moved the default working directory to `/home/root`).
 - Variables: PowerShell-style `$name` syntax with a deliberately minimal, kernel-owned set. Built-ins are `$PWD` (current path) and the read-only `$env:` namespace, which exposes only three fixed entries the kernel itself knows from boot — `$env:OS` (`Matum x64 OS`), `$env:ARCH` (`x64`), `$env:SHELL` (`Hermes`). There is no `$PSVersionTable`, `$?`, `$LASTEXITCODE`, `$null`, no mutable environment, no inheritance, and no `$env:PATH`/`$env:HOME`.
 - Assignment: `$name = value` stores a user variable (silent on success); assigning to `$PWD` or any `$env:` name prints `set: read-only`. The user variable table is a fixed 16-entry table; a 17th distinct variable prints `var: table full`.
 - Expansion: a `shell_preprocess()` pass runs before dispatch and expands every `$name` and `$env:NAME` reference into a second command buffer (`g_cmd2`). `$PWD` expands to the current path; an undefined variable or unknown `$env:` name prints `var: not found` and the line is not executed.
-- Path tracking: `cd` (and the root mount) maintain the `g_cwd_path` string; `cwd_apply()` keeps it in sync after a successful `cd`. Two new commands — `pwd` (prints the current path) and `exit` (prints `System halted.` then halts) — are added to the dispatch table and to the `help` output.
+- Path tracking: `cd` (and the boot-time default to `/home/root`) maintain the `g_cwd_path` string; `cwd_apply()` keeps it in sync after a successful `cd`. Two new commands — `pwd` (prints the current path) and `exit` (prints `System halted.` then halts) — are added to the dispatch table and to the `help` output.
 
 The full decision is in [`adr/0022-shell-variables-hermes-prompt.md`](adr/0022-shell-variables-hermes-prompt.md).
