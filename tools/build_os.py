@@ -904,7 +904,7 @@ def main() -> int:
 
         # Boot 10: chained `|` pipeline with `>`/`>>` composition (ADR-0019 /
         # FR-20): stages run left-to-right; `>`/`>>` binds to the final stage;
-        # a `>` in a non-final stage or an empty stage is rejected.
+        # an empty stage is rejected. (Non-final `>`/`>>` moved to Boot 12.)
         os_pipe = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_pipe.img")
         serial_pipe, _, _ = boot_and_drive(tmp, os_pipe, root_img, [
             (b"echo hello | cat\n", "hello\n", 3.0),
@@ -916,7 +916,6 @@ def main() -> int:
             (b"cat /PIPE.TXT\n", "hi\n", 3.0),
             (b"emit 1000 | cat >> /PIPE.TXT\n", "append ok", 3.0),
             (b"cat\n", "cat: missing path", 3.0),
-            (b"echo a | b > c | d\n", "pipeline: unsupported", 3.0),
             (b"echo a | | cat\n", "pipeline: missing command", 3.0),
             (b"| cat\n", "pipeline: missing command", 3.0),
             (b"echo a |\n", "pipeline: missing command", 3.0),
@@ -932,7 +931,6 @@ def main() -> int:
               and "hi\n" in serial_pipe
               and "append ok" in serial_pipe
               and "cat: missing path" in serial_pipe
-              and serial_pipe.count("pipeline: unsupported") == 1
               and serial_pipe.count("pipeline: missing command") == 3,
               f"serial={serial_pipe[:500]!r}")
 
@@ -967,6 +965,31 @@ def main() -> int:
               and "tail: missing input" in serial_stdin
               and "wc: file not found" in serial_stdin,
               f"serial={serial_stdin[:500]!r}")
+
+        # Boot 12: non-final `>`/`>>` redirection (ADR-0021 / FR-22): a stage
+        # that redirects to a file feeds empty stdin to the next stage; the
+        # retired `pipeline: unsupported` message no longer appears.
+        os_pr = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_pr.img")
+        serial_pr, _, _ = boot_and_drive(tmp, os_pr, root_img, [
+            (b"echo saved > /FILE.TXT | wc\n", "0 0 0", 3.0),
+            (b"cat /FILE.TXT\n", "saved\n", 3.0),
+            (b"echo x >> /FILE.TXT | wc\n", "0 0 0", 3.0),
+            (b"echo a | wc > /COUNT.TXT | head\n", "write ok", 3.0),
+            (b"cat /COUNT.TXT\n", "1 1 2", 3.0),
+            (b"echo a | b > c | d\n", "Unknown command: d", 3.0),
+            (b"echo a | | cat\n", "pipeline: missing command", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("pipeline_redirect",
+              "write ok" in serial_pr
+              and "append ok" in serial_pr
+              and serial_pr.count("0 0 0") >= 2
+              and "saved\n" in serial_pr
+              and "1 1 2" in serial_pr
+              and "Unknown command: d" in serial_pr
+              and "pipeline: unsupported" not in serial_pr
+              and "pipeline: missing command" in serial_pr,
+              f"serial={serial_pr[:500]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

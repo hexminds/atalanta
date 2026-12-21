@@ -128,6 +128,18 @@ let g_wc_words: u32 = 0;
 let g_wc_in_word: i32 = 0;
 let g_head_lines: i32 = 0;
 
+// ---- Streaming stdin (ADR-0021 / FR-22) ----
+// One byte reader shared by cat/wc/head/tail. g_stdin_src selects the source:
+// 0 = EOF, 1 = g_stdin_buf (piped stdin), 2 = a FAT32 file cluster chain. A
+// file source walks its chain through g_ata_buf, so no full-file buffer is
+// needed (no additional memory, INV-05).
+let g_stdin_src: i32 = 0;
+let g_stdin_pos: i32 = 0;
+let g_stdin_fclu: u32 = 0;
+let g_stdin_frem: u32 = 0;
+let g_stdin_fsec: u32 = 0;
+let g_stdin_foff: u32 = 0;
+
 // ---- Panic report (ADR-0004): stable code table, vector -> description ----
 // Table-driven (INV-03). Index is the x86 exception vector; every entry is a
 // NUL-terminated string so isr_dispatch can print it without a null check.
@@ -1934,61 +1946,62 @@ unsafe function lfn_generate_alias(dir_cluster: u32): void {
     }
 }
 
-unsafe function vfs_cat(cluster: u32, size: u32): void {
-    let remaining: u32 = size;
-    let clu: u32 = cluster;
-    while (remaining > cast(u32, 0)) {
-        if (clu < cast(u32, 2) || clu >= cast(u32, 0x0FFFFFF8)) {
-            panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
-            return;
-        }
-        let lba: u32 = fat32_cluster_lba(clu);
-        let s: u32 = 0;
-        while (s < g_fat32_sectors_per_cluster && remaining > cast(u32, 0)) {
-            ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
-            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
-            let i: i32 = 0;
-            while (i < 512 && remaining > cast(u32, 0)) {
-                kputc(dereference(buf + i));
-                remaining = remaining - cast(u32, 1);
-                i = i + 1;
-            }
-            s = s + 1;
-        }
-        clu = fat32_next_cluster(clu);
-    }
-    kputs("\n");
+// ---- Streaming stdin byte reader (ADR-0021 / FR-22) ----
+// Three small helpers shared by cat/wc/head/tail: open a buffer source (piped
+// stdin) or a file source (a FAT32 cluster chain), then read bytes one at a
+// time until EOF (-1). The file source walks its chain through g_ata_buf, so
+// consumers no longer copy the whole file or re-walk the chain inline.
+
+unsafe function stdin_open_buffer(): void {
+    g_stdin_src = 1;
+    g_stdin_pos = 0;
 }
 
-// Buffered cluster-chain read (ADR-0020): copies up to `cap` bytes of a
-// file's cluster chain into `dst` without console output, returning the number
-// of bytes written. Used by `tail`, which reuses g_stdin_buf as its buffer.
-unsafe function vfs_read_file(cluster: u32, size: u32, dst: pointer(u8), cap: u32): u32 {
-    let remaining: u32 = size;
-    let written: u32 = 0;
-    let clu: u32 = cluster;
-    while (remaining > cast(u32, 0) && written < cap) {
-        if (clu < cast(u32, 2) || clu >= cast(u32, 0x0FFFFFF8)) {
-            panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
-            return written;
-        }
-        let lba: u32 = fat32_cluster_lba(clu);
-        let s: u32 = 0;
-        while (s < g_fat32_sectors_per_cluster && remaining > cast(u32, 0) && written < cap) {
-            ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
-            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
-            let i: i32 = 0;
-            while (i < 512 && remaining > cast(u32, 0) && written < cap) {
-                dereference(dst + cast(i32, written)) = dereference(buf + i);
-                written = written + cast(u32, 1);
-                remaining = remaining - cast(u32, 1);
-                i = i + 1;
-            }
-            s = s + 1;
-        }
-        clu = fat32_next_cluster(clu);
+unsafe function stdin_open_file(cluster: u32, size: u32): void {
+    g_stdin_src = 2;
+    g_stdin_fclu = cluster;
+    g_stdin_frem = size;
+    g_stdin_fsec = 0;
+    g_stdin_foff = 0;
+}
+
+unsafe function stdin_getc(): i32 {
+    if (g_stdin_src == 0) {
+        return cast(i32, -1);
     }
-    return written;
+    if (g_stdin_src == 1) {
+        if (g_stdin_pos >= g_stdin_len) {
+            return cast(i32, -1);
+        }
+        let b: u8 = g_stdin_buf[g_stdin_pos];
+        g_stdin_pos = g_stdin_pos + 1;
+        return cast(i32, b);
+    }
+    // File source: read the next byte off the cluster chain.
+    if (g_stdin_frem == cast(u32, 0)) {
+        return cast(i32, -1);
+    }
+    if (g_stdin_foff == cast(u32, 0)) {
+        if (g_stdin_fclu < cast(u32, 2) || g_stdin_fclu >= cast(u32, 0x0FFFFFF8)) {
+            panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
+            return cast(i32, -1);
+        }
+        let lba: u32 = fat32_cluster_lba(g_stdin_fclu) + g_stdin_fsec;
+        ata_read_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
+    }
+    let fbuf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+    let fb: u8 = dereference(fbuf + cast(i32, g_stdin_foff));
+    g_stdin_foff = g_stdin_foff + cast(u32, 1);
+    g_stdin_frem = g_stdin_frem - cast(u32, 1);
+    if (g_stdin_foff >= cast(u32, 512)) {
+        g_stdin_foff = cast(u32, 0);
+        g_stdin_fsec = g_stdin_fsec + cast(u32, 1);
+        if (g_stdin_fsec >= g_fat32_sectors_per_cluster) {
+            g_stdin_fsec = cast(u32, 0);
+            g_stdin_fclu = fat32_next_cluster(g_stdin_fclu);
+        }
+    }
+    return cast(i32, fb);
 }
 
 // ---- Minimal FAT32 write path (ADR-0008 / FR-10): create a new file ----
@@ -2799,63 +2812,32 @@ unsafe function cmd_cat(): void {
     if (n <= 0) {
         // No path: echo piped stdin if present, else the stable message (ADR-0019).
         if (g_stdin_active != 0) {
-            let k: i32 = 0;
-            while (k < g_stdin_len) {
-                kputc(g_stdin_buf[k]);
-                k = k + 1;
-            }
+            stdin_open_buffer();
         } else {
             kputs("cat: missing path\n");
+            return;
         }
-        return;
-    }
-    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
-    if (g_path_status != 0) {
-        kputs("cat: file not found\n");
-        return;
-    }
-    let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
-    if (g_fat32_found == 0 || (cast(i32, g_fat32_found_attr) & 0x10) != 0) {
-        kputs("cat: file not found\n");
-        return;
-    }
-    vfs_cat(clu, g_fat32_file_size);
-}
-
-// wc helper: accumulate lines/words from [buf, buf+len) into the wc globals.
-// A line is a '\n' (10); a word is a maximal run of non-whitespace
-// (space/tab/newline). The in-word state is kept in g_wc_in_word so the scan
-// stays correct across sector boundaries of a multi-cluster file.
-unsafe function wc_scan(buf: pointer(u8), len: u32): void {
-    let i: i32 = 0;
-    while (i < cast(i32, len)) {
-        let b: u8 = dereference(buf + i);
-        if (b == cast(u8, 10)) {
-            g_wc_lines = g_wc_lines + cast(u32, 1);
+    } else {
+        let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
+        if (g_path_status != 0) {
+            kputs("cat: file not found\n");
+            return;
         }
-        if (b == cast(u8, 32) || b == cast(u8, 9) || b == cast(u8, 10)) {
-            g_wc_in_word = 0;
-        } else {
-            if (g_wc_in_word == 0) {
-                g_wc_words = g_wc_words + cast(u32, 1);
-                g_wc_in_word = 1;
-            }
+        let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
+        if (g_fat32_found == 0 || (cast(i32, g_fat32_found_attr) & 0x10) != 0) {
+            kputs("cat: file not found\n");
+            return;
         }
-        i = i + 1;
+        stdin_open_file(clu, g_fat32_file_size);
     }
-}
-
-// head helper: emit up to the first 10 lines verbatim. Output stops once 10
-// newlines have been emitted; a trailing unterminated line is printed as-is.
-unsafe function head_emit(buf: pointer(u8), len: u32): void {
-    let i: i32 = 0;
-    while (i < cast(i32, len) && g_head_lines < 10) {
-        let b: u8 = dereference(buf + i);
-        kputc(b);
-        if (b == cast(u8, 10)) {
-            g_head_lines = g_head_lines + 1;
-        }
-        i = i + 1;
+    let c: i32 = stdin_getc();
+    while (c != cast(i32, -1)) {
+        kputc(cast(u8, c));
+        c = stdin_getc();
+    }
+    // The path form always ended its output with a newline (vfs_cat); keep it.
+    if (n > 0) {
+        kputs("\n");
     }
 }
 
@@ -2869,8 +2851,8 @@ unsafe function cmd_wc(): void {
     g_wc_in_word = 0;
     if (n <= 0) {
         if (g_stdin_active != 0) {
+            stdin_open_buffer();
             bytes = cast(u32, g_stdin_len);
-            wc_scan(cast(pointer(u8), address(g_stdin_buf[0])), bytes);
         } else {
             kputs("wc: missing input\n");
             return;
@@ -2887,25 +2869,26 @@ unsafe function cmd_wc(): void {
             return;
         }
         bytes = g_fat32_file_size;
-        let remaining: u32 = g_fat32_file_size;
-        let c: u32 = clu;
-        while (remaining > cast(u32, 0)) {
-            if (c < cast(u32, 2) || c >= cast(u32, 0x0FFFFFF8)) {
-                panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
-                return;
-            }
-            let lba: u32 = fat32_cluster_lba(c);
-            let s: u32 = 0;
-            while (s < g_fat32_sectors_per_cluster && remaining > cast(u32, 0)) {
-                ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
-                let chunk: u32 = cast(u32, 512);
-                if (remaining < cast(u32, 512)) { chunk = remaining; }
-                wc_scan(cast(pointer(u8), address(g_ata_buf[0])), chunk);
-                remaining = remaining - chunk;
-                s = s + 1;
-            }
-            c = fat32_next_cluster(c);
+        stdin_open_file(clu, g_fat32_file_size);
+    }
+    // Byte-by-byte line/word scan (ADR-0020): a line is '\n' (10); a word is
+    // a maximal run of non-whitespace (space/tab/newline). g_wc_in_word keeps
+    // the in-word state continuous across the whole stream.
+    let c: i32 = stdin_getc();
+    while (c != cast(i32, -1)) {
+        let b: u8 = cast(u8, c);
+        if (b == cast(u8, 10)) {
+            g_wc_lines = g_wc_lines + cast(u32, 1);
         }
+        if (b == cast(u8, 32) || b == cast(u8, 9) || b == cast(u8, 10)) {
+            g_wc_in_word = 0;
+        } else {
+            if (g_wc_in_word == 0) {
+                g_wc_words = g_wc_words + cast(u32, 1);
+                g_wc_in_word = 1;
+            }
+        }
+        c = stdin_getc();
     }
     kput_u64(cast(u64, g_wc_lines));
     kputc(cast(u8, 32));
@@ -2915,6 +2898,8 @@ unsafe function cmd_wc(): void {
     kputs("\n");
 }
 
+// head: emit up to the first 10 lines verbatim. Output stops once 10 newlines
+// have been emitted; a trailing unterminated line is printed as-is.
 unsafe function cmd_head(): void {
     let start: i32 = 5;
     while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
@@ -2922,7 +2907,7 @@ unsafe function cmd_head(): void {
     g_head_lines = 0;
     if (n <= 0) {
         if (g_stdin_active != 0) {
-            head_emit(cast(pointer(u8), address(g_stdin_buf[0])), cast(u32, g_stdin_len));
+            stdin_open_buffer();
         } else {
             kputs("head: missing input\n");
             return;
@@ -2938,25 +2923,16 @@ unsafe function cmd_head(): void {
             kputs("head: file not found\n");
             return;
         }
-        let remaining: u32 = g_fat32_file_size;
-        let c: u32 = clu;
-        while (remaining > cast(u32, 0) && g_head_lines < 10) {
-            if (c < cast(u32, 2) || c >= cast(u32, 0x0FFFFFF8)) {
-                panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
-                return;
-            }
-            let lba: u32 = fat32_cluster_lba(c);
-            let s: u32 = 0;
-            while (s < g_fat32_sectors_per_cluster && remaining > cast(u32, 0) && g_head_lines < 10) {
-                ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
-                let chunk: u32 = cast(u32, 512);
-                if (remaining < cast(u32, 512)) { chunk = remaining; }
-                head_emit(cast(pointer(u8), address(g_ata_buf[0])), chunk);
-                remaining = remaining - chunk;
-                s = s + 1;
-            }
-            c = fat32_next_cluster(c);
+        stdin_open_file(clu, g_fat32_file_size);
+    }
+    let c: i32 = stdin_getc();
+    while (c != cast(i32, -1) && g_head_lines < 10) {
+        let b: u8 = cast(u8, c);
+        kputc(b);
+        if (b == cast(u8, 10)) {
+            g_head_lines = g_head_lines + 1;
         }
+        c = stdin_getc();
     }
 }
 
@@ -2967,7 +2943,7 @@ unsafe function cmd_tail(): void {
     let len: u32 = 0;
     if (n <= 0) {
         if (g_stdin_active != 0) {
-            len = cast(u32, g_stdin_len);
+            stdin_open_buffer();
         } else {
             kputs("tail: missing input\n");
             return;
@@ -2983,7 +2959,15 @@ unsafe function cmd_tail(): void {
             kputs("tail: file not found\n");
             return;
         }
-        len = vfs_read_file(clu, g_fat32_file_size, cast(pointer(u8), address(g_stdin_buf[0])), cast(u32, 16384));
+        stdin_open_file(clu, g_fat32_file_size);
+    }
+    // tail needs the whole input to find the last 10 lines, so it buffers the
+    // stream into g_stdin_buf (up to 16384 bytes) via the shared byte reader.
+    let c: i32 = stdin_getc();
+    while (c != cast(i32, -1) && len < cast(u32, 16384)) {
+        g_stdin_buf[cast(i32, len)] = cast(u8, c);
+        len = len + cast(u32, 1);
+        c = stdin_getc();
     }
     // Last-10-lines window: an unterminated trailing line still counts as one.
     let nl: u32 = 0;
@@ -3197,10 +3181,12 @@ unsafe function shell_exec(): void {
     }
     if (g_cmd_len == 0) { return; }
 
-    // Chained `|` pipeline (ADR-0019 / FR-20): split on `|` (124) into stages
-    // and run them left-to-right. `>` (62) redirection is honored only in the
-    // final stage (POSIX: redirection binds to the last command); a `>`/`>>`
-    // in a non-final stage or an empty stage is rejected with a stable message.
+    // Chained `|` pipeline (ADR-0019 / FR-20, ADR-0021 / FR-22): split on `|`
+    // (124) into stages and run them left-to-right. `>` (62) redirection is
+    // honored in the final stage (POSIX: redirection binds to the last
+    // command); a `>`/`>>` in a non-final stage redirects that stage's stdout
+    // to the file and feeds empty stdin to the next stage. An empty stage is
+    // rejected with a stable message.
     let pipe_count: i32 = 0;
     let sc: i32 = 0;
     while (sc < g_cmd_len) {
@@ -3241,19 +3227,6 @@ unsafe function shell_exec(): void {
             }
             pos = pos + 1;
         }
-        // Reject a `>`/`>>` (62) in any non-final stage (out of scope).
-        let si: i32 = 0;
-        while (si < seg_count - 1) {
-            let sj: i32 = 0;
-            while (sj < seg_len[si]) {
-                if (g_cmd[seg_start[si] + sj] == 62) {
-                    kputs("pipeline: unsupported\n");
-                    return;
-                }
-                sj = sj + 1;
-            }
-            si = si + 1;
-        }
         // Run the stages in order; each stage's captured stdout is handed to
         // the next stage as stdin via a double-buffer hand-off (ADR-0019).
         let orig_len: i32 = g_cmd_len;
@@ -3271,19 +3244,36 @@ unsafe function shell_exec(): void {
                 // Final stage: `>`/`>>` redirection or plain console output.
                 shell_exec_one();
             } else {
-                // Non-final stage: capture stdout for the next stage.
-                g_capture = 1;
-                g_capture_len = 0;
-                shell_exec_body();
-                g_capture = 0;
-                // Hand the captured stdout off to the next stage's stdin.
-                let hk: i32 = 0;
-                while (hk < g_capture_len) {
-                    g_stdin_buf[hk] = g_capture_buf[hk];
-                    hk = hk + 1;
+                // Non-final stage carrying `>`/`>>` (62): redirect its stdout
+                // to the file (shell_exec_one), then feed empty stdin onward
+                // (ADR-0021). Otherwise capture stdout for the next stage.
+                let has_gt: i32 = 0;
+                let gs: i32 = 0;
+                while (gs < slen) {
+                    if (g_cmd[gs] == 62) {
+                        has_gt = 1;
+                        break;
+                    }
+                    gs = gs + 1;
                 }
-                g_stdin_len = g_capture_len;
-                g_stdin_active = 1;
+                if (has_gt != 0) {
+                    shell_exec_one();
+                    g_stdin_len = 0;
+                    g_stdin_active = 1;
+                } else {
+                    g_capture = 1;
+                    g_capture_len = 0;
+                    shell_exec_body();
+                    g_capture = 0;
+                    // Hand the captured stdout off to the next stage's stdin.
+                    let hk: i32 = 0;
+                    while (hk < g_capture_len) {
+                        g_stdin_buf[hk] = g_capture_buf[hk];
+                        hk = hk + 1;
+                    }
+                    g_stdin_len = g_capture_len;
+                    g_stdin_active = 1;
+                }
             }
             st = st + 1;
         }
