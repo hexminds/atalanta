@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.20
+version: 0.21
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -230,3 +230,12 @@ The full decision is in [`adr/0019-shell-chained-pipeline.md`](adr/0019-shell-ch
 - Scope excluded (deferred): `>`/`>>` in a non-final stage and a general streaming stdin abstraction.
 
 The full decision is in [`adr/0020-shell-stdin-consumers.md`](adr/0020-shell-stdin-consumers.md).
+
+## 23. Decided by ADR-0021
+
+- Operator: non-final `>`/`>>` redirection is now honored with POSIX semantics — `a > f | b` redirects `a`'s stdout to file `f` and feeds empty (zero-byte) stdin to `b`, and `a >> f | b` appends. The stable `pipeline: unsupported` message is retired (no trigger remains); `pipeline: missing command` and the existing `>`/`>>` messages are unchanged.
+- Parse/flow: `shell_exec` no longer rejects `>` (62) in a non-final stage. A non-final stage carrying `>` runs the existing `shell_exec_one()` redirection path (capture the stage's stdout, then `fat32_write_file`/`fat32_append_file`, printing `write ok`/`append ok`/stable messages to the console) and then sets `g_stdin_len = 0; g_stdin_active = 1` so the next stage reads EOF; a non-final stage without `>` keeps the existing capture + double-buffer hand-off. The final stage and a bare `>`/`>>` are unchanged.
+- Streaming stdin source: a single `stdin_getc()` byte-reader returns the next byte (0..255) or `-1` (EOF) from a source selector (none, buffer, or file). The buffer source indexes `g_stdin_buf`; the file source walks the FAT32 cluster chain through `g_ata_buf` (no second full-size buffer). `cmd_cat`/`cmd_wc`/`cmd_head`/`cmd_tail` consume through it, replacing each command's dual file-vs-buffer branch with one read path.
+- Bounds: `cat`/`wc`/`head` keep reading the whole file; `tail` keeps its 16384-byte buffer cap. There is no observable output change for any existing `shell_pipeline` or `stdin_consumers` case.
+
+The full decision is in [`adr/0021-shell-pipeline-completion.md`](adr/0021-shell-pipeline-completion.md).

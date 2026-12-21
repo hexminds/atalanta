@@ -2,7 +2,7 @@
 card_id: TC-021
 title: Shell pipeline completion: non-final `>`/`>>` redirection and a streaming stdin abstraction
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-21
 related_adr: [ADR-0021]
@@ -17,7 +17,7 @@ The shell honors `>`/`>>` in a non-final stage with POSIX semantics, and the fou
 
 ## Basis
 
-- Decision: [`docs/adr/0021-shell-pipeline-completion.md`](../../docs/adr/0021-shell-pipeline-completion.md) (Proposed, L2)
+- Decision: [`docs/adr/0021-shell-pipeline-completion.md`](../../docs/adr/0021-shell-pipeline-completion.md) (Accepted, L2)
 - Specification clauses: `docs/high-level-design.md` §1/§6/§23 (shell pipeline duty and the streaming stdin model); ADR-0008/0010/0013/0015/0016 (the `>`/`>>` redirection and the file cluster-chain walk), ADR-0018/0019 (the `|` pipeline and the `g_stdin_buf` hand-off), ADR-0020 (the `wc`/`head`/`tail` consumers this refactors)
 - Requirement: `FR-22` in [`docs/requirements.md`](../../docs/requirements.md) (`Not started` during planning, then `Implemented`); FR-20's non-final-rejection clause is amended by ADR-0021
 - Upstream plan: [`docs/plan/roadmap.md`](../../docs/plan/roadmap.md) P15 (shell pipeline completion)
@@ -70,22 +70,25 @@ L2. The change makes `>`/`>>` in a non-final stage a supported, user-visible beh
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (`FR-22` -> `Implemented`; FR-20 acceptance amended), docs/traceability.md (`FR-22` -> `Implemented`; FR-20 row amended)
-- [ ] docs/high-level-design.md (§1/§6/§23), docs/testing.md §3, docs/glossary.md (`streaming stdin`, `pipe`/`stdin`), docs/plan/roadmap.md (P15)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0021-shell-pipeline-completion.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (`FR-22` -> `Implemented`; FR-20 acceptance amended), docs/traceability.md (`FR-22` -> `Implemented`; FR-20 row amended)
+- [x] docs/high-level-design.md (§1/§6/§23), docs/testing.md §3, docs/glossary.md (`streaming stdin`, `pipe`/`stdin`), docs/plan/roadmap.md (P15)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0021-shell-pipeline-completion.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
 ## Actual Changes / Deviations
 
-None yet — planning gate only; ADR-0021 is `Proposed` and this card is `Draft`.
+- Implemented as designed: removed the non-final `>` rejection from `shell_exec`; a non-final stage carrying `>`/`>>` now runs the existing `shell_exec_one()` path then sets `g_stdin_len = 0; g_stdin_active = 1`; added the streaming stdin state (`g_stdin_src`/`g_stdin_pos`/`g_stdin_fclu`/`g_stdin_frem`/`g_stdin_fsec`/`g_stdin_foff`) with `stdin_open_buffer()`/`stdin_open_file()`/`stdin_getc()`; refactored `cmd_cat`/`cmd_wc`/`cmd_head`/`cmd_tail` onto the single reader and removed the now-redundant `wc_scan`/`head_emit` helpers.
+- `docs/high-level-design.md` gained a new §23 for ADR-0021, so the §1/§6 references in this card and in `docs/adr/0021-shell-pipeline-completion.md`/`docs/traceability.md` point to §23.
+- `docs/glossary.md` `streaming stdin`/`stdin`/`pipe` entries were already added during the P15 planning batch, so no further change was needed here.
+- The `pipeline_redirect` check added a new Boot 12 round, so the default pass count grows from `25` to `26` and the `--check-golden` count from `26` to `27`.

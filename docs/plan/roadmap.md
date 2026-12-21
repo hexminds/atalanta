@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.26
+version: 0.27
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -167,9 +167,9 @@ P14.1 is implemented per ADR-0020 (TC-020). Out of P14 scope and still deferred:
 
 Exit criteria for P14: FR-21, the design documents, ADR-0020, the `stdin_consumers` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 15. Phase P15 — Shell pipeline completion (planned)
+## 15. Phase P15 — Shell pipeline completion (done)
 
-P15.1 is planned per ADR-0021 (TC-021) and covers the two items left on ADR-0019 §5: `>`/`>>` in a non-final stage and a general streaming stdin abstraction. Out of P15 scope and still deferred: none of the ADR-0019 §5 items remain; a true concurrent streaming model stays a non-goal until the kernel gains multitasking.
+P15.1 is implemented per ADR-0021 (TC-021) and covers the two items left on ADR-0019 §5: `>`/`>>` in a non-final stage and a general streaming stdin abstraction. Out of P15 scope and still deferred: none of the ADR-0019 §5 items remain; a true concurrent streaming model stays a non-goal until the kernel gains multitasking.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |

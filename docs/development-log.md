@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.27
+version: 0.28
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -373,3 +373,14 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - `docs/development-log.md`: this entry.
 
 **Verification**: the document gates (`check_docs.py`, `doc_version.py`, `gen_ai_index.py`, `gen_context_map.py`, `check_context_budget.py`) re-run green; no boot-smoke or golden-image check was run because no code changed (planning only). Implementation starts only after the owner accepts ADR-0021 and confirms TC-021.
+
+## 2026-12-21 — P15 implementation: shell pipeline completion (ADR-0021 / TC-021)
+
+**Scope**: implement P15 — non-final `>`/`>>` redirection plus the streaming stdin abstraction (ADR-0021 §2). After the owner accepted ADR-0021 and confirmed TC-021, the shell now honors `>`/`>>` in a non-final pipeline stage with POSIX semantics (`a > f | b` writes `a`'s stdout to `f` and feeds empty stdin to `b`), retires `pipeline: unsupported`, and routes `cat`/`wc`/`head`/`tail` through one `stdin_getc()` byte-reader.
+
+- `kernel/kernel.mtm`: added the streaming stdin state (`g_stdin_src`/`g_stdin_pos`/`g_stdin_fclu`/`g_stdin_frem`/`g_stdin_fsec`/`g_stdin_foff`) and three shared helpers — `stdin_open_buffer()`, `stdin_open_file()` and `stdin_getc()` (returns the next byte 0..255 or `-1` at EOF from the none/buffer/file source selector; the file source walks the FAT32 cluster chain through `g_ata_buf` with no second full-size buffer). Refactored `cmd_cat`/`cmd_wc`/`cmd_head`/`cmd_tail` to the single streaming read path and removed the now-redundant `wc_scan`/`head_emit` helpers. Removed the non-final `>` rejection from `shell_exec`; a non-final stage carrying `>`/`>>` now runs `shell_exec_one()` (capture + `fat32_write_file`/`fat32_append_file`) and then sets `g_stdin_len = 0; g_stdin_active = 1` so the next stage reads EOF. Output for every existing `shell_pipeline`/`stdin_consumers` case is unchanged.
+- `tools/build_os.py`: added the Boot 12 `pipeline_redirect` check — `echo saved > /FILE.TXT | wc` prints `write ok` then `0 0 0` with a follow-up `cat /FILE.TXT` returning `saved`, `echo x >> /FILE.TXT | wc` prints `append ok` then `0 0 0`, and `echo a | wc > /COUNT.TXT | head` prints `write ok` with a follow-up `cat /COUNT.TXT` returning `1 1 2`; it also asserts the retired `pipeline: unsupported` is absent on a `echo a | b > c | d`-style line while an empty stage still prints `pipeline: missing command`. Removed the retired `pipeline: unsupported` case from the Boot 10 `shell_pipeline` check.
+- `tools/golden-images.sha256`: regenerated the floppy hash only (`24b0a68c…`); the root hash is unchanged (no new fixture).
+- Moved `FR-22` to `Implemented`, `ADR-0021` to `Accepted` and `TC-021` to `Done`; added `docs/high-level-design.md` §23; updated `docs/adr/README.md`, `docs/testing.md`, `docs/plan/roadmap.md` (P15 `done`), `docs/requirements.md`, `docs/traceability.md`, `docs/development-status.md` and this log.
+
+**Verification**: TDD red phase — the new `pipeline_redirect` check against the pre-kernel-change build fails while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `26 passed, 0 failed` (1 build + 1 `persist_disk` + 24 boot); `python tools/build_os.py --check-golden` reports `27 passed, 0 failed` including `pipeline_redirect` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.

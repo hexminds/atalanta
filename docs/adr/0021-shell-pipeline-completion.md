@@ -1,8 +1,8 @@
 ---
 title: Shell pipeline completion: non-final `>`/`>>` redirection and a streaming stdin abstraction
 adr_id: ADR-0021
-version: 0.1
-status: Proposed
+version: 0.2
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
 deciders: funnyddq

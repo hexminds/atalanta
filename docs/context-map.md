@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 16 KB / 87 lines
+### `docs/development-status.md` — 16 KB / 85 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P14 complete — P15 planning (shell pipeline completion, ADR-0021 `Proposed` / TC-021 `Draft`)` | 16 | 9.5 |
-| `## Status highlights` | 45 | 2.8 |
-| `## Next steps (recommended order)` | 54 | 0.5 |
-| `## Open items and known issues` | 60 | 1.8 |
-| `## Key numbers (measured 2026-12-21)` | 70 | 0.6 |
-| `## Document map and maintenance` | 82 | 0.3 |
+| `## Current phase: P15 complete — shell pipeline completion (ADR-0021 `Accepted` / TC-021 `Done`)` | 16 | 10.1 |
+| `## Status highlights` | 45 | 2.9 |
+| `## Next steps (recommended order)` | 54 | 0.3 |
+| `## Open items and known issues` | 59 | 1.2 |
+| `## Key numbers (measured 2026-12-21)` | 68 | 0.6 |
+| `## Document map and maintenance` | 80 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 52 | 0.3 |
 | `## 4. Rules` | 60 | 0.4 |
 
-### `docs/high-level-design.md` — 28 KB / 233 lines
+### `docs/high-level-design.md` — 30 KB / 242 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -102,19 +102,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 20. Decided by ADR-0018` | 204 | 1.4 |
 | `## 21. Decided by ADR-0019` | 214 | 1.4 |
 | `## 22. Decided by ADR-0020` | 224 | 1.2 |
+| `## 23. Decided by ADR-0021` | 234 | 1.6 |
 
-### `docs/testing.md` — 11 KB / 86 lines
+### `docs/testing.md` — 11 KB / 87 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 7.1 |
-| `## 4. External dependencies` | 64 | 0.3 |
-| `## 5. Golden policy` | 68 | 0.4 |
-| `## 6. Test data` | 72 | 0.1 |
-| `## 7. Forbidden practices` | 76 | 0.2 |
-| `## 8. Reporting` | 83 | 0.2 |
+| `## 3. Tests` | 47 | 7.8 |
+| `## 4. External dependencies` | 65 | 0.3 |
+| `## 5. Golden policy` | 69 | 0.4 |
+| `## 6. Test data` | 73 | 0.1 |
+| `## 7. Forbidden practices` | 77 | 0.2 |
+| `## 8. Reporting` | 84 | 0.2 |
 
 ### `docs/operations.md` — 5 KB / 81 lines
 
@@ -137,11 +138,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 8 KB / 48 lines
+### `docs/traceability.md` — 9 KB / 48 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 45 | 2.1 |
+| `## Gaps` | 45 | 2.2 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -185,7 +186,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 12. Phase P12 — Shell `\|` pipeline (done)` | 140 | 1.2 |
 | `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (done)` | 150 | 1.5 |
 | `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (done)` | 160 | 1.5 |
-| `## 15. Phase P15 — Shell pipeline completion (planned)` | 170 | 1.5 |
+| `## 15. Phase P15 — Shell pipeline completion (done)` | 170 | 1.5 |
 | `## 16. Sequencing rules` | 180 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
