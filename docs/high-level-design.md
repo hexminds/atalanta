@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.19
+version: 0.20
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -220,3 +220,13 @@ The full decision is in [`adr/0018-shell-pipeline.md`](adr/0018-shell-pipeline.m
 - Scope excluded (deferred): additional stdin consumers (`wc`/`head`/`tail`), `>`/`>>` in a non-final stage, and a general streaming stdin abstraction.
 
 The full decision is in [`adr/0019-shell-chained-pipeline.md`](adr/0019-shell-chained-pipeline.md).
+
+## 22. Decided by ADR-0020
+
+- Commands: the shell gains three stdin consumers `wc`, `head` and `tail`, each accepting an optional path. With a path they walk the FAT32 cluster chain (the same read as `cmd_cat`, bounded by 16384 bytes); with no path and piped stdin (`g_stdin_active != 0`) they read `g_stdin_buf[0..g_stdin_len)`; with no path and no pipe they print `<cmd>: missing input`; a missing or non-regular path prints `<cmd>: file not found`.
+- `wc`: prints `<lines> <words> <bytes>\n` (decimal, single spaces) where a line is a `\n` (10), a word is a maximal run of non-whitespace (space/tab/newline), and the byte count is the input length. `wc` and `head` stream the file cluster by cluster (no second buffer); `tail` buffers the whole input into the reused `g_stdin_buf` and emits the last 10 lines verbatim.
+- `head`/`tail`: print the first/last 10 lines verbatim (no count flag); fewer than 10 lines prints the whole input.
+- Output: all three emit through `kputc`, so they compose with the existing `|` operator and `>`/`>>` through the unchanged capture path.
+- Scope excluded (deferred): `>`/`>>` in a non-final stage and a general streaming stdin abstraction.
+
+The full decision is in [`adr/0020-shell-stdin-consumers.md`](adr/0020-shell-stdin-consumers.md).

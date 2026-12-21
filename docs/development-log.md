@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.25
+version: 0.26
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -340,3 +340,14 @@ Planning batch only; no implementation code was written. Goal: lay the P14 groun
 - `docs/development-log.md` (0.24 -> 0.25): this entry.
 
 **Verification**: the six document gates (`check_docs`, `doc_version`, `gen_ai_index`, `gen_context_map`, `check_context_budget`) re-run green; no boot-smoke or golden-image check was run because no code changed (planning only). Implementation starts only after the owner accepts ADR-0020 and confirms TC-020.
+
+## 2026-12-21 — P14 implementation: shell stdin consumers `wc`/`head`/`tail` (ADR-0020 / TC-020)
+
+**Scope**: implement P14 — three stdin consumers `wc`/`head`/`tail` that each read an optional file path or (with no path) the piped `g_stdin_buf`, with `wc` counting lines/words/bytes and `head`/`tail` printing the first/last 10 lines (ADR-0020 §2).
+
+- `kernel/kernel.mtm`: added `cmd_wc`, `cmd_head` and `cmd_tail` plus one decimal formatter, and registered the three commands in the shell command table. Each parses an optional path: with a path it walks the FAT32 cluster chain (the same read as `cmd_cat`, bounded by 16384 bytes) — `wc`/`head` stream cluster by cluster and `tail` buffers the whole input into the reused `g_stdin_buf` (no piped stdin is consumed when a path is present); with no path and `g_stdin_active != 0` it reads `g_stdin_buf[0..g_stdin_len)`; with no path and no pipe it prints `<cmd>: missing input`; a missing or non-regular path prints `<cmd>: file not found`. `wc` prints `<lines> <words> <bytes>\n` (decimal, single spaces) with a whitespace-split word rule (space/tab/newline); `head`/`tail` print the first/last 10 lines verbatim (no flags). `kputc`, `g_capture_buf`, `g_stdin_buf`, `cmd_cat` and the `>`/`>>` write path are unchanged, so the three commands compose with `|` and `>`/`>>` for free.
+- `tools/build_os.py`: added the Boot 11 `stdin_consumers` check — `wc /HELLO.TXT` prints `1 3 22`, `wc /BIG.TXT` prints `0 1 5000`, `head /HELLO.TXT` and `tail /HELLO.TXT` print `Hello Atalanta FAT32!`, `echo hello world | wc` prints `1 2 12`, `echo hello | head` and `echo hello | tail` print `hello`, `ls / | wc` prints `3 3 35`, bare `wc`/`head`/`tail` print `<cmd>: missing input`, and `wc /MISSING.TXT` prints `wc: file not found`.
+- `tools/golden-images.sha256`: regenerated the floppy hash only (`bfdda4b0…` -> `568021f5…`); the root hash is unchanged (no new fixture).
+- Moved `FR-21` to `Implemented` and `ADR-0020` to `Accepted`, added `docs/high-level-design.md` §22, updated the design/testing/roadmap/status/log documents, and marked `TC-020` Done.
+
+**Verification**: TDD red phase — the new `stdin_consumers` check against the pre-kernel-change build fails (`wc`/`head`/`tail` print `unknown command`) while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `25 passed, 0 failed` (1 build + 1 `persist_disk` + 23 boot); `python tools/build_os.py --check-golden` reports `26 passed, 0 failed` including `stdin_consumers` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.

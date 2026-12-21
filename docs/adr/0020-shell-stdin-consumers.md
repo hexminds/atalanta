@@ -1,8 +1,8 @@
 ---
 title: Shell stdin consumers: `wc`, `head` and `tail`
 adr_id: ADR-0020
-version: 0.1
-status: Proposed
+version: 0.2
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
 deciders: funnyddq
@@ -50,7 +50,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision:
 
 - Add `FR-21` (recorded `Not started` in [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) during planning) and move it to `Implemented` when the batch lands.
-- Update [`../high-level-design.md`](../high-level-design.md) §1/§6/§21 (a new stdin-consumer section), [`../glossary.md`](../glossary.md) (update the `pipe`/`stdin` definitions and add `wc`/`head`/`tail`), [`../testing.md`](../testing.md) §3 (a new `stdin_consumers` boot check), [`../plan/roadmap.md`](../plan/roadmap.md) (P14), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../high-level-design.md`](../high-level-design.md) §1/§6/§22 (a new stdin-consumer section), [`../glossary.md`](../glossary.md) (update the `pipe`/`stdin` definitions and add `wc`/`head`/`tail`), [`../testing.md`](../testing.md) §3 (a new `stdin_consumers` boot check), [`../plan/roadmap.md`](../plan/roadmap.md) (P14), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
 - Regenerate `tools/golden-images.sha256` (floppy only) and the derived `.ai` indexes / `context-map.md`; keep INV-05 (no new runtime or script dependency).
 
 ## 4. Alternatives considered

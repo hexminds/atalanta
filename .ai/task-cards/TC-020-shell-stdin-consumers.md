@@ -2,7 +2,7 @@
 card_id: TC-020
 title: Shell stdin consumers: `wc`, `head` and `tail`
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-21
 related_adr: [ADR-0020]
@@ -17,8 +17,8 @@ The shell gains three stdin consumers `wc`, `head` and `tail` that each read eit
 
 ## Basis
 
-- Decision: [`docs/adr/0020-shell-stdin-consumers.md`](../../docs/adr/0020-shell-stdin-consumers.md) (Proposed, L2)
-- Specification clauses: `docs/high-level-design.md` §1/§6/§21 (shell pipeline duty and the stdin-consumer model); ADR-0008 (capture buffer), ADR-0010/0013/0015/0016 (the `>`/`>>` redirection and the file cluster-chain walk), ADR-0018/0019 (the `|` pipeline and the `g_stdin_buf` hand-off this extends)
+- Decision: [`docs/adr/0020-shell-stdin-consumers.md`](../../docs/adr/0020-shell-stdin-consumers.md) (Accepted, L2)
+- Specification clauses: `docs/high-level-design.md` §1/§6/§22 (shell pipeline duty and the stdin-consumer model); ADR-0008 (capture buffer), ADR-0010/0013/0015/0016 (the `>`/`>>` redirection and the file cluster-chain walk), ADR-0018/0019 (the `|` pipeline and the `g_stdin_buf` hand-off this extends)
 - Requirement: `FR-21` in [`docs/requirements.md`](../../docs/requirements.md) (`Not started` during planning, then `Implemented`)
 - Upstream plan: [`docs/plan/roadmap.md`](../../docs/plan/roadmap.md) P14 (shell stdin consumers `wc`/`head`/`tail`)
 - Invariants: INV-02 (generated artifacts named "generator + check script"; only source changes), INV-05 (Python 3 standard library only), INV-08 (the floppy hash moves with the kernel bytes; the root image and its hash are unchanged)
@@ -33,7 +33,7 @@ L2. The change adds three new shell commands (each with a file and a piped-stdin
    - `kernel/kernel.mtm`: add `cmd_wc`, `cmd_head` and `cmd_tail` and dispatch them from the shell command table. Each parses an optional path: with a path, walk the FAT32 cluster chain (the same read as `cmd_cat`, up to 16384 bytes) — `wc`/`head` stream cluster by cluster, `tail` buffers into `g_stdin_buf` (reused as the read buffer when a path is present); with no path and `g_stdin_active != 0`, read `g_stdin_buf[0..g_stdin_len)`; with no path and no piped stdin, print `<cmd>: missing input`; a missing or non-regular path prints `<cmd>: file not found`. `wc` prints `<lines> <words> <bytes>\n` (decimal, single spaces) where a line is a `\n` (10), a word is a maximal run of non-whitespace (space/tab/newline) and the byte count is the input length; `head` prints the first 10 lines verbatim; `tail` prints the last 10 lines verbatim. Add one decimal formatter (`u32`/`u64` -> decimal string) used by `wc`. `kputc`, `g_capture_buf`, `g_stdin_buf`, `cmd_cat` and the `>`/`>>` write path are unchanged.
    - `tools/build_os.py`: add a new `stdin_consumers` check (Boot 11) — `wc /HELLO.TXT` prints `1 3 22`; `wc /BIG.TXT` prints `0 1 5000`; `head /HELLO.TXT` and `tail /HELLO.TXT` print `Hello Atalanta FAT32!`; `echo hello world | wc` prints `1 2 12`; `echo hello | head` and `echo hello | tail` print `hello`; `ls / | wc` prints `3 3 35`; `wc`/`head`/`tail` with no input print `<cmd>: missing input`; `wc /MISSING.TXT` prints `wc: file not found`. The existing checks stay unchanged.
    - `tools/golden-images.sha256`: regenerate the floppy hash only; the root hash is unchanged (no new fixture).
-   - `docs/high-level-design.md` §1/§6/§21, `docs/testing.md` §3, `docs/glossary.md` (`wc`/`head`/`tail`; update `pipe`/`stdin`), `docs/plan/roadmap.md` (P14), `docs/development-status.md`, `docs/development-log.md`, `docs/context-map.md` (regenerated).
+   - `docs/high-level-design.md` §1/§6/§22, `docs/testing.md` §3, `docs/glossary.md` (`wc`/`head`/`tail`; update `pipe`/`stdin`), `docs/plan/roadmap.md` (P14), `docs/development-status.md`, `docs/development-log.md`, `docs/context-map.md` (regenerated).
    - `docs/requirements.md` (`FR-21` -> `Implemented`), `docs/traceability.md` (`FR-21` -> `Implemented`), `docs/adr/0020-shell-stdin-consumers.md` (-> `Accepted`), `docs/adr/README.md` (index row status).
    - `.ai/task-cards/TC-020-shell-stdin-consumers.md`, `.ai/task-cards/INDEX.md` (regenerated), `.ai/sessions/SESSION-*.md`, `.ai/sessions/INDEX.md` (regenerated).
 
@@ -69,22 +69,25 @@ L2. The change adds three new shell commands (each with a file and a piped-stdin
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (`FR-21` -> `Implemented`), docs/traceability.md (`FR-21` -> `Implemented`)
-- [ ] docs/high-level-design.md (§1/§6/§21), docs/testing.md §3, docs/glossary.md (`wc`/`head`/`tail`, `pipe`/`stdin`), docs/plan/roadmap.md (P14)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0020-shell-stdin-consumers.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (`FR-21` -> `Implemented`), docs/traceability.md (`FR-21` -> `Implemented`)
+- [x] docs/high-level-design.md (§1/§6/§22), docs/testing.md §3, docs/glossary.md (`wc`/`head`/`tail`, `pipe`/`stdin`), docs/plan/roadmap.md (P14)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0020-shell-stdin-consumers.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
 ## Actual Changes / Deviations
 
-None yet — planning; implementation deviations will be recorded after the batch.
+- The three commands were implemented as designed: `cmd_wc`/`cmd_head`/`cmd_tail` plus one decimal formatter; `wc`/`head` stream the cluster chain, `tail` buffers the whole ≤ 16384-byte input into the reused `g_stdin_buf` (no piped stdin is consumed when a path is present), and all three emit through `kputc`, so they compose with `|` and `>`/`>>` for free; the `>`/`>>` path and its messages are untouched.
+- `docs/high-level-design.md` gained a new §22 for ADR-0020 rather than reusing §21, so the §1/§6 references in this card, `docs/adr/0020-shell-stdin-consumers.md` and `docs/traceability.md` point to §22.
+- `docs/glossary.md` `wc`/`head`/`tail`/`pipe`/`stdin` entries were already added during the P14 planning batch, so no further change was needed here.
+- The `stdin_consumers` check added a new Boot 11 round, so the default pass count grows from `24` to `25` and the `--check-golden` count from `25` to `26`.

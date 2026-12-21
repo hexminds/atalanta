@@ -47,11 +47,11 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P14 planned — shell stdin consumers `wc`/`head`/`tail` (TC-020 / ADR-0020)` | 16 | 8.8 |
-| `## Status highlights` | 44 | 2.7 |
-| `## Next steps (recommended order)` | 53 | 0.6 |
+| `## Current phase: P14 complete — shell stdin consumers `wc`/`head`/`tail` (TC-020 / ADR-0020)` | 16 | 9.4 |
+| `## Status highlights` | 45 | 2.7 |
+| `## Next steps (recommended order)` | 54 | 0.4 |
 | `## Open items and known issues` | 60 | 1.7 |
-| `## Key numbers (measured 2026-12-21)` | 70 | 0.7 |
+| `## Key numbers (measured 2026-12-21)` | 70 | 0.6 |
 | `## Document map and maintenance` | 82 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 51 | 0.3 |
 | `## 4. Rules` | 59 | 0.4 |
 
-### `docs/high-level-design.md` — 27 KB / 223 lines
+### `docs/high-level-design.md` — 28 KB / 233 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -101,19 +101,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 19. Decided by ADR-0017` | 192 | 2.0 |
 | `## 20. Decided by ADR-0018` | 204 | 1.4 |
 | `## 21. Decided by ADR-0019` | 214 | 1.4 |
+| `## 22. Decided by ADR-0020` | 224 | 1.2 |
 
-### `docs/testing.md` — 10 KB / 85 lines
+### `docs/testing.md` — 11 KB / 86 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 6.5 |
-| `## 4. External dependencies` | 63 | 0.3 |
-| `## 5. Golden policy` | 67 | 0.4 |
-| `## 6. Test data` | 71 | 0.1 |
-| `## 7. Forbidden practices` | 75 | 0.2 |
-| `## 8. Reporting` | 82 | 0.2 |
+| `## 3. Tests` | 47 | 7.1 |
+| `## 4. External dependencies` | 64 | 0.3 |
+| `## 5. Golden policy` | 68 | 0.4 |
+| `## 6. Test data` | 72 | 0.1 |
+| `## 7. Forbidden practices` | 76 | 0.2 |
+| `## 8. Reporting` | 83 | 0.2 |
 
 ### `docs/operations.md` — 5 KB / 81 lines
 
@@ -183,7 +184,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 11. Phase P11 — FAT32 long file names (done)` | 130 | 1.4 |
 | `## 12. Phase P12 — Shell `\|` pipeline (done)` | 140 | 1.2 |
 | `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (done)` | 150 | 1.5 |
-| `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (planned)` | 160 | 1.4 |
+| `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (done)` | 160 | 1.5 |
 | `## 15. Sequencing rules` | 170 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
