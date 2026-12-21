@@ -2651,8 +2651,8 @@ unsafe function vfs_split_path(path: pointer(u8), n: i32, out11: pointer(u8)): u
 // links a directory entry into `parent`.
 unsafe function fat32_mkdir(parent: u32, name11: pointer(u8)): i32 {
     g_lfn_units = 0;
-    if (lfn_needs_long() != 0) {
-        lfn_utf8_to_utf16();
+    let needs_lfn: i32 = lfn_needs_long();
+    if (needs_lfn != 0) {
         lfn_generate_alias(parent);
         let m: i32 = 0;
         while (m < 11) {
@@ -2700,6 +2700,11 @@ unsafe function fat32_mkdir(parent: u32, name11: pointer(u8)): i32 {
     dereference(p + 0) = cast(u8, 46);
     dereference(p + 1) = cast(u8, 46);
     fat32_write_dir_entry(lba, 32, p, parent, cast(u32, 0), cast(u8, 0x10));
+
+    g_lfn_units = 0;
+    if (needs_lfn != 0) {
+        lfn_utf8_to_utf16();
+    }
 
     // Link into the parent directory.
     let total: i32 = 1;

@@ -753,6 +753,12 @@ def main() -> int:
             (b"rm /BIG.TXT\n", "rm ok", 3.0),
             (b"cat /BIG.TXT\n", "cat: file not found", 3.0),
             (b"ls /SUB\n", "INSIDE.TXT", 3.0),
+            (b"mkdir /hello\n", "mkdir ok", 3.0),
+            (b"echo ok > /hello/ok.txt\n", "write ok", 3.0),
+            (b"cat /hello/ok.txt\n", "ok\n", 3.0),
+            (b"cd /hello\n", "matum> ", 3.0),
+            (b"ls\n", "ok.txt", 3.0),
+            (b"cd ..\n", "matum> ", 3.0),
             (b"rm /MISSING.TXT\n", "rm: no such file", 3.0),
             (b"echo reuse-after-delete > /REUSED.TXT\n", "write ok", 3.0),
             (b"cat /REUSED.TXT\n", "reuse-after-delete\n", 3.0),
@@ -820,6 +826,7 @@ def main() -> int:
             and serial_fat.count("hi\n") >= 2
             and "rmdir ok" in serial_fat
             and "rmdir: not empty" in serial_fat
+            and "ls\nok.txt\n" in serial_fat
         )
         check("fat32_subdir", fat_subdir_ok,
               f"serial_tail={serial_fat[-600:]!r}")
