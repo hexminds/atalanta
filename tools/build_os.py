@@ -995,8 +995,13 @@ def main() -> int:
         # the cwd-aware prompt / pwd / exit commands (ADR-0022 / FR-23).
         os_vars = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_vars.img")
         serial_vars, _, _ = boot_and_drive(tmp, os_vars, root_img, [
-            (b"$x = hello\n", "root@hermes: /home/root #", 3.0),
+            (b"$x = \"hello\"\n", "root@hermes: /home/root #", 3.0),
             (b"echo $x\n", "hello\n", 3.0),
+            (b"$n = 42\n", "root@hermes: /home/root #", 3.0),
+            (b"echo $n\n", "42\n", 3.0),
+            (b"$e = \"\"\n", "root@hermes: /home/root #", 3.0),
+            (b"$bad = OK\n", "set: expected quoted value", 3.0),
+            (b"$u = \"oops\n", "set: expected quoted value", 3.0),
             (b"$PWD = x\n", "set: read-only", 3.0),
             (b"echo $PWD\n", "root@hermes: /home/root #", 3.0),
             (b"pwd\n", "root@hermes: /home/root #", 3.0),
@@ -1015,6 +1020,8 @@ def main() -> int:
         ])
         check("shell_vars",
               "hello\n" in serial_vars
+              and "echo $n\n42\n" in serial_vars
+              and serial_vars.count("set: expected quoted value") == 2
               and serial_vars.count("set: read-only") == 2
               and "Matum x64 OS\n" in serial_vars
               and "x64\n" in serial_vars
@@ -1031,8 +1038,8 @@ def main() -> int:
 
         # Boot 14: the 17th distinct variable name fills the 16-slot table and
         # prints "var: table full" (ADR-0022 / FR-23).
-        var_assigns = [(f"$v{i} = x\n".encode(), "root@hermes: /home/root #", 3.0) for i in range(16)]
-        var_assigns.append((b"$v16 = x\n", "var: table full", 3.0))
+        var_assigns = [(f"$v{i} = \"x\"\n".encode(), "root@hermes: /home/root #", 3.0) for i in range(16)]
+        var_assigns.append((b"$v16 = \"x\"\n", "var: table full", 3.0))
         os_tbl = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_tbl.img")
         serial_tbl, _, _ = boot_and_drive(tmp, os_tbl, root_img, var_assigns)
         check("shell_var_table_full",

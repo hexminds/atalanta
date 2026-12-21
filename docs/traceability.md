@@ -1,10 +1,10 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.30
+version: 0.31
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 category: quality
 source_of_truth: true
 ---
@@ -37,7 +37,7 @@ source_of_truth: true
 | FR-20 | [`high-level-design.md`](high-level-design.md) §1, §6, §21 (chained pipeline and `|` + `>`/`>>` composition) | ADR-0019 | `kernel/kernel.mtm` (`shell_exec` multi-segment `|` parsing, `g_stdin_buf` hand-off, `cmd_cat` stdin echo), `tools/build_os.py` (Boot 10) | Boot smoke test (`shell_pipeline`) | Implemented |
 | FR-21 | [`high-level-design.md`](high-level-design.md) §1, §6, §22 (shell stdin consumers and the stdin-consumer model) | ADR-0020 | `kernel/kernel.mtm` (`cmd_wc`, `cmd_head`, `cmd_tail`, decimal formatter), `tools/build_os.py` (Boot 11) | Boot smoke test (`stdin_consumers`) | Implemented |
 | FR-22 | [`high-level-design.md`](high-level-design.md) §1, §6, §23 (shell pipeline completion and the streaming stdin source) | ADR-0021 | `kernel/kernel.mtm` (`shell_exec` non-final redirection, `stdin_getc()` streaming source, `cmd_cat`/`cmd_wc`/`cmd_head`/`cmd_tail` refactor), `tools/build_os.py` (Boot 12) | Boot smoke test (`pipeline_redirect`) | Implemented |
-| FR-23 | [`high-level-design.md`](high-level-design.md) §1, §6, §24 (shell variables, `$env:` namespace, prompt, `pwd`/`exit`) | ADR-0022 | `kernel/kernel.mtm` (`shell_preprocess`, `cwd_apply`, `env_lookup`, `var_find`/`shell_assign`/`shell_expand`, `g_cwd_path`, `g_cmd2`, `g_var_*`, `pwd`/`exit` commands), `tools/build_os.py` (Boot 13/14) | Boot smoke test (`shell_vars`, `shell_var_table_full`) | Implemented |
+| FR-23 | [`high-level-design.md`](high-level-design.md) §1, §6, §24 (shell variables, `$env:` namespace, prompt, `pwd`/`exit`) | ADR-0022, ADR-0025 | `kernel/kernel.mtm` (`shell_preprocess`, `cwd_apply`, `env_lookup`, `var_find`/`shell_assign`/`shell_expand`, `g_cwd_path`, `g_cmd2`, `g_var_*`, `pwd`/`exit` commands), `tools/build_os.py` (Boot 13/14) | Boot smoke test (`shell_vars`, `shell_var_table_full`) | Implemented |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |

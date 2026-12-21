@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.31
+version: 0.32
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 category: overview
 source_of_truth: true
 ---
@@ -422,3 +422,14 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 
 **Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `29 passed, 0 failed` (1 build + 1 `persist_disk` + 27 boot, including `shell_relative_cd_no_double_slash`); `python tools/build_os.py --check-golden` reports `30 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. The pre-seeded `/etc/ok.txt` reads back `ok` out of the box. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.
 
+## 2026-12-22 — Shell variable assignment requires double-quoted strings (ADR-0025 / TC-025)
+
+**Scope**: amend ADR-0022 Decision 2 point 1 so a user-variable assignment value is either a double-quoted string (`$a = "OK"`, empty allowed, no escapes) or a bare non-empty decimal literal (`$a = 1`); any other right-hand side prints `set: expected quoted value` and does not assign. The `$PWD`/`$env:` read-only checks, `$name` expansion, the prompt, `pwd`/`exit` and the fixed 16-slot table are unchanged.
+
+- `kernel/kernel.mtm`: `shell_assign` replaces the "value = rest of line" step with a right-hand-side classifier — a leading `"` scans for the next `"` (value = the bytes in between, empty allowed, trailing spaces only), a non-quote run must be non-empty ASCII decimal digits (numeric literal), and anything else prints `set: expected quoted value`; the `$PWD`/`$env:` read-only checks still run first, and the existing `var_find`/table-store path is unchanged.
+- `tools/build_os.py`: Boot 13 `shell_vars` moves `$x = hello` -> `$x = "hello"`, adds `$n = 42` (echo `42`) and `$e = ""` (silent), and adds the negatives `$bad = OK` / `$u = "oops` (each `set: expected quoted value`, asserted count 2); Boot 14 `shell_var_table_full` moves `$v{i} = x` -> `$v{i} = "x"` and `$v16 = x` -> `$v16 = "x"`.
+- `tools/golden-images.sha256`: floppy hash regenerated to `df976451…ccc2b7` (the root hash is unchanged; no new fixture) — the floppy hash moves with the kernel bytes from the new parser (INV-08).
+- Added `docs/adr/0025-shell-assignment-quoted-strings.md` (`Accepted`) and the amendment note at the top of `docs/adr/0022-shell-variables-hermes-prompt.md`; registered ADR-0025 in `docs/adr/README.md`; amended FR-23's description and acceptance markers (quoted/numeric values, `set: expected quoted value`) in `docs/requirements.md` and the decision column in `docs/traceability.md`; updated `docs/high-level-design.md` §24, `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md`, `docs/plan/roadmap.md` (P16) and `docs/development-status.md`; and added this entry.
+- `.ai/task-cards/TC-025-shell-assignment-quoted-strings.md` (`Done`), `.ai/sessions/SESSION-20261222-01.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
+
+**Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `29 passed, 0 failed` (1 build + 1 `persist_disk` + 27 boot, including `shell_vars` and `shell_var_table_full`); `python tools/build_os.py --check-golden` reports `30 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.

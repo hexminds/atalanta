@@ -1,10 +1,10 @@
 ---
 title: Shell variables, environment variables, pwd/exit, and the Hermes PowerShell-style prompt
 adr_id: ADR-0022
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-21
+last_reviewed: 2026-12-22
 deciders: funnyddq
 date: 2026-12-21
 category: adr
@@ -16,6 +16,8 @@ source_of_truth: false
 > **Amended by [ADR-0023](0023-prompt-root-user.md)**: the prompt marker changed from `Hermes ` + path + `> ` to `root ` + path + `> ` (`root /> ` at root). The shell name, `$env:SHELL` (`Hermes`) and the OS banner are unchanged.
 >
 > **Amended by [ADR-0024](0024-prompt-root-at-hermes-default-cwd.md)**: the prompt marker is now `root@hermes: ` + path + ` #` (`root@hermes: /home/root #` at the default working directory) and the default working directory is `/home/root`, not `/`. The shell name, `$env:SHELL` (`Hermes`) and the OS banner are unchanged.
+>
+> **Amended by [ADR-0025](0025-shell-assignment-quoted-strings.md)**: assignment values now have two legal forms — a double-quoted string (`$a = "OK"`, empty allowed, no escapes) or a bare non-empty decimal literal (`$a = 1`); anything else prints `set: expected quoted value` and does not assign. The `$PWD`/`$env:` read-only behavior, expansion and the 16-slot table are unchanged.
 
 ## 1. Context
 
