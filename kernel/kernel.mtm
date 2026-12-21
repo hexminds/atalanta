@@ -3227,8 +3227,14 @@ unsafe function cwd_apply(path: pointer(u8), n: i32): void {
             continue;
         }
         if (len + 1 + comp_n >= 127) { break; }
-        g_cwd_path[len] = cast(u8, 47);
-        len = len + 1;
+        // Append "/component". Skip the separator when the path is already the
+        // bare root "/" (len == 1) so "/" + "etc" -> "/etc", not "//etc". A
+        // fresh absolute path starts at len == 0 and still needs its leading
+        // slash, so only len == 1 is special-cased.
+        if (len != 1) {
+            g_cwd_path[len] = cast(u8, 47);
+            len = len + 1;
+        }
         let k: i32 = 0;
         while (k < comp_n) {
             g_cwd_path[len] = dereference(path + i + k);

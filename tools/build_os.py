@@ -1039,6 +1039,33 @@ def main() -> int:
               "var: table full" in serial_tbl,
               f"serial={serial_tbl[:600]!r}")
 
+        # Boot 15: relative `cd` from the root must not produce a doubled
+        # leading slash. `cd etc` -> prompt "/etc", pwd -> "/etc" (not "//etc"),
+        # `cd ..` pops to "/" and a second `..` stays clamped at "/". A relative
+        # write into the cwd plus an absolute read confirms the round-trip.
+        os_cd = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_cd.img")
+        serial_cd, _, _ = boot_and_drive(tmp, os_cd, root_img, [
+            (b"mkdir /etc\n", "mkdir ok", 3.0),
+            (b"cd etc\n", "Hermes /etc> ", 3.0),
+            (b"pwd\n", "/etc\n", 3.0),
+            (b"cd ..\n", "Hermes /> ", 3.0),
+            (b"cd ..\n", "Hermes /> ", 3.0),
+            (b"cd /etc\n", "Hermes /etc> ", 3.0),
+            (b"echo hi > ok.txt\n", "write ok", 3.0),
+            (b"cat /etc/ok.txt\n", "hi\n\n", 6.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("shell_relative_cd_no_double_slash",
+              "cd etc\nHermes /etc> " in serial_cd
+              and "pwd\n/etc\n" in serial_cd
+              and "//etc" not in serial_cd
+              and "cd ..\nHermes /> " in serial_cd
+              and serial_cd.count("Hermes /> ") >= 3
+              and "write ok" in serial_cd
+              and "hi\n\n" in serial_cd
+              and "System halted." in serial_cd,
+              f"serial={serial_cd[:600]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 
