@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.27
+version: 0.28
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -177,7 +177,17 @@ P15.1 is implemented per ADR-0021 (TC-021) and covers the two items left on ADR-
 
 Exit criteria for P15: FR-22, the design documents, ADR-0021, the `pipeline_redirect` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 16. Sequencing rules
+## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)
+
+P16.1 is implemented per ADR-0022 (TC-022): the shell is renamed **Hermes** with a PowerShell-style prompt carrying the working directory (`Hermes /> ` at root), PowerShell-style shell variables (`$name = value`, `$PWD`, a fixed 16-entry user table, read-only `$PWD`/`$env:`), a read-only three-entry `$env:` namespace (`OS`/`ARCH`/`SHELL`), and `pwd`/`exit` commands. Out of P16 scope and still deferred: a mutable environment, variable inheritance, and `$env:PATH`/`$env:HOME`-style entries stay non-goals by design.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P16.1 | Hermes prompt, PowerShell-style shell variables, a read-only `$env:` namespace and `pwd`/`exit` (TC-022 / ADR-0022) — `shell_preprocess()` expands `$name`/`$env:NAME` before dispatch; `$name = value` stores a user variable (silent), `$PWD`/`$env:*` are read-only (`set: read-only`), an undefined variable prints `var: not found` and runs nothing, a 17th distinct variable prints `var: table full`; `cwd_apply()` keeps `g_cwd_path` in sync with `cd` | L2 | The boot smoke test assigns `$x = hello` (silent), echoes `$x` (`hello`), rejects `$PWD = x` (`set: read-only`), echoes `$PWD` (`/`), runs `pwd` (`/`), echoes `$env:OS`/`$env:ARCH`/`$env:SHELL` (`Matum x64 OS`/`x64`/`Hermes`), rejects `$env:OS = x` (`set: read-only`), prints `var: not found` for `echo $env:NOPE` and `echo $nope`, then `mkdir /SUB`, `cd /SUB` (prompt `Hermes /SUB> `), `pwd`/`echo $PWD` (`/SUB`), `cd ..` (prompt `Hermes /> `) and `exit` (`System halted.`); a 17th distinct variable prints `var: table full` (the `shell_vars`/`shell_var_table_full` checks) |
+
+Exit criteria for P16: FR-23, the design documents, ADR-0022, the `shell_vars`/`shell_var_table_full` checks and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 17. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

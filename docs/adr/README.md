@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.31
+version: 0.32
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -59,6 +59,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0019](0019-shell-chained-pipeline.md) | Shell chained `|` pipeline with `>`/`>>` composition | Accepted |
 | [ADR-0020](0020-shell-stdin-consumers.md) | Shell stdin consumers: `wc`, `head` and `tail` | Accepted |
 | [ADR-0021](0021-shell-pipeline-completion.md) | Shell pipeline completion: non-final `>`/`>>` redirection and a streaming stdin abstraction | Accepted |
+| [ADR-0022](0022-shell-variables-hermes-prompt.md) | Shell variables, environment variables, pwd/exit, and the Hermes PowerShell-style prompt | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

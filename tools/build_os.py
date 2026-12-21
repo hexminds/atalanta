@@ -355,7 +355,7 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
         print(f"  [boot] could not connect to COM1 (proc_exit={proc.poll()}) log={log_tail!r}")
     else:
         sock.settimeout(0.2)
-        booted = read_until("matum> ", 8.0)
+        booted = read_until("Hermes /> ", 8.0)
         if booted:
             for send, marker, timeout in steps:
                 sock.sendall(send)
@@ -367,7 +367,7 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
                     log_tail = lf.read()[-400:]
             except Exception:
                 log_tail = "<log-read-error>"
-            print(f"  [boot] no 'matum> ' prompt, log={log_tail!r}")
+            print(f"  [boot] no 'Hermes /> ' prompt, log={log_tail!r}")
 
     try:
         proc.kill()
@@ -741,9 +741,9 @@ def main() -> int:
             (b"mkdir /SUB\n", "mkdir ok", 3.0),
             (b"echo hi > /SUB/INSIDE.TXT\n", "write ok", 3.0),
             (b"cat /SUB/INSIDE.TXT\n", "hi\n", 5.0),
-            (b"cd /SUB\n", "matum> ", 3.0),
+            (b"cd /SUB\n", "Hermes /SUB> ", 3.0),
             (b"cat INSIDE.TXT\n", "hi\n", 5.0),
-            (b"cd ..\n", "matum> ", 3.0),
+            (b"cd ..\n", "Hermes /> ", 3.0),
             (b"mkdir /SUB/NEST\n", "mkdir ok", 3.0),
             (b"rmdir /SUB/NEST\n", "rmdir ok", 3.0),
             (b"rmdir /SUB\n", "rmdir: not empty", 3.0),
@@ -756,9 +756,9 @@ def main() -> int:
             (b"mkdir /hello\n", "mkdir ok", 3.0),
             (b"echo ok > /hello/ok.txt\n", "write ok", 3.0),
             (b"cat /hello/ok.txt\n", "ok\n", 3.0),
-            (b"cd /hello\n", "matum> ", 3.0),
+            (b"cd /hello\n", "Hermes /hello> ", 3.0),
             (b"ls\n", "ok.txt", 3.0),
-            (b"cd ..\n", "matum> ", 3.0),
+            (b"cd ..\n", "Hermes /> ", 3.0),
             (b"rm /MISSING.TXT\n", "rm: no such file", 3.0),
             (b"echo reuse-after-delete > /REUSED.TXT\n", "write ok", 3.0),
             (b"cat /REUSED.TXT\n", "reuse-after-delete\n", 3.0),
@@ -854,7 +854,7 @@ def main() -> int:
             (b"bl\n", "OK", 3.0),
             (b"bc\n", "OK", 3.0),
             (b"si\n", "DEBUG stop=step", 3.0),
-            (b"c\n", "matum> ", 3.0),
+            (b"c\n", "Hermes /> ", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("interactive_debugger",
@@ -990,6 +990,54 @@ def main() -> int:
               and "pipeline: unsupported" not in serial_pr
               and "pipeline: missing command" in serial_pr,
               f"serial={serial_pr[:500]!r}")
+
+        # Boot 13: Hermes shell variables, the read-only $env: namespace, and
+        # the cwd-aware prompt / pwd / exit commands (ADR-0022 / FR-23).
+        os_vars = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_vars.img")
+        serial_vars, _, _ = boot_and_drive(tmp, os_vars, root_img, [
+            (b"$x = hello\n", "Hermes /> ", 3.0),
+            (b"echo $x\n", "hello\n", 3.0),
+            (b"$PWD = x\n", "set: read-only", 3.0),
+            (b"echo $PWD\n", "Hermes /> ", 3.0),
+            (b"pwd\n", "Hermes /> ", 3.0),
+            (b"echo $env:OS\n", "Matum x64 OS\n", 3.0),
+            (b"echo $env:ARCH\n", "x64\n", 3.0),
+            (b"echo $env:SHELL\n", "Hermes\n", 3.0),
+            (b"$env:OS = x\n", "set: read-only", 3.0),
+            (b"echo $env:NOPE\n", "var: not found", 3.0),
+            (b"echo $nope\n", "var: not found", 3.0),
+            (b"mkdir /SUB\n", "mkdir ok", 3.0),
+            (b"cd /SUB\n", "Hermes /SUB> ", 3.0),
+            (b"pwd\n", "Hermes /SUB> ", 3.0),
+            (b"echo $PWD\n", "Hermes /SUB> ", 3.0),
+            (b"cd ..\n", "Hermes /> ", 3.0),
+            (b"exit\n", "System halted.", 3.0),
+        ])
+        check("shell_vars",
+              "hello\n" in serial_vars
+              and serial_vars.count("set: read-only") == 2
+              and "Matum x64 OS\n" in serial_vars
+              and "x64\n" in serial_vars
+              and "Hermes\n" in serial_vars
+              and serial_vars.count("var: not found") == 2
+              and "echo $PWD\n/\n" in serial_vars
+              and "pwd\n/\n" in serial_vars
+              and "Hermes /SUB> " in serial_vars
+              and "pwd\n/SUB\n" in serial_vars
+              and "echo $PWD\n/SUB\n" in serial_vars
+              and "cd ..\nHermes /> " in serial_vars
+              and "System halted." in serial_vars,
+              f"serial={serial_vars[:600]!r}")
+
+        # Boot 14: the 17th distinct variable name fills the 16-slot table and
+        # prints "var: table full" (ADR-0022 / FR-23).
+        var_assigns = [(f"$v{i} = x\n".encode(), "Hermes /> ", 3.0) for i in range(16)]
+        var_assigns.append((b"$v16 = x\n", "var: table full", 3.0))
+        os_tbl = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_tbl.img")
+        serial_tbl, _, _ = boot_and_drive(tmp, os_tbl, root_img, var_assigns)
+        check("shell_var_table_full",
+              "var: table full" in serial_tbl,
+              f"serial={serial_tbl[:600]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

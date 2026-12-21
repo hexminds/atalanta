@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.28
+version: 0.29
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -384,3 +384,14 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - Moved `FR-22` to `Implemented`, `ADR-0021` to `Accepted` and `TC-021` to `Done`; added `docs/high-level-design.md` §23; updated `docs/adr/README.md`, `docs/testing.md`, `docs/plan/roadmap.md` (P15 `done`), `docs/requirements.md`, `docs/traceability.md`, `docs/development-status.md` and this log.
 
 **Verification**: TDD red phase — the new `pipeline_redirect` check against the pre-kernel-change build fails while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `26 passed, 0 failed` (1 build + 1 `persist_disk` + 24 boot); `python tools/build_os.py --check-golden` reports `27 passed, 0 failed` including `pipeline_redirect` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.
+
+## 2026-12-21 — P16 implementation: Hermes shell variables, `$env:` and prompt (ADR-0022 / TC-022)
+
+**Scope**: implement P16 — rename the shell to Hermes with a PowerShell-style prompt carrying the working directory, add PowerShell-style shell variables (`$name = value`, `$PWD`) and a read-only `$env:` namespace, and add `pwd`/`exit` commands (ADR-0022 §2). After the owner accepted ADR-0022 and confirmed TC-022, the shell now prints `Hermes /> ` at root and `Hermes /SUB> ` after `cd /SUB`, expands `$name`/`$env:NAME` before dispatch, and resolves `$env:OS`/`$env:ARCH`/`$env:SHELL` from the kernel's own boot identity.
+
+- `kernel/kernel.mtm`: added the expansion buffer `g_cmd2: u8[128]` and the globals `g_cwd_path: u8[128]`/`g_var_count: i32`/`g_var_name: u8[256]` (16 × 16)/`g_var_value: u8[1024]` (16 × 64). `fat32_mount` initializes `g_cwd_path` to `/` and `cmd_cd` calls `cwd_apply()` after a successful cluster change. Added `shell_is_name_start`/`shell_is_name_byte`, `cwd_apply` (absolute reset, skip `.`/empty, pop on `..`, append a component), `env_lookup` (returns the static string for `OS`/`ARCH`/`SHELL`, else null), `var_find`, `shell_assign`, `shell_expand` and `shell_preprocess`. `shell_exec()` calls `shell_preprocess()` at the top: a `$name = value` assignment stores a user variable (silent), `$PWD`/`$env:*` are read-only (`set: read-only`), a 17th distinct variable prints `var: table full`, an undefined variable or unknown `$env:` name prints `var: not found` and the line is not executed, and a lone `$` stays literal. Added the `pwd` (prints `g_cwd_path`) and `exit` (prints `System halted.` then halts) commands and listed `pwd exit` in `help`. Replaced the static `matum> ` prompt with `Hermes ` + `g_cwd_path` + `> `.
+- `tools/build_os.py`: replaced all seven `matum> ` prompt markers with the path-specific Hermes prompt, and added two checks — Boot 13 `shell_vars` (assignment/expansion/`$PWD`/`$env:OS`/`$env:ARCH`/`$env:SHELL`/`pwd`/read-only/undefined cases and the final `exit` halt assertion) and Boot 14 `shell_var_table_full` (a 17th distinct variable prints `var: table full`).
+- `tools/golden-images.sha256`: regenerated the floppy hash only (`24b0a68c…` -> `13d7fa7b…`); the root hash is unchanged (no new fixture).
+- Moved `FR-23` to `Implemented`, `ADR-0022` to `Accepted` and `TC-022` to `Done`; added `docs/high-level-design.md` §24; updated `docs/adr/README.md`, `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md` (`Hermes`/`prompt`/`shell variable`/`environment variable`), `docs/plan/roadmap.md` (P16 `done`), `docs/requirements.md`, `docs/traceability.md`, `docs/development-status.md` and this log.
+
+**Verification**: TDD red phase — the new `shell_vars`/`shell_var_table_full` checks against the pre-kernel-change build fail (the old `matum> ` prompt appears and `pwd`/`exit`/`$x = hello`/`echo $x`/`echo $env:OS` report `Unknown command`) while the existing checks fail on the prompt marker, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `28 passed, 0 failed` (1 build + 1 `persist_disk` + 26 boot); `python tools/build_os.py --check-golden` reports `29 passed, 0 failed` including `shell_vars`, `shell_var_table_full` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.

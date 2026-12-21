@@ -31,6 +31,8 @@ let g_kbd_shift: i32 = 0;
 
 let g_cmd: u8[128];
 let g_cmd_len: i32 = 0;
+// Second command buffer used by shell_preprocess to expand variables (ADR-0022).
+let g_cmd2: u8[128];
 let g_boot_info: pointer(byte) = null;
 
 // ---- Physical Memory Manager (PMM) globals ----
@@ -100,6 +102,16 @@ let g_cwd_cluster: u32 = 0;
 // Path resolution status (ADR-0016): 0 ok, 1 missing component, 2 component
 // not a directory, 3 no final component (bare "/" or trailing slashes only).
 let g_path_status: i32 = 0;
+
+// ---- Shell variables and working-directory path (ADR-0022 / FR-23) ----
+// g_cwd_path mirrors g_cwd_cluster as a "/"-prefixed string; `cd` is the only
+// mutator, so the two always agree. g_cwd_path[0] is "/" at the root.
+let g_cwd_path: u8[128];
+// Fixed parallel-array variable table: up to 16 names (16 bytes each, incl.
+// NUL) and 16 values (64 bytes each, incl. NUL). g_var_count indexes both.
+let g_var_count: i32 = 0;
+let g_var_name: u8[256];
+let g_var_value: u8[1024];
 
 // ---- Shell output capture (ADR-0008 / FR-10, ADR-0015 / P9) ----
 // When g_capture is 1, kputc accumulates bytes here instead of the console.
@@ -1442,6 +1454,8 @@ unsafe function fat32_mount(): void {
     g_fat32_sectors_per_fat = read_u32_le(buf, 36);
     g_fat32_root_cluster = read_u32_le(buf, 44);
     g_cwd_cluster = g_fat32_root_cluster;
+    g_cwd_path[0] = cast(u8, 47);
+    g_cwd_path[1] = cast(u8, 0);
     g_fat32_first_data_sector = g_fat32_reserved_sectors + g_fat32_num_fats * g_fat32_sectors_per_fat;
     if (g_fat32_root_cluster < cast(u32, 2)) {
         panic_storage(cast(u64, 0x81), "FAT32 bad root cluster");
@@ -3057,6 +3071,7 @@ unsafe function cmd_cd(): void {
         return;
     }
     g_cwd_cluster = clu;
+    cwd_apply(cast(pointer(u8), address(g_cmd[0])) + start, n);
 }
 
 unsafe function cmd_rmdir(): void {
@@ -3162,7 +3177,278 @@ unsafe function cmd_mem(): void {
     kputs(" KiB\n");
 }
 
+// ---- Shell variables and environment variables (ADR-0022 / FR-23) ----
+// Name grammar: [A-Za-z_][A-Za-z0-9_]* for both shell variables ($name)
+// and environment variables ($env:NAME).
+unsafe function shell_is_name_start(c: u8): i32 {
+    if ((c >= cast(u8, 65) && c <= cast(u8, 90)) || (c >= cast(u8, 97) && c <= cast(u8, 122)) || c == cast(u8, 95)) {
+        return 1;
+    }
+    return 0;
+}
+
+unsafe function shell_is_name_byte(c: u8): i32 {
+    if (shell_is_name_start(c) != 0) { return 1; }
+    if (c >= cast(u8, 48) && c <= cast(u8, 57)) { return 1; }
+    return 0;
+}
+
+// Maintain g_cwd_path so it mirrors g_cwd_cluster. Components are normalized
+// with the same semantics as vfs_walk_dir: an absolute path resets to the
+// root, "." and empty components are skipped, ".." pops the last component
+// (clamped at the root), and any other component is appended. `cd` is the
+// only mutator, so the string and the resolved cluster always agree.
+unsafe function cwd_apply(path: pointer(u8), n: i32): void {
+    let len: i32 = 0;
+    let start: i32 = 0;
+    if (n > 0 && dereference(path + 0) == cast(u8, 47)) {
+        start = 1;
+        len = 0;
+    } else {
+        len = cast(i32, str_len_raw(cast(pointer(u8), address(g_cwd_path[0]))));
+    }
+    let i: i32 = start;
+    while (i < n) {
+        while (i < n && dereference(path + i) == cast(u8, 47)) { i = i + 1; }
+        if (i >= n) { break; }
+        let j: i32 = i;
+        while (j < n && dereference(path + j) != cast(u8, 47)) { j = j + 1; }
+        let comp_n: i32 = j - i;
+        if (comp_n == 1 && dereference(path + i) == cast(u8, 46)) {
+            i = j;
+            continue;
+        }
+        if (comp_n == 2 && dereference(path + i) == cast(u8, 46) && dereference(path + (i + 1)) == cast(u8, 46)) {
+            if (len > 1) {
+                len = len - 1;
+                while (len > 1 && g_cwd_path[len - 1] != cast(u8, 47)) { len = len - 1; }
+            }
+            i = j;
+            continue;
+        }
+        if (len + 1 + comp_n >= 127) { break; }
+        g_cwd_path[len] = cast(u8, 47);
+        len = len + 1;
+        let k: i32 = 0;
+        while (k < comp_n) {
+            g_cwd_path[len] = dereference(path + i + k);
+            len = len + 1;
+            k = k + 1;
+        }
+        i = j;
+    }
+    if (len == 0) {
+        g_cwd_path[0] = cast(u8, 47);
+        len = 1;
+    }
+    g_cwd_path[len] = cast(u8, 0);
+}
+
+// Resolve a read-only environment variable to its static string, or null.
+// The namespace is the kernel's own boot identity: OS, ARCH, SHELL.
+unsafe function env_lookup(name: pointer(u8), n: i32): pointer(u8) {
+    if (n == 2 && dereference(name + 0) == cast(u8, 79) && dereference(name + 1) == cast(u8, 83)) {
+        return "Matum x64 OS";
+    }
+    if (n == 4 && dereference(name + 0) == cast(u8, 65) && dereference(name + 1) == cast(u8, 82) && dereference(name + 2) == cast(u8, 67) && dereference(name + 3) == cast(u8, 72)) {
+        return "x64";
+    }
+    if (n == 5 && dereference(name + 0) == cast(u8, 83) && dereference(name + 1) == cast(u8, 72) && dereference(name + 2) == cast(u8, 69) && dereference(name + 3) == cast(u8, 76) && dereference(name + 4) == cast(u8, 76)) {
+        return "Hermes";
+    }
+    return null;
+}
+
+// Find a shell variable by name; returns its table index or -1. Names are
+// stored NUL-terminated in fixed 16-byte slots, so a match requires both the
+// byte prefix and a NUL immediately after it.
+unsafe function var_find(name: pointer(u8), n: i32): i32 {
+    if (n > 15) { return cast(i32, -1); }
+    let i: i32 = 0;
+    while (i < g_var_count) {
+        let k: i32 = 0;
+        let ok: i32 = 1;
+        while (k < n) {
+            if (g_var_name[i * 16 + k] != dereference(name + cast(i64, k))) {
+                ok = 0;
+                break;
+            }
+            k = k + 1;
+        }
+        if (ok != 0 && g_var_name[i * 16 + n] == cast(u8, 0)) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return cast(i32, -1);
+}
+
+// Handle a line whose first non-space byte is '$' (an assignment). On success
+// the variable is set silently; $PWD and $env: are read-only; a 17th distinct
+// name prints "var: table full".
+unsafe function shell_assign(start: i32): void {
+    let i: i32 = start + 1;
+    if (i >= g_cmd_len || shell_is_name_start(g_cmd[i]) == 0) {
+        return;
+    }
+    let j: i32 = i;
+    while (j < g_cmd_len && shell_is_name_byte(g_cmd[j]) != 0) { j = j + 1; }
+    let name_n: i32 = j - i;
+    if (name_n == 3 && g_cmd[i] == cast(u8, 101) && g_cmd[i + 1] == cast(u8, 110) && g_cmd[i + 2] == cast(u8, 118) && j < g_cmd_len && g_cmd[j] == cast(u8, 58)) {
+        kputs("set: read-only\n");
+        return;
+    }
+    if (name_n == 3 && g_cmd[i] == cast(u8, 80) && g_cmd[i + 1] == cast(u8, 87) && g_cmd[i + 2] == cast(u8, 68)) {
+        kputs("set: read-only\n");
+        return;
+    }
+    let k: i32 = j;
+    while (k < g_cmd_len && g_cmd[k] == 32) { k = k + 1; }
+    if (k >= g_cmd_len || g_cmd[k] != 61) {
+        return;
+    }
+    let vstart: i32 = k + 1;
+    while (vstart < g_cmd_len && g_cmd[vstart] == 32) { vstart = vstart + 1; }
+    let vn: i32 = g_cmd_len - vstart;
+    let idx: i32 = var_find(cast(pointer(u8), address(g_cmd[0])) + i, name_n);
+    if (idx >= 0) {
+        let w: i32 = 0;
+        while (w < vn && w < 63) {
+            g_var_value[idx * 64 + w] = g_cmd[vstart + w];
+            w = w + 1;
+        }
+        g_var_value[idx * 64 + w] = cast(u8, 0);
+        return;
+    }
+    if (g_var_count >= 16) {
+        kputs("var: table full\n");
+        return;
+    }
+    let wn: i32 = 0;
+    while (wn < name_n && wn < 15) {
+        g_var_name[g_var_count * 16 + wn] = g_cmd[i + wn];
+        wn = wn + 1;
+    }
+    g_var_name[g_var_count * 16 + wn] = cast(u8, 0);
+    let wv: i32 = 0;
+    while (wv < vn && wv < 63) {
+        g_var_value[g_var_count * 64 + wv] = g_cmd[vstart + wv];
+        wv = wv + 1;
+    }
+    g_var_value[g_var_count * 64 + wv] = cast(u8, 0);
+    g_var_count = g_var_count + 1;
+}
+
+// Expand every $env:NAME and $name token in g_cmd into g_cmd2, then copy the
+// result back. $PWD expands to g_cwd_path; an undefined name prints
+// "var: not found" and clears the line; a lone '$' (not followed by a name
+// byte) stays literal.
+unsafe function shell_expand(): void {
+    let out: i32 = 0;
+    let i: i32 = 0;
+    while (i < g_cmd_len) {
+        let c: u8 = g_cmd[i];
+        if (c != cast(u8, 36)) {
+            if (out < 127) {
+                g_cmd2[out] = c;
+                out = out + 1;
+            }
+            i = i + 1;
+            continue;
+        }
+        let ni: i32 = i + 1;
+        if (ni >= g_cmd_len || shell_is_name_start(g_cmd[ni]) == 0) {
+            if (out < 127) {
+                g_cmd2[out] = c;
+                out = out + 1;
+            }
+            i = i + 1;
+            continue;
+        }
+        let j: i32 = ni;
+        while (j < g_cmd_len && shell_is_name_byte(g_cmd[j]) != 0) { j = j + 1; }
+        let name_n: i32 = j - ni;
+        if (name_n == 3 && g_cmd[ni] == cast(u8, 101) && g_cmd[ni + 1] == cast(u8, 110) && g_cmd[ni + 2] == cast(u8, 118) && j < g_cmd_len && g_cmd[j] == cast(u8, 58)) {
+            let k2: i32 = j + 1;
+            if (k2 >= g_cmd_len || shell_is_name_start(g_cmd[k2]) == 0) {
+                kputs("var: not found\n");
+                g_cmd_len = 0;
+                return;
+            }
+            let m: i32 = k2;
+            while (m < g_cmd_len && shell_is_name_byte(g_cmd[m]) != 0) { m = m + 1; }
+            let env_n: i32 = m - k2;
+            let val: pointer(u8) = env_lookup(cast(pointer(u8), address(g_cmd[0])) + k2, env_n);
+            if (val == null) {
+                kputs("var: not found\n");
+                g_cmd_len = 0;
+                return;
+            }
+            let s: i64 = 0;
+            while (dereference(val + s) != cast(u8, 0)) {
+                if (out < 127) {
+                    g_cmd2[out] = dereference(val + s);
+                    out = out + 1;
+                }
+                s = s + 1;
+            }
+            i = m;
+            continue;
+        }
+        if (name_n == 3 && g_cmd[ni] == cast(u8, 80) && g_cmd[ni + 1] == cast(u8, 87) && g_cmd[ni + 2] == cast(u8, 68)) {
+            let s2: i32 = 0;
+            while (s2 < 128 && g_cwd_path[s2] != cast(u8, 0)) {
+                if (out < 127) {
+                    g_cmd2[out] = g_cwd_path[s2];
+                    out = out + 1;
+                }
+                s2 = s2 + 1;
+            }
+            i = j;
+            continue;
+        }
+        let idx: i32 = var_find(cast(pointer(u8), address(g_cmd[0])) + ni, name_n);
+        if (idx < 0) {
+            kputs("var: not found\n");
+            g_cmd_len = 0;
+            return;
+        }
+        let s3: i32 = 0;
+        while (s3 < 63 && g_var_value[idx * 64 + s3] != cast(u8, 0)) {
+            if (out < 127) {
+                g_cmd2[out] = g_var_value[idx * 64 + s3];
+                out = out + 1;
+            }
+            s3 = s3 + 1;
+        }
+        i = j;
+    }
+    g_cmd2[out] = cast(u8, 0);
+    let c2: i32 = 0;
+    while (c2 <= out) {
+        g_cmd[c2] = g_cmd2[c2];
+        c2 = c2 + 1;
+    }
+    g_cmd_len = out;
+}
+
+// Preprocess the command line before the `|`/`>`/`>>` split (ADR-0022): a
+// line whose first non-space byte is '$' is an assignment and never reaches
+// dispatch; every other line is variable-expanded first.
+unsafe function shell_preprocess(): void {
+    let start: i32 = 0;
+    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
+    if (start >= g_cmd_len) { return; }
+    if (g_cmd[start] == cast(u8, 36)) {
+        shell_assign(start);
+        g_cmd_len = 0;
+        return;
+    }
+    shell_expand();
+}
+
 unsafe function shell_exec(): void {
+    shell_preprocess();
     if (g_cmd_len == 0) { return; }
     let start: i32 = 0;
     while (start < g_cmd_len && g_cmd[start] == 32) {
@@ -3411,7 +3697,7 @@ unsafe function cmd_emit(): void {
 unsafe function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg wc head tail\n");
+        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg wc head tail pwd exit\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -3420,6 +3706,11 @@ unsafe function shell_exec_body(): void {
     }
     if (cmd_eq("info")) {
         kputs("Matum x64 OS | Long Mode (64-bit) | PIC+IDT+VGA+COM1+PS/2+ATA+FAT32\n");
+        return;
+    }
+    if (cmd_eq("pwd")) {
+        kputs(cast(pointer(u8), address(g_cwd_path[0])));
+        kputs("\n");
         return;
     }
     if (cmd_eq("ls")) {
@@ -3510,6 +3801,16 @@ unsafe function shell_exec_body(): void {
         cpu_halt_loop();
         return;
     }
+    if (cmd_eq("exit")) {
+        kputs("System halted.\n");
+        cpu_halt_loop();
+        return;
+    }
+    if (cmd_starts_with("exit ")) {
+        kputs("System halted.\n");
+        cpu_halt_loop();
+        return;
+    }
     if (cmd_eq("reboot")) {
         kputs("Rebooting...\n");
         outb(cast(u16, 0x64), cast(u8, 0xFE));
@@ -3573,7 +3874,9 @@ unsafe function shell_exec_body(): void {
 
 unsafe function shell_loop(): void {
     while (1) {
-        kputs("matum> ");
+        kputs("Hermes ");
+        kputs(cast(pointer(u8), address(g_cwd_path[0])));
+        kputs("> ");
         g_cmd_len = 0;
         while (1) {
             let ch: u8 = kgetc();

@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.21
+version: 0.22
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -25,7 +25,7 @@ source_of_truth: true
 | --- | --- |
 | Documentation / comments only | `check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`; no build or ctest |
 | Kernel logic (pure Matum) | Failing test first + boot smoke self-tests (`pmmtest`, `vmmtest`) |
-| Bootloader / boot chain | Boot smoke test reaches the kernel entry (`matum> ` prompt) |
+| Bootloader / boot chain | Boot smoke test reaches the kernel entry (`Hermes /> ` prompt) |
 | Console driver (clear/write) | Shell CLI `clear`/`echo` driven over COM1 in the boot smoke test |
 | Adding or modifying CTest cases | Register in CMake + add a `test-cases.cmake` entry + regenerate `docs/test-cases.md` |
 | Generated artifacts | Regenerate + the matching `--check` |
