@@ -929,6 +929,38 @@ def main() -> int:
               and serial_pipe.count("pipeline: missing command") == 3,
               f"serial={serial_pipe[:500]!r}")
 
+        # Boot 11: stdin consumers wc/head/tail (ADR-0020 / FR-21): each reads
+        # a file path or the piped stdin; a bare command with no path and no
+        # pipe prints "<cmd>: missing input"; a missing path prints
+        # "<cmd>: file not found".
+        os_stdin = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_stdin.img")
+        serial_stdin, _, _ = boot_and_drive(tmp, os_stdin, root_img, [
+            (b"wc /HELLO.TXT\n", "1 3 22", 3.0),
+            (b"wc /BIG.TXT\n", "0 1 5000", 3.0),
+            (b"head /HELLO.TXT\n", "Hello Atalanta FAT32!", 3.0),
+            (b"tail /HELLO.TXT\n", "Hello Atalanta FAT32!", 3.0),
+            (b"echo hello world | wc\n", "1 2 12", 3.0),
+            (b"echo hello | head\n", "hello\n", 3.0),
+            (b"echo hello | tail\n", "hello\n", 3.0),
+            (b"ls / | wc\n", "3 3 35", 3.0),
+            (b"wc\n", "wc: missing input", 3.0),
+            (b"head\n", "head: missing input", 3.0),
+            (b"tail\n", "tail: missing input", 3.0),
+            (b"wc /MISSING.TXT\n", "wc: file not found", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("stdin_consumers",
+              "1 3 22" in serial_stdin
+              and "0 1 5000" in serial_stdin
+              and "Hello Atalanta FAT32!" in serial_stdin
+              and "1 2 12" in serial_stdin
+              and "3 3 35" in serial_stdin
+              and "wc: missing input" in serial_stdin
+              and "head: missing input" in serial_stdin
+              and "tail: missing input" in serial_stdin
+              and "wc: file not found" in serial_stdin,
+              f"serial={serial_stdin[:500]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 
