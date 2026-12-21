@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 15 KB / 86 lines
+### `docs/development-status.md` — 15 KB / 85 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P13 planned — shell chained `\|` pipeline with `>`/`>>` composition (TC-019 / ADR-0019)` | 16 | 8.1 |
-| `## Status highlights` | 43 | 2.6 |
-| `## Next steps (recommended order)` | 52 | 0.6 |
-| `## Open items and known issues` | 59 | 1.5 |
-| `## Key numbers (measured 2026-12-21)` | 69 | 0.7 |
-| `## Document map and maintenance` | 81 | 0.3 |
+| `## Current phase: P13 complete — shell chained `\|` pipeline with `>`/`>>` composition (TC-019 / ADR-0019)` | 16 | 8.7 |
+| `## Status highlights` | 43 | 2.7 |
+| `## Next steps (recommended order)` | 52 | 0.5 |
+| `## Open items and known issues` | 58 | 1.5 |
+| `## Key numbers (measured 2026-12-21)` | 68 | 0.6 |
+| `## Document map and maintenance` | 80 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -71,12 +71,12 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 10.6 |
+| `## 1. Functional requirements` | 16 | 10.5 |
 | `## 2. Non-functional requirements` | 41 | 0.8 |
 | `## 3. Users` | 50 | 0.3 |
 | `## 4. Rules` | 58 | 0.4 |
 
-### `docs/high-level-design.md` — 25 KB / 213 lines
+### `docs/high-level-design.md` — 27 KB / 223 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -100,6 +100,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 18. Decided by ADR-0016` | 182 | 1.7 |
 | `## 19. Decided by ADR-0017` | 192 | 2.0 |
 | `## 20. Decided by ADR-0018` | 204 | 1.4 |
+| `## 21. Decided by ADR-0019` | 214 | 1.4 |
 
 ### `docs/testing.md` — 10 KB / 85 lines
 
@@ -107,7 +108,7 @@ This file answers one question: **which sections should I read for this task**. 
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.2 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 6.3 |
+| `## 3. Tests` | 47 | 6.5 |
 | `## 4. External dependencies` | 63 | 0.3 |
 | `## 5. Golden policy` | 67 | 0.4 |
 | `## 6. Test data` | 71 | 0.1 |
@@ -181,7 +182,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 10. Phase P10 — FAT32 subdirectories (done)` | 120 | 1.6 |
 | `## 11. Phase P11 — FAT32 long file names (done)` | 130 | 1.4 |
 | `## 12. Phase P12 — Shell `\|` pipeline (done)` | 140 | 1.2 |
-| `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (planned)` | 150 | 1.5 |
+| `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (done)` | 150 | 1.5 |
 | `## 14. Sequencing rules` | 160 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines

@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.23
+version: 0.24
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -308,3 +308,14 @@ source_of_truth: true
 - `.ai/sessions/SESSION-20261221-02.md`: this planning session record.
 
 **Verification**: no code was written (planning gate only); the ADR is `Proposed` and the card `Draft`. Document gates re-run green after index and context-map regeneration. Implementation starts only after the owner accepts ADR-0019 and confirms TC-019.
+
+## 2026-12-21 — P13 implementation: shell chained `|` pipeline with `>`/`>>` composition (ADR-0019 / TC-019)
+
+**Scope**: implement P13 — a chained `|` operator that composes any number of stages left-to-right, plus `|` composed with `>`/`>>` on the final command (POSIX semantics), with bare `cat` as the sole stdin consumer (ADR-0019 §2).
+
+- `kernel/kernel.mtm`: `shell_exec` now splits the trimmed line on `|` (124) into N stages run left-to-right; an empty stage prints `pipeline: missing command` and a `>` (62) in any non-final stage prints `pipeline: unsupported`; `>`/`>>` is recognized only in the final stage. Every non-final stage runs with `g_capture = 1` and, between stages, its `g_capture_buf[0..g_capture_len)` is copied into the new `g_stdin_buf[16384]` (double-buffer hand-off, since a middle stage must read stdin while capturing its own stdout) with `g_stdin_len`/`g_stdin_active` set; the final stage runs with `g_capture = 0` (console) or, with `>`/`>>`, with `g_capture = 1` into `g_capture_buf` and the existing `fat32_write_file`/`fat32_append_file` path; `g_stdin_active` is reset after the chain. `cmd_cat` with no path echoes `g_stdin_buf[0..g_stdin_len)` when `g_stdin_active != 0`, else keeps printing `cat: missing path`. `kputc` still captures only into `g_capture_buf`, so the `>`/`>>` write path and its messages are untouched.
+- `tools/build_os.py`: extended the Boot 10 `shell_pipeline` check with the chained and composition cases — `echo hello | cat | cat` prints `hello`, `ls / | cat | cat` prints the root listing, `echo hi | cat > /PIPE.TXT` prints `write ok` (then `cat /PIPE.TXT` returns `hi`), `emit 1000 | cat >> /PIPE.TXT` prints `append ok`, `echo a | b > c | d` prints `pipeline: unsupported`, and `echo a | | cat` prints `pipeline: missing command`; the single-stage cases (`echo hello | cat`, `emit 5000 | cat`, `ls / | cat`) stay, and the two old "unsupported" assertions (`a | b | c`, `a | b > c`) were removed because both are now supported.
+- `tools/golden-images.sha256`: regenerated the floppy hash only (`ab805215…` -> `bfdda4b0…`); the root hash is unchanged (no new fixture).
+- Moved `FR-20` to `Implemented` and `ADR-0019` to `Accepted`, updated the design/testing/roadmap/status/log documents, and marked `TC-019` Done.
+
+**Verification**: TDD red phase — the extended `shell_pipeline` check against the pre-kernel-change build fails (`echo hello | cat | cat` and `echo hi | cat > /PIPE.TXT` still print `pipeline: unsupported`) while the existing checks pass, per the card's Test Plan. Green phase — `python tools/build_os.py` reports `24 passed, 0 failed` (1 build + 1 `persist_disk` + 22 boot); `python tools/build_os.py --check-golden` reports `25 passed, 0 failed` including `shell_pipeline` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: both hashes reproduce across a second `--build-only` run. Document gates re-run green.

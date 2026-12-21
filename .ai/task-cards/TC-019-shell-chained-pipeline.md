@@ -2,7 +2,7 @@
 card_id: TC-019
 title: Shell chained `|` pipeline with `>`/`>>` composition
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-21
 related_adr: [ADR-0019]
@@ -17,8 +17,8 @@ The shell gains a chained `|` operator that composes any number of stages left-t
 
 ## Basis
 
-- Decision: [`docs/adr/0019-shell-chained-pipeline.md`](../../docs/adr/0019-shell-chained-pipeline.md) (Proposed, L2)
-- Specification clauses: `docs/high-level-design.md` §1/§6/§20 (shell pipeline duty and the stdin-consumer model); ADR-0008 (capture buffer), ADR-0010/0013/0015/0016 (the `>`/`>>` redirection), ADR-0018 (the single-stage pipeline this extends)
+- Decision: [`docs/adr/0019-shell-chained-pipeline.md`](../../docs/adr/0019-shell-chained-pipeline.md) (Accepted, L2)
+- Specification clauses: `docs/high-level-design.md` §1/§6/§21 (shell pipeline duty and the stdin-consumer model); ADR-0008 (capture buffer), ADR-0010/0013/0015/0016 (the `>`/`>>` redirection), ADR-0018 (the single-stage pipeline this extends)
 - Requirement: `FR-20` in [`docs/requirements.md`](../../docs/requirements.md) (`Not started` during planning, then `Implemented`)
 - Upstream plan: [`docs/plan/roadmap.md`](../../docs/plan/roadmap.md) P13 (chained `|` and `|` + `>`/`>>` composition)
 - Invariants: INV-02 (generated artifacts named "generator + check script"; only source changes), INV-05 (Python 3 standard library only), INV-08 (the floppy hash moves with the kernel bytes; the root image and its hash are unchanged)
@@ -34,7 +34,7 @@ L2. The change adds multi-stage `|` parsing, a second kernel capture buffer and 
    - `kernel/kernel.mtm`: in `cmd_cat`, when the path is empty and `g_stdin_active != 0`, echo `g_stdin_buf[0..g_stdin_len)` (the second buffer) to the console; otherwise keep printing `cat: missing path`. `kputc`'s capture target stays `g_capture_buf`.
    - `tools/build_os.py`: extend the `shell_pipeline` check in Boot 10 — `echo hello | cat | cat` prints `hello`; `ls / | cat | cat` prints the root listing; `echo hi | cat > /PIPE.TXT` prints `write ok` and `cat /PIPE.TXT` returns `hi`; `emit 1000 | cat >> /PIPE.TXT` prints `append ok`; `echo a | b > c | d` prints `pipeline: unsupported`; `echo a | | cat` prints `pipeline: missing command`. The two old "unsupported" assertions (`a | b | c`, `a | b > c`) are removed because both are now supported. The other existing checks stay unchanged.
    - `tools/golden-images.sha256`: regenerate the floppy hash only; the root hash is unchanged (no new fixture).
-   - `docs/high-level-design.md` §1/§6/§20, `docs/testing.md` §3, `docs/glossary.md` (update `pipe`/`stdin`), `docs/plan/roadmap.md` (P13), `docs/development-status.md`, `docs/development-log.md`, `docs/context-map.md` (regenerated).
+   - `docs/high-level-design.md` §1/§6/§21, `docs/testing.md` §3, `docs/glossary.md` (update `pipe`/`stdin`), `docs/plan/roadmap.md` (P13), `docs/development-status.md`, `docs/development-log.md`, `docs/context-map.md` (regenerated).
    - `docs/requirements.md` (`FR-20` -> `Implemented`), `docs/traceability.md` (`FR-20` -> `Implemented`), `docs/adr/0019-shell-chained-pipeline.md` (-> `Accepted`), `docs/adr/README.md` (index row status).
    - `.ai/task-cards/TC-019-shell-chained-pipeline.md`, `.ai/task-cards/INDEX.md` (regenerated), `.ai/sessions/SESSION-*.md`, `.ai/sessions/INDEX.md` (regenerated), `.ai/handoff-practices.md`.
 
@@ -70,22 +70,26 @@ L2. The change adds multi-stage `|` parsing, a second kernel capture buffer and 
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (`FR-20` -> `Implemented`), docs/traceability.md (`FR-20` -> `Implemented`)
-- [ ] docs/high-level-design.md (§1/§6/§20), docs/testing.md §3, docs/glossary.md (`pipe`/`stdin`), docs/plan/roadmap.md (P13)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0019-shell-chained-pipeline.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (`FR-20` -> `Implemented`), docs/traceability.md (`FR-20` -> `Implemented`)
+- [x] docs/high-level-design.md (§1/§6/§21), docs/testing.md §3, docs/glossary.md (`pipe`/`stdin`), docs/plan/roadmap.md (P13)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0019-shell-chained-pipeline.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
 ## Actual Changes / Deviations
 
-None yet — planning; implementation deviations will be recorded after the batch.
+- The two-buffer hand-off was implemented as designed: `g_stdin_buf[16384]` plus the `g_capture_buf[0..g_capture_len)` copy between stages; `kputc` still captures only into `g_capture_buf`, so the `>`/`>>` path and its messages are untouched.
+- `docs/high-level-design.md` gained a new §21 for ADR-0019 rather than reusing §20, so the §1/§6 references in this card, `docs/adr/0019-shell-chained-pipeline.md` and `docs/traceability.md` point to §21.
+- `docs/glossary.md` `pipe`/`stdin` entries were already added during the P13 planning batch, so no further change was needed here.
+- `docs/requirements.md` FR-19 acceptance text and `docs/plan/roadmap.md` P12 deferred list were minimally corrected because `a | b | c` and `a | b > c` are no longer `unsupported` after this change.
+- The `shell_pipeline` check count stayed the same (its assertions changed), so the pass counts stay `24`/`25`/`3`.

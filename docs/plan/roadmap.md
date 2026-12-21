@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.22
+version: 0.23
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -139,17 +139,17 @@ Exit criteria for P11: FR-18, the design documents, ADR-0017, the three `fat32_l
 
 ## 12. Phase P12 — Shell `|` pipeline (done)
 
-P12.1 is implemented per ADR-0018 (TC-018). Out of P12 scope and still deferred: chained `|`, `|` composed with `>`/`>>`, and any stdin consumer other than bare `cat`.
+P12.1 is implemented per ADR-0018 (TC-018). Chained `|` and `|` composed with `>`/`>>` were out of P12 scope and are composed per P13 (ADR-0019 / TC-019); still deferred: any stdin consumer other than bare `cat`.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P12.1 | Single-stage `|` pipeline through the shell (TC-018 / ADR-0018) — a single `|` splits a line into a left and right command, the left command's captured stdout (`g_capture_buf`) is promoted to the right command's stdin (`g_stdin_active`/`g_stdin_len`), and bare `cat` echoes that stdin; stable `pipeline: unsupported` / `pipeline: missing command` messages | L2 | The boot smoke test runs `echo hello | cat` (prints `hello`), `emit 5000 | cat` (prints the `emit` output) and `ls / | cat` (prints the root listing); a bare `cat` with no pipe prints `cat: missing path`; `a | b > c` and `a | b | c` print `pipeline: unsupported`; the `shell_pipeline` check passes and the existing boot checks stay unchanged |
+| P12.1 | Single-stage `|` pipeline through the shell (TC-018 / ADR-0018) — a single `|` splits a line into a left and right command, the left command's captured stdout (`g_capture_buf`) is promoted to the right command's stdin (`g_stdin_active`/`g_stdin_len`), and bare `cat` echoes that stdin; stable `pipeline: unsupported` / `pipeline: missing command` messages | L2 | The boot smoke test runs `echo hello | cat` (prints `hello`), `emit 5000 | cat` (prints the `emit` output) and `ls / | cat` (prints the root listing); a bare `cat` with no pipe prints `cat: missing path`; the `shell_pipeline` check passes and the existing boot checks stay unchanged |
 
 Exit criteria for P12: FR-19, the design documents, ADR-0018, the `shell_pipeline` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 13. Phase P13 — Shell chained `|` pipeline with `>`/`>>` composition (planned)
+## 13. Phase P13 — Shell chained `|` pipeline with `>`/`>>` composition (done)
 
-P13.1 is planned per ADR-0019 (TC-019). Out of P13 scope and still deferred: additional stdin consumers (`wc`/`head`/`tail`), `>`/`>>` in a non-final stage, and a general streaming stdin abstraction.
+P13.1 is implemented per ADR-0019 (TC-019). Out of P13 scope and still deferred: additional stdin consumers (`wc`/`head`/`tail`), `>`/`>>` in a non-final stage, and a general streaming stdin abstraction.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |

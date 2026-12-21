@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.18
+version: 0.19
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-21
@@ -210,3 +210,13 @@ The full decision is in [`adr/0017-fat32-long-file-names.md`](adr/0017-fat32-lon
 - Scope excluded (deferred): chained `|`, `|` composed with `>`/`>>`, and any stdin consumer other than bare `cat`.
 
 The full decision is in [`adr/0018-shell-pipeline.md`](adr/0018-shell-pipeline.md).
+
+## 21. Decided by ADR-0019
+
+- Operator: the shell gains a chained `|` operator that composes any number of stages left-to-right, plus a `>`/`>>` redirection on the final stage (POSIX semantics); `cat` with no path is the sole stdin consumer.
+- Parse: `shell_exec` splits the trimmed line on `|` (124) into N stages. An empty stage prints `pipeline: missing command`; a `>` (62) in any non-final stage prints `pipeline: unsupported`; `>`/`>>` is recognized only in the final stage. A line with no `|` keeps the existing `>`/`>>` path unchanged.
+- Flow (double-buffer hand-off): stages run sequentially; every non-final stage runs with `g_capture = 1`, and between stages the shell copies `g_capture_buf[0..g_capture_len)` into the new `g_stdin_buf[16384]` and sets `g_stdin_len`/`g_stdin_active`; the final stage runs with `g_capture = 0` (console) or, when `>`/`>>` is present, with `g_capture = 1` into `g_capture_buf` and the existing `fat32_write_file`/`fat32_append_file` path. `g_stdin_active` is reset after the chain.
+- Consumer: `cmd_cat` with no path echoes `g_stdin_buf[0..g_stdin_len)` to the console when `g_stdin_active != 0`; otherwise it keeps printing `cat: missing path`. `cat <path>` is unchanged.
+- Scope excluded (deferred): additional stdin consumers (`wc`/`head`/`tail`), `>`/`>>` in a non-final stage, and a general streaming stdin abstraction.
+
+The full decision is in [`adr/0019-shell-chained-pipeline.md`](adr/0019-shell-chained-pipeline.md).
