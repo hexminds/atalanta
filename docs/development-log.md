@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.36
+version: 0.37
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -482,3 +482,12 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - Document sync: `docs/adr/0028-shell-assignment-variable-reference.md` (0.1, `Accepted`), amendment notes in `0022`/`0025`, `docs/adr/README.md` index row, FR-23 (requirements + traceability), `high-level-design.md` §24, `testing.md`, `getting-started.md`, `glossary.md`, `plan/roadmap.md` P16, `development-status.md` (28 ADRs/28 cards), this entry, `context-map.md` (regenerated), `.ai/task-cards/TC-028-*.md` (new) and `.ai/sessions/SESSION-20261222-05.md` plus the two regenerated `.ai` indexes.
 
 **Verification**: `python tools/build_os.py` -> `31 passed, 0 failed` (including `shell_vars` with the reference cases). Document gates re-run green.
+## 2026-12-22 — Atomic spawn confirmation output (BUG-008)
+
+**Scope**: follow-up L0 fix — the Boot 16 `kernel_multitask` check failed intermittently on a first-round build because `cmd_spawn` printed `spawn ok id=<id>\n` as three separate calls with interrupts enabled after marking the new task runnable; a 100 Hz PIT tick could preempt the shell mid-line and interleave the worker's first output, so the marker assertions (`spawn ok id=1` / `worker 0..4`) failed nondeterministically. No scope change.
+
+- `kernel/kernel.mtm`: `cmd_spawn` now wraps the `spawn ok id=<id>\n` confirmation in `cpu_cli()`/`cpu_sti()` so it is emitted atomically, matching the idiom `task_worker` already uses for its own output.
+- `tools/golden-images.sha256`: floppy hash regenerated (`95285b13…` -> `92a22883…`); the root hash is unchanged (`34f54292…`).
+- Document sync: this entry (version 0.36 -> 0.37), `.ai/bug-log.md` BUG-008, `.ai/sessions/SESSION-20261222-06.md`, `.ai/sessions/INDEX.md` (regenerated), `.ai/handoff-practices.md` (new atomic-console-output pitfall).
+
+**Verification**: `python tools/build_os.py --check-golden` -> `32 passed, 0 failed` (including `kernel_multitask` and `golden_image`) across repeated runs; the floppy hash reproduces across a second build. Document gates re-run green.

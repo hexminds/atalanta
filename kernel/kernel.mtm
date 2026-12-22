@@ -3978,9 +3978,15 @@ unsafe function cmd_spawn(): void {
     task_seed(id, entry);
     g_task_used[id] = 1;
 
+    // The confirmation is atomic (BUG-008): the freshly spawned task is
+    // already runnable, so a PIT tick can preempt the shell between the three
+    // print calls and interleave the worker's first output mid-line. Match the
+    // cpu_cli/cpu_sti idiom already used by task_worker.
+    cpu_cli();
     kputs("spawn ok id=");
     kput_u64(cast(u64, id));
     kputs("\n");
+    cpu_sti();
 }
 
 unsafe function cmd_ps(): void {

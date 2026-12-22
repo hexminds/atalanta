@@ -42,6 +42,8 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: asserting a new panic path in the boot smoke test. **Symptom**: the marker is never found because the boot halts at the panic line. **Criterion**: drive the trigger over COM1, read until the panic `desc` marker, and assert the exact `PANIC code=<decimal> desc=<name>` line; validate the red phase first with a deliberately wrong expectation. **Source**: `docs/testing.md` §3, `tools/build_os.py` `sanity_guard`.
 
+- **Trigger**: printing multi-call console output in a preemptible context that can switch to another output-writing task (e.g. a `spawn` confirmation after marking a task runnable). **Symptom**: the Boot 16 `kernel_multitask` marker count fails intermittently on a first build while the same image passes on re-run. **Criterion**: wrap any multi-`kputs`/`kput_u64` sequence that must stay on one line in `cpu_cli()`/`cpu_sti()` (as `task_worker` already does), so a PIT tick cannot interleave another task's output mid-line. **Source**: `.ai/bug-log.md` BUG-008, `kernel/kernel.mtm` `cmd_spawn`/`task_worker`.
+
 ## 4. Documents and handoff
 
 - **Trigger**: writing a new document. **Symptom**: `check_docs` reports a missing registration or a missing frontmatter field. **Criterion**: register the file in `docs/index.md` §1 and add the seven frontmatter fields. **Source**: `docs/index.md` §4.

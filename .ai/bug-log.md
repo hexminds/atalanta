@@ -88,3 +88,12 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 - **Fix**: initialise `name_start` to `ws` (the offset just after the last space) and only advance it to `last_slash + 1` when a slash is actually present, so a slash-less token resolves against the current directory with the correct name prefix.
 - **Verification**: Boot 17 `shell_tab_complete` gained a no-slash case — `cd /` then `cat HEL<Tab>` completes to `cat HELLO.TXT` and prints `Hello Atalanta FAT32!`; the check also asserts `"cat HELLO.TXT"` in the serial dump. The full suite passes (31 passed, 0 failed) and the floppy golden hash is regenerated (`1f5af978…` -> `bac7ca35…`).
 - **Lesson**: a "last separator" sentinel defaulting to `-1` must not be used in `start = separator + 1` arithmetic; compute the start from the token boundary first and only adjust it when the separator really exists.
+
+## BUG-008
+
+- **Symptom**: the Boot 16 `kernel_multitask` check failed intermittently on a first-round build — the serial dump lacked a contiguous `spawn ok id=1` marker, so `serial_mt.count("spawn ok id=1") == 2` held only sometimes; the very same image passed on a re-run.
+- **Trigger**: `spawn worker` in the boot check, when the first 100 Hz PIT tick lands between the three `kputs`/`kput_u64` calls that print `spawn ok id=<id>\n`.
+- **Root cause**: `cmd_spawn` marked the new slot runnable (`g_task_used[id] = 1`) and then printed the confirmation with interrupts enabled. The next timer IRQ0 could preempt the shell, round-robin into the just-activated worker, and its `worker 0` output split the `spawn ok id=<id>` line, corrupting the marker the check counts. The race is timing-only — re-running the same image passes — so it is a scheduling/atomicity defect, not a logic error.
+- **Fix**: wrap the `spawn ok id=<id>\n` confirmation in `cpu_cli()`/`cpu_sti()` so it is emitted as one atomic line, matching the idiom `task_worker` already uses for its own output.
+- **Verification**: `python tools/build_os.py --check-golden` reports 32 passed, 0 failed across repeated runs (including `kernel_multitask` and `golden_image`); the floppy golden hash is regenerated (`95285b13…` -> `92a22883…`, root image unchanged).
+- **Lesson**: any multi-call console emission that follows "make a task runnable" (or otherwise shares the console with a preemptible peer) must be made atomic with `cpu_cli`/`cpu_sti`; a `count("<marker>")` assertion is only deterministic when the marker is printed as one uninterrupted line.
