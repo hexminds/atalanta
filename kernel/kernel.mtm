@@ -4044,10 +4044,63 @@ unsafe function cmd_kill(): void {
     kputs("kill ok\n");
 }
 
+// The built-in command names, space-separated. This is the single data
+// source for both `help` output and command-name Tab completion; the
+// dispatch authority remains shell_exec_body.
+unsafe function shell_command_names(): pointer(u8) {
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
+}
+
+// Collect built-in command names whose names start with `prefix` into the
+// fixed completion tables. Commands are never directories (no trailing "/").
+unsafe function shell_command_collect(prefix: pointer(u8), prefix_len: i32): void {
+    g_comp_count = 0;
+    if (prefix_len < 0) { return; }
+    let names: pointer(u8) = shell_command_names();
+    let i: i32 = 0;
+    let nstart: i32 = 0;
+    while (1) {
+        let ch: u8 = dereference(names + i);
+        if (ch == cast(u8, 32) || ch == cast(u8, 0)) {
+            let nlen: i32 = i - nstart;
+            if (nlen > 0) {
+                let match: i32 = 0;
+                if (prefix_len == 0) {
+                    match = 1;
+                } elseif (nlen >= prefix_len) {
+                    match = 1;
+                    let p: i32 = 0;
+                    while (p < prefix_len) {
+                        if (dereference(names + nstart + p) != dereference(prefix + p)) { match = 0; }
+                        p = p + 1;
+                    }
+                }
+                if (match != 0) {
+                    let base: i32 = g_comp_count * 128;
+                    let m: i32 = 0;
+                    while (m < nlen) {
+                        g_comp_names[base + m] = dereference(names + nstart + m);
+                        m = m + 1;
+                    }
+                    g_comp_len[g_comp_count] = nlen;
+                    g_comp_is_dir[g_comp_count] = 0;
+                    g_comp_count = g_comp_count + 1;
+                    if (g_comp_count >= 32) { return; }
+                }
+            }
+            if (ch == cast(u8, 0)) { break; }
+            nstart = i + 1;
+        }
+        i = i + 1;
+    }
+}
+
 unsafe function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit\n");
+        kputs("Commands: ");
+        kputs(shell_command_names());
+        kputs("\n");
         return;
     }
     if (cmd_eq("clear")) {
@@ -4385,13 +4438,16 @@ unsafe function shell_tab_complete(): void {
     if (last_slash >= 0) { name_start = last_slash + 1; }
     let name_n: i32 = we - name_start;
 
-    let dir_clu: u32 = g_cwd_cluster;
-    if (last_slash >= 0) {
-        dir_clu = vfs_resolve_path(cast(pointer(u8), address(g_cmd[0])) + ws, last_slash + 1 - ws);
-        if (g_path_status != 0) { return; }
+    if (ws == 0 && last_slash < 0) {
+        shell_command_collect(cast(pointer(u8), address(g_cmd[0])) + name_start, name_n);
+    } else {
+        let dir_clu: u32 = g_cwd_cluster;
+        if (last_slash >= 0) {
+            dir_clu = vfs_resolve_path(cast(pointer(u8), address(g_cmd[0])) + ws, last_slash + 1 - ws);
+            if (g_path_status != 0) { return; }
+        }
+        shell_complete_collect(dir_clu, cast(pointer(u8), address(g_cmd[0])) + name_start, name_n);
     }
-
-    shell_complete_collect(dir_clu, cast(pointer(u8), address(g_cmd[0])) + name_start, name_n);
     if (g_comp_count == 0) { return; }
 
     if (g_comp_count == 1) {

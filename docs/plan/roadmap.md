@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.35
+version: 0.36
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -199,7 +199,7 @@ Exit criteria for P17: FR-24, the design documents, ADR-0026, the `kernel_multit
 
 ## 18. Phase P18 — Shell Tab completion (done)
 
-P18.1 is implemented per ADR-0027 (TC-027): the shell line editor completes directory and file names when Tab is pressed — the Tab scancode (0x0F) maps to ASCII 9, the editor splits the last token at its final `/` and walks that directory with the same VFAT-LFN/8.3 logic as `vfs_list`, completing a single match (with a trailing `/` for a directory), extending the common prefix for multiple matches, or listing candidates. Out of P18 scope and still deferred: command-name completion, variable-name completion and case-insensitive matching.
+P18.1 is implemented per ADR-0027 (TC-027): the shell line editor completes directory and file names when Tab is pressed — the Tab scancode (0x0F) maps to ASCII 9, the editor splits the last token at its final `/` and walks that directory with the same VFAT-LFN/8.3 logic as `vfs_list`, completing a single match (with a trailing `/` for a directory), extending the common prefix for multiple matches, or listing candidates. Command-name completion, originally out of P18 scope, landed as a continuation per ADR-0029 (TC-029). Out of P18 scope and still deferred: variable-name completion and case-insensitive matching.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |

@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.28
+version: 0.29
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -268,3 +268,12 @@ The full decision is in [`adr/0026-kernel-multitasking-round-robin.md`](adr/0026
 - Behavior: a single match is completed in place (a directory gains a trailing `/`); multiple matches extend the longest common prefix; with no further common prefix the candidates are listed and the prompt is redrawn. Matches are capped at 32 entries in fixed flat tables (`g_comp_names` 4096 bytes at a 128-byte stride, `g_comp_len`/`g_comp_is_dir`/`g_comp_count`), and completion never overflows the 120-byte command buffer.
 
 The full decision is in [`adr/0027-shell-tab-completion.md`](adr/0027-shell-tab-completion.md).
+
+## 27. Decided by ADR-0029
+
+- Command-position detection: on Tab, `shell_tab_complete` completes a built-in command name only when the token under the cursor is the first whitespace-delimited token of the line (`ws == 0`) and contains no `/`; every other token (an argument, or one containing `/`) keeps the ADR-0027 directory/file completion unchanged.
+- Single source: the 28 built-in command names live in one static space-separated string (`shell_command_names` — `help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit`), which `help` now prints and `shell_command_collect` walks; `shell_exec_body` remains the dispatch authority.
+- Collector: `shell_command_collect(prefix, prefix_len)` walks the static string, treats spaces as separators, and appends each name that starts with the prefix to the existing fixed completion tables (`g_comp_names` 128-byte stride, `g_comp_len`, `g_comp_count`), setting `g_comp_is_dir[i] = 0` so commands never gain a trailing `/`; the 32-entry cap is reused.
+- Behavior: the single-match/common-prefix/candidate-list paths are shared unchanged; matching is case-sensitive byte-wise (identical to `cmd_eq`), and the 120-byte command-buffer guard is respected exactly as in ADR-0027.
+
+The full decision is in [`adr/0029-shell-command-name-completion.md`](adr/0029-shell-command-name-completion.md).

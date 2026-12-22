@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.37
+version: 0.38
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -491,3 +491,14 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - Document sync: this entry (version 0.36 -> 0.37), `.ai/bug-log.md` BUG-008, `.ai/sessions/SESSION-20261222-06.md`, `.ai/sessions/INDEX.md` (regenerated), `.ai/handoff-practices.md` (new atomic-console-output pitfall).
 
 **Verification**: `python tools/build_os.py --check-golden` -> `32 passed, 0 failed` (including `kernel_multitask` and `golden_image`) across repeated runs; the floppy hash reproduces across a second build. Document gates re-run green.
+
+## 2026-12-22 — Shell command-name Tab completion (ADR-0029 / TC-029)
+
+**Scope**: L2 follow-on to P18 — Tab completion now completes a built-in command name when the cursor is on the first whitespace-delimited token of the line (ADR-0029 §2). Variable-name completion and case-insensitive matching stay out of scope.
+
+- `kernel/kernel.mtm`: added `shell_command_names()` (the single static space-separated command list) and `shell_command_collect()` (populates the existing `g_comp_names`/`g_comp_len`/`g_comp_is_dir`/`g_comp_count` tables from that list, with `g_comp_is_dir[i] = 0` so commands gain no trailing `/`); refactored `help` to print `shell_command_names()` so the completion list and the help list share one source of truth. `shell_tab_complete` gained a command-position branch — when the token under the cursor is the first whitespace-delimited token (`ws == 0`) and contains no `/`, it completes a command name; otherwise it falls through to the existing directory/file completion path unchanged (single match, common-prefix extension, candidate listing, 32-entry cap, no buffer overflow).
+- `tools/build_os.py`: Boot 17 `shell_tab_complete` gained the command cases — `hel<Tab>` completes to `help` (Enter prints `Commands: help clear`), `in<Tab>` completes to `info` (Enter prints `Matum x64 OS | Long Mode`), and `s<Tab><Tab>` lists the `santest`/`spawn` candidates (Enter on the uncompleted `s` prints `Unknown command: s`).
+- `tools/golden-images.sha256`: floppy hash regenerated (`92a22883…` -> `1b4c8cad…`); the root hash is unchanged (`34f54292…`) — the floppy hash moves with the kernel bytes (INV-08).
+- Document sync: `docs/adr/0029-shell-command-name-completion.md` (0.1, `Accepted`), `docs/adr/README.md` index row, FR-26 `Implemented` in `docs/requirements.md`/`docs/traceability.md`, `docs/high-level-design.md` §27, `docs/testing.md` (Boot 17 command cases), `docs/getting-started.md` (Tab key), `docs/glossary.md` (Tab completion term), `docs/plan/roadmap.md` P18, `docs/development-status.md` (29 ADRs/29 cards), this entry, `context-map.md` (regenerated), `.ai/task-cards/TC-029-shell-command-name-completion.md` (`Done`), and the two regenerated `.ai` indexes.
+
+**Verification**: `python tools/build_os.py --check-golden` -> `32 passed, 0 failed` (including `shell_tab_complete` with the command-name cases and `golden_image`); the floppy hash reproduces across a second build and the root hash is unchanged. Document gates re-run green.

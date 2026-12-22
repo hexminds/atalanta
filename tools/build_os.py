@@ -1125,6 +1125,9 @@ def main() -> int:
         os_tab = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_tab.img")
         serial_tab, _, _ = boot_and_drive(tmp, os_tab, root_img, [
             (b"cd /\n", "root@hermes: / #", 3.0),
+            (b"hel\t\n", "Commands: help clear", 3.0),
+            (b"in\t\n", "Matum x64 OS | Long Mode", 3.0),
+            (b"s\t\t\n", "Unknown command: s", 3.0),
             (b"cat HEL\t\n", "Hello Atalanta FAT32!", 3.0),
             (b"cat /HEL\t\n", "Hello Atalanta FAT32!", 3.0),
             (b"cd /ho\t\n", "root@hermes: /home #", 3.0),
@@ -1145,6 +1148,10 @@ def main() -> int:
               and "root@hermes: /home #" in serial_tab
               and "aa1.txt\naa2.txt" in serial_tab
               and "ls /foobar" in serial_tab
+              and "Commands: help clear" in serial_tab
+              and "Matum x64 OS | Long Mode" in serial_tab
+              and "santest\nspawn" in serial_tab
+              and "Unknown command: s" in serial_tab
               and "System halted." in serial_tab,
               f"serial={serial_tab[:8000]!r}")
 

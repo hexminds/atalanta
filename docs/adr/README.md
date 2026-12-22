@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.39
+version: 0.40
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -66,6 +66,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0026](0026-kernel-multitasking-round-robin.md) | Kernel multitasking — preemptive round-robin among a fixed set of kernel tasks | Accepted |
 | [ADR-0027](0027-shell-tab-completion.md) | Shell Tab completion of directory and file names | Accepted |
 | [ADR-0028](0028-shell-assignment-variable-reference.md) | Shell variable assignment accepts a variable reference | Accepted |
+| [ADR-0029](0029-shell-command-name-completion.md) | Shell command-name Tab completion | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.
