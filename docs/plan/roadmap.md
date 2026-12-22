@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.31
+version: 0.32
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -187,7 +187,17 @@ P16.1 is implemented per ADR-0022 (TC-022), with the prompt marker amended by AD
 
 Exit criteria for P16: FR-23, the design documents, ADR-0022, the `shell_vars`/`shell_var_table_full` checks and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 17. Sequencing rules
+## 17. Phase P17 — Kernel multitasking (planned)
+
+P17 is planned per ADR-0026 (Proposed) with TC-026 (Draft): a timer-driven preemptive round-robin scheduler over a fixed table of at most 8 kernel tasks (ring 0, shared identity-mapped address space). Task 0 is the main/shell task; `spawn`, `ps` and `kill` create, list and remove built-in demo tasks (`worker`, `busy`). A CPU-bound task must no longer stall the shell. Out of P17 scope and still deferred: user mode, a TSS, per-task address spaces, and blocking/synchronization primitives.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P17.1 | 8253 PIT channel 0 (IRQ0) timer + preemptive round-robin scheduler + 15-GPR save/restore context switch + `spawn`/`ps`/`kill` over a fixed 8-slot task table (TC-026 / ADR-0026) | L2 | The boot smoke test `ps` shows `0 main running`; `spawn busy` prints `spawn ok id=1` and the shell still answers (preemption of a spinning task); `kill 1` prints `kill ok`; `spawn worker` prints `spawn ok id=1` then `worker 0`..`worker 4`; `spawn` prints `spawn: missing name`, `spawn nope` prints `spawn: bad name`, `kill 0` prints `kill: bad id`; final `ps` shows only task 0 (the `kernel_multitask` check) |
+
+Exit criteria for P17: FR-24, the design documents, ADR-0026, the `kernel_multitask` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged).
+
+## 18. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

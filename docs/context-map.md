@@ -67,14 +67,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 16 KB / 67 lines
+### `docs/requirements.md` — 17 KB / 68 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 13.7 |
-| `## 2. Non-functional requirements` | 44 | 0.8 |
-| `## 3. Users` | 53 | 0.3 |
-| `## 4. Rules` | 61 | 0.4 |
+| `## 1. Functional requirements` | 16 | 14.8 |
+| `## 2. Non-functional requirements` | 45 | 0.8 |
+| `## 3. Users` | 54 | 0.3 |
+| `## 4. Rules` | 62 | 0.4 |
 
 ### `docs/high-level-design.md` — 32 KB / 252 lines
 
@@ -139,11 +139,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 9 KB / 49 lines
+### `docs/traceability.md` — 10 KB / 50 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 46 | 2.6 |
+| `## Gaps` | 47 | 2.6 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -169,7 +169,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 23 KB / 197 lines
+### `docs/plan/roadmap.md` — 25 KB / 207 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -189,7 +189,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (done)` | 160 | 1.5 |
 | `## 15. Phase P15 — Shell pipeline completion (done)` | 170 | 1.5 |
 | `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.4 |
-| `## 17. Sequencing rules` | 190 | 0.5 |
+| `## 17. Phase P17 — Kernel multitasking (planned)` | 190 | 1.4 |
+| `## 18. Sequencing rules` | 200 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

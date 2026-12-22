@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.35
+version: 0.36
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -63,6 +63,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0023](0023-prompt-root-user.md) | Prompt shows the interactive user, not the shell name (root />) | Accepted |
 | [ADR-0024](0024-prompt-root-at-hermes-default-cwd.md) | Prompt shows root@hermes with a # terminator and a /home/root default working directory | Accepted |
 | [ADR-0025](0025-shell-assignment-quoted-strings.md) | Shell variable assignment requires double-quoted strings (numeric literals unquoted) | Accepted |
+| [ADR-0026](0026-kernel-multitasking-round-robin.md) | Kernel multitasking — preemptive round-robin among a fixed set of kernel tasks | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.
