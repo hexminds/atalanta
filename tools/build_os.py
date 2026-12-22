@@ -1111,6 +1111,8 @@ def main() -> int:
         # prefix are listed before the command continues.
         os_tab = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_tab.img")
         serial_tab, _, _ = boot_and_drive(tmp, os_tab, root_img, [
+            (b"cd /\n", "root@hermes: / #", 3.0),
+            (b"cat HEL\t\n", "Hello Atalanta FAT32!", 3.0),
             (b"cat /HEL\t\n", "Hello Atalanta FAT32!", 3.0),
             (b"cd /ho\t\n", "root@hermes: /home #", 3.0),
             (b"cd /\n", "root@hermes: / #", 3.0),
@@ -1124,6 +1126,7 @@ def main() -> int:
         ])
         check("shell_tab_complete",
               "cat /HELLO.TXT" in serial_tab
+              and "cat HELLO.TXT" in serial_tab
               and "Hello Atalanta FAT32!" in serial_tab
               and "cd /home/" in serial_tab
               and "root@hermes: /home #" in serial_tab

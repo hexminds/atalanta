@@ -4325,7 +4325,8 @@ unsafe function shell_tab_complete(): void {
         if (g_cmd[j] == cast(u8, 47)) { last_slash = j; }
         j = j + 1;
     }
-    let name_start: i32 = last_slash + 1;
+    let name_start: i32 = ws;
+    if (last_slash >= 0) { name_start = last_slash + 1; }
     let name_n: i32 = we - name_start;
 
     let dir_clu: u32 = g_cwd_cluster;

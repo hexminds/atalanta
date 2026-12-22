@@ -78,3 +78,13 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 - **Fix**: rewrite `fat32_find_free_dir_entry` to keep a cross-sector/cross-cluster consecutive-free run, and fix `lfn_write_entries` + `fat32_create_new` to advance the per-entry LBA/offset by the 32-byte entry stride across sector boundaries.
 - **Verification**: the `shell_tab_complete` boot check creates `aa1.txt`/`aa2.txt` and `foobar1.txt`/`foobar2.txt`, then lists and completes them; the full suite passes and the floppy golden hash is regenerated.
 - **Lesson**: a free-directory-entry search must keep its consecutive-free run across sector (and cluster) boundaries, and per-entry LBA/offset arithmetic must advance by the entry stride rather than assume a single sector.
+
+
+## BUG-007
+
+- **Symptom**: pressing Tab after a command whose last token has no `/` did nothing (e.g. at the root, `cat HEL<Tab>` left the line unchanged); only tokens containing a slash (e.g. `cat /HEL<Tab>`) completed.
+- **Trigger**: Tab after a name prefix with no `/` separator, where the directory should default to the current working directory.
+- **Root cause**: `shell_tab_complete` initialised `last_slash` to `-1` and computed `name_start = last_slash + 1`, which is `0` when there is no slash. The prefix pointer then pointed at the start of the command (`c` of `cat`) instead of the start of the name token (`H` of `HEL`), so `shell_complete_collect` matched the whole `cat HEL` line against every entry and never matched anything.
+- **Fix**: initialise `name_start` to `ws` (the offset just after the last space) and only advance it to `last_slash + 1` when a slash is actually present, so a slash-less token resolves against the current directory with the correct name prefix.
+- **Verification**: Boot 17 `shell_tab_complete` gained a no-slash case — `cd /` then `cat HEL<Tab>` completes to `cat HELLO.TXT` and prints `Hello Atalanta FAT32!`; the check also asserts `"cat HELLO.TXT"` in the serial dump. The full suite passes (31 passed, 0 failed) and the floppy golden hash is regenerated (`1f5af978…` -> `bac7ca35…`).
+- **Lesson**: a "last separator" sentinel defaulting to `-1` must not be used in `start = separator + 1` arithmetic; compute the start from the token boundary first and only adjust it when the separator really exists.

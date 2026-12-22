@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.34
+version: 0.35
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -460,3 +460,14 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - `.ai/task-cards/TC-027-shell-tab-completion.md` (`Done`), `.ai/bug-log.md` BUG-006, `.ai/sessions/SESSION-20261222-03.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
 
 **Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `31 passed, 0 failed` (1 build + 1 `persist_disk` + 29 boot, including `shell_tab_complete`); `python tools/build_os.py --check-golden` reports `32 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.
+
+## 2026-12-22 — Shell Tab completion for slash-less names (BUG-007)
+
+**Scope**: follow-up L0 fix — Tab completion ignored any path with no `/` (e.g. at the root, `cat HEL<Tab>` did nothing) because `shell_tab_complete` derived the name prefix from a `-1`-initialised `last_slash`. No scope change: command-name/variable-name completion and case-insensitive matching stay out of scope.
+
+- `kernel/kernel.mtm`: in `shell_tab_complete`, `name_start` is now initialised to `ws` (the offset just after the last space) and only advanced to `last_slash + 1` when a slash is present, so a slash-less token resolves against the current directory with the correct name prefix.
+- `tools/build_os.py`: Boot 17 `shell_tab_complete` gained a no-slash case — `cd /` then `cat HEL<Tab>` completes to `cat HELLO.TXT` and prints `Hello Atalanta FAT32!`; the check now also asserts `"cat HELLO.TXT"` in the serial dump.
+- `tools/golden-images.sha256`: floppy hash regenerated (`1f5af978…` -> `bac7ca35…`); the root hash is unchanged (`34f54292…`).
+- Document sync: `docs/testing.md` (Boot 17 description gains the no-slash case; version 0.27 -> 0.28), this entry (version 0.34 -> 0.35), `.ai/bug-log.md` BUG-007, `.ai/sessions/SESSION-20261222-04.md`, `.ai/sessions/INDEX.md` (regenerated).
+
+**Verification**: `python tools/build_os.py` -> `31 passed, 0 failed` (including `shell_tab_complete` with the new no-slash case). Document gates re-run green.
