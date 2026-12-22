@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.32
+version: 0.33
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -433,3 +433,17 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - `.ai/task-cards/TC-025-shell-assignment-quoted-strings.md` (`Done`), `.ai/sessions/SESSION-20261222-01.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
 
 **Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `29 passed, 0 failed` (1 build + 1 `persist_disk` + 27 boot, including `shell_vars` and `shell_var_table_full`); `python tools/build_os.py --check-golden` reports `30 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.
+
+## 2026-12-22 — Kernel multitasking: PIT + round-robin scheduler + context switch + `spawn`/`ps`/`kill` (ADR-0026 / TC-026)
+
+**Scope**: implement P17 per ADR-0026 — a fixed 8-slot kernel-task table with an 8253 PIT channel-0 100 Hz timer driving a preemptive round-robin scheduler, a 15-GPR save/restore context switch, and the `spawn`/`ps`/`kill` shell commands over the `worker`/`busy` demo tasks. User mode, a TSS, per-task address spaces and blocking/synchronization stay out of scope.
+
+- `kernel/kernel.mtm`: `pit_init` programs the 8253 PIT channel 0 (mode 3, divisor 11932, ~100 Hz); `pic_init` unmasks IRQ0 (mask `0xFD` → `0xFC`) with a new IDT gate at vector `0x20`; the `TaskSlot` table (8 slots, `FREE`/`RUNNABLE` states) holds each task's `rsp` and its 4 KiB stack base; `timer_irq_handler` saves the current task's `rsp`, sends the EOI, round-robins to the next `RUNNABLE` slot and returns the next `rsp` in `rax`; `task_spawn` allocates a 4 KiB stack from `pmm_alloc_page`, pre-seeds 15 zero GPRs plus the full 5-qword `iretq` frame (`rip`/`cs`/`rflags`/`rsp`/`ss` — see BUG-005), and marks the slot runnable; `task_kill` frees the stack and marks the slot free; `cmd_spawn`/`cmd_ps`/`cmd_kill` plus the `task_worker` (prints `worker N` five times) and `task_busy` (spins forever) demo tasks.
+- `kernel/isr.ttm`: `isr_irq0_stub` saves the 15 GPRs, calls `timer_irq_handler`, swaps `rsp` from the returned `rax`, restores the 15 GPRs and `iretq`.
+- `tools/build_os.py`: new Boot 16 `kernel_multitask` check — `ps` shows `0 main running`; `spawn busy` prints `spawn ok id=1` and the shell still answers; `kill 1` prints `kill ok`; `spawn worker` prints `spawn ok id=1` then `worker 0`..`worker 4`; the negatives `spawn` (`spawn: missing name`), `spawn nope` (`spawn: bad name`) and `kill 0` (`kill: bad id`); a final `ps` shows only task 0.
+- `tools/golden-images.sha256`: floppy hash regenerated to `9260dcd7…667ce9c` (the root hash is unchanged; no new fixture) — the floppy hash moves with the kernel bytes (INV-08).
+- Fixed the worker output atomicity (each `worker N` line is wrapped in `cli()`/`sti()` so a preemption cannot interleave it) and removed the temporary `0xE9` vector debug print from `isr_common_stub`.
+- Document sync: `docs/adr/0026-kernel-multitasking-round-robin.md` (0.3, `Accepted`, 5-qword `iretq` context-switch detail), `docs/requirements.md` (FR-24 `Implemented`), `docs/traceability.md` (FR-24 `Implemented` + gaps note), `docs/adr/README.md` (ADR-0026 `Accepted`), `docs/high-level-design.md` (new §25), `docs/testing.md` (Boot 16, counts 30/31), `docs/getting-started.md` (`spawn`/`ps`/`kill`), `docs/glossary.md` (task/scheduler/context-switch/PIT/preemption terms), `docs/plan/roadmap.md` (P17 `done`), `docs/development-status.md` (P17 complete; 26 ADRs/26 cards) and this entry.
+- `.ai/task-cards/TC-026-kernel-multitasking-round-robin.md` (`Done`), `.ai/bug-log.md` BUG-005, `.ai/sessions/SESSION-20261222-02.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
+
+**Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `30 passed, 0 failed` (1 build + 1 `persist_disk` + 28 boot, including `kernel_multitask`); `python tools/build_os.py --check-golden` reports `31 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.

@@ -1074,6 +1074,37 @@ def main() -> int:
               and "System halted." in serial_cd,
               f"serial={serial_cd[:600]!r}")
 
+        # Boot 16: preemptive round-robin multitasking (ADR-0026 / FR-24).
+        # Task 0 is the shell; `spawn busy` must not stall it (preemption),
+        # `spawn worker` prints worker 0..4 then idles, and `kill` reclaims
+        # the slot so the final `ps` lists only task 0 again.
+        os_mt = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_mt.img")
+        serial_mt, _, _ = boot_and_drive(tmp, os_mt, root_img, [
+            (b"ps\n", "0 main running", 3.0),
+            (b"spawn busy\n", "spawn ok id=1", 3.0),
+            (b"ps\n", "1 busy runnable", 3.0),
+            (b"kill 1\n", "kill ok", 3.0),
+            (b"spawn worker\n", "spawn ok id=1", 3.0),
+            (b"", "worker 4", 6.0),
+            (b"kill 1\n", "kill ok", 3.0),
+            (b"ps\n", "0 main running", 3.0),
+            (b"spawn\n", "spawn: missing name", 3.0),
+            (b"spawn nope\n", "spawn: bad name", 3.0),
+            (b"kill 0\n", "kill: bad id", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("kernel_multitask",
+              serial_mt.count("0 main running") == 3
+              and "1 busy runnable" in serial_mt
+              and serial_mt.count("spawn ok id=1") == 2
+              and serial_mt.count("kill ok") == 2
+              and all(f"worker {i}" in serial_mt for i in range(5))
+              and "spawn: missing name" in serial_mt
+              and "spawn: bad name" in serial_mt
+              and "kill: bad id" in serial_mt
+              and "System halted." in serial_mt,
+              f"serial={serial_mt[:800]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 

@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.25
+version: 0.26
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -249,3 +249,13 @@ The full decision is in [`adr/0021-shell-pipeline-completion.md`](adr/0021-shell
 - Path tracking: `cd` (and the boot-time default to `/home/root`) maintain the `g_cwd_path` string; `cwd_apply()` keeps it in sync after a successful `cd`. Two new commands — `pwd` (prints the current path) and `exit` (prints `System halted.` then halts) — are added to the dispatch table and to the `help` output.
 
 The full decision is in [`adr/0022-shell-variables-hermes-prompt.md`](adr/0022-shell-variables-hermes-prompt.md).
+
+## 25. Decided by ADR-0026
+
+- Model: preemptive round-robin scheduling over a fixed table of at most 8 kernel tasks (ring 0, shared identity-mapped address space). Task 0 is the main/shell task and always exists; there is no user mode, no TSS, no per-task address space and no blocking state in this phase.
+- Tick: the 8253 PIT channel 0 is programmed in mode 3 with divisor 11932 (~100 Hz); IRQ0 is unmasked and dispatched through IDT vector 0x20 to `isr_irq0_stub`. Each tick saves the current task's `rsp`, sends EOI, advances the round-robin cursor over `RUNNABLE` slots and returns the next task's `rsp` in `rax`; the stub then swaps `rsp` and restores the registers.
+- Task table and stacks: each of the 8 slots holds a used flag, a name, a saved `rsp` and a 4 KiB stack page from `pmm_alloc_page`. Task 0 keeps the boot stack; its `rsp` is captured lazily on the first tick that switches away from it. `kill` frees the stack page back to the allocator and marks the slot free.
+- Context switch: `isr_irq0_stub` saves the 15 GPRs, calls the scheduler, swaps `rsp` to the returned value, restores the 15 GPRs and `iretq`. A fresh task stack is pre-seeded with 15 zero GPRs plus the full 64-bit `iretq` frame — `rip` (the entry function), `cs` (0x18), `rflags` (0x202), `rsp` (the stack top) and `ss` (0x10) — because in 64-bit mode `iretq` always pops five qwords even at the same privilege level.
+- Shell surface: `spawn <name>` prints `spawn ok id=<n>`, `spawn: missing name`, `spawn: bad name` or `spawn: table full`; `ps` prints one `<id> <name> <running|runnable>` line per non-free slot; `kill <id>` prints `kill ok` or `kill: bad id` and frees the slot. The demo tasks are `worker` (prints `worker 0`..`worker 4`, then idles) and `busy` (spins silently). The `help` list is extended with `spawn`/`ps`/`kill`.
+
+The full decision is in [`adr/0026-kernel-multitasking-round-robin.md`](adr/0026-kernel-multitasking-round-robin.md).

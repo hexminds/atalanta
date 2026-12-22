@@ -60,3 +60,12 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 - **Fix**: special-case `len == 1` in `cwd_apply` to skip the separator (`if (len != 1)`), so `"/" + "etc"` becomes `"/etc"`. A fresh absolute path still starts at `len == 0` and keeps its leading slash.
 - **Verification**: Boot 15 regression `shell_relative_cd_no_double_slash` covers relative `cd`, the `..` clamp at the root, and a write/read round-trip (`echo hi > ok.txt` then `cat /etc/ok.txt`); the full suite passes with no regression.
 - **Lesson**: a string mirror of a resolved path must special-case the root's pre-existing trailing separator when appending a component; the root boundary is the one place where the path already ends in `/`, so only `len == 1` (not `len == 0`) should skip the separator.
+
+## BUG-005
+
+- **Symptom**: after `spawn worker` the system triple-faults (three consecutive resets in a row, each a full boot sequence); the worker never runs.
+- **Trigger**: the first preemption (timer IRQ0) returning into a freshly spawned task via `iretq`.
+- **Root cause**: the initial task frame seeded by `task_seed` held only 15 zero GPRs plus `rip`/`cs`/`rflags` (18 qwords). In 64-bit long mode `iretq` *always* pops five qwords — `rip`/`cs`/`rflags`/`rsp`/`ss` — even when the privilege level does not change, so it read the two uninitialized slots at `rsp+24` and `rsp+32` as zero and set the new task's `rsp` to 0; the first stack access then faulted (`3rd (14) exception`, fault address `0xfffffffffffffff8`) and the CPU reset.
+- **Fix**: add `rsp`/`ss` to the `IrqContext` layout, move the seeded frame start down 16 bytes, and pre-fill `rsp` with the task's stack top and `ss` with the data segment selector `0x10`.
+- **Verification**: `spawn worker` now prints `worker 0`..`worker 4` and the full boot-smoke suite (`kernel_multitask` check) passes with no reset; floppy golden hash regenerated.
+- **Lesson**: a hand-seeded x86-64 task frame must contain the full 5-qword `iretq` frame (`rip`/`cs`/`rflags`/`rsp`/`ss`); long-mode `iretq` does not skip `rsp`/`ss` on a same-privilege return.

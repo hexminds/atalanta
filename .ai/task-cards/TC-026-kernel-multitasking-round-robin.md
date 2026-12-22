@@ -2,7 +2,7 @@
 card_id: TC-026
 title: Kernel multitasking — preemptive round-robin among a fixed set of kernel tasks
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-22
 related_adr: [ADR-0026]
@@ -17,7 +17,7 @@ Add a timer-driven preemptive round-robin scheduler over a fixed table of up to 
 
 ## Basis
 
-- Decision: [`docs/adr/0026-kernel-multitasking-round-robin.md`](../../docs/adr/0026-kernel-multitasking-round-robin.md) (`Accepted` before code; currently `Proposed`, L2).
+- Decision: [`docs/adr/0026-kernel-multitasking-round-robin.md`](../../docs/adr/0026-kernel-multitasking-round-robin.md) (`Accepted`, L2).
 - Requirements: `FR-24` in [`docs/requirements.md`](../../docs/requirements.md); acceptance row in [`docs/traceability.md`](../../docs/traceability.md).
 - Invariants: INV-08 (the floppy golden hash moves with the kernel bytes; the root image and its hash are unchanged), INV-05 (Python 3 standard library only), INV-02 (the golden hash is regenerated, never hand-edited).
 
@@ -70,22 +70,28 @@ L2. This is a new runtime subsystem (timer, scheduler, task context switch) and 
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md §2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md §2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (FR-24), docs/traceability.md
-- [ ] docs/high-level-design.md §25, docs/testing.md, docs/getting-started.md, docs/glossary.md, docs/plan/roadmap.md (P17)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0026-kernel-multitasking-round-robin.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (FR-24), docs/traceability.md
+- [x] docs/high-level-design.md §25, docs/testing.md, docs/getting-started.md, docs/glossary.md, docs/plan/roadmap.md (P17)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0026-kernel-multitasking-round-robin.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
 ## Actual Changes / Deviations (fill in when done)
 
-- (to be filled in after implementation)
+- `kernel/kernel.mtm`: `pit_init` (8253 PIT channel 0, mode 3, divisor 11932, ~100 Hz), `pic_init` IRQ0 unmask (mask `0xFD` → `0xFC`) + IDT gate at vector `0x20`, the `TaskSlot` table (8 slots, `FREE`/`RUNNABLE`), `timer_irq_handler` (store current `rsp`, EOI, round-robin, return next `rsp` in `rax`), `task_spawn`/`task_kill` (4 KiB stack via `pmm_alloc_page`/`pmm_free_page`), `cmd_spawn`/`cmd_ps`/`cmd_kill` and the `task_worker`/`task_busy` demo tasks.
+- `kernel/isr.ttm`: `isr_irq0_stub` saves 15 GPRs, calls `timer_irq_handler`, swaps `rsp` from `rax`, restores 15 GPRs, `iretq`.
+- `tools/build_os.py`: new Boot 16 `kernel_multitask` check (`ps`/`spawn busy`/`kill 1`/`spawn worker` + `worker 0`..`worker 4`/negatives/final `ps`).
+- `tools/golden-images.sha256`: floppy hash regenerated (`9260dcd7…667ce9c`); root hash unchanged.
+- Deviation from the design proposal: the seeded initial frame gained `rsp`/`ss` (BUG-005) — the 5-qword `iretq` frame (`rip`/`cs`/`rflags`/`rsp`/`ss`) instead of the originally proposed 3 qwords (`rip`/`cs`/`rflags`), because long-mode `iretq` always pops five qwords even on a same-privilege return.
+- Also fixed worker output atomicity (`cli()`/`sti()` around each `worker N` line) and removed the temporary `0xE9` vector debug print from `isr_common_stub`.
+- Documents synced: ADR-0026 (0.3, `Accepted`), requirements FR-24 `Implemented`, traceability FR-24 `Implemented` + gaps note, ADR index, HLD §25, testing, getting-started, glossary, roadmap P17 `done`, development-status, development-log, and this card; `.ai` indexes and `docs/context-map.md` regenerated; BUG-005 recorded.

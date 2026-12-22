@@ -15,8 +15,10 @@ global cpu_cli
 global cpu_hlt
 global cpu_halt_loop
 global isr_irq1_stub
+global isr_irq0_stub
 global isr_spurious_stub
 global isr_irq1_addr
+global isr_irq0_addr
 global isr_spurious_addr
 global isr_exc_stub_table_addr
 global read_cr2
@@ -25,6 +27,7 @@ global trigger_int3
 global invlpg_addr
 
 extern kbd_irq_handler
+extern timer_irq_handler
 extern isr_dispatch
 
 // void lidt_load(void *idtr)  -- RCX = pointer to 10-byte IDTR
@@ -118,11 +121,61 @@ isr_irq1_stub:
     pop rax
     iretq
 
+// PIT timer tick (IRQ0, vector 0x20): save 15 GPRs, pass the frame pointer
+// (RCX) to the scheduler, which stores the current task's rsp and returns the
+// next task's saved rsp in RAX. Swapping RSP and restoring the next task's
+// registers + iretq performs the preemptive context switch.
+isr_irq0_stub:
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+
+    mov rbp, rsp
+    mov rcx, rbp
+    and rsp, -16
+    sub rsp, 32
+    call timer_irq_handler
+    mov rsp, rax
+
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+
+    iretq
+
 isr_spurious_stub:
     iretq
 
 isr_irq1_addr:
     lea rax, [rel isr_irq1_stub]
+    ret
+
+isr_irq0_addr:
+    lea rax, [rel isr_irq0_stub]
     ret
 
 isr_spurious_addr:

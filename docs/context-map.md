@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 20 KB / 89 lines
+### `docs/development-status.md` — 21 KB / 92 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P16 complete — Hermes shell variables, `$env:` and prompt (ADR-0022 `Accepted`, ADR-0023 `Accepted`, ADR-0024 `Accepted`, ADR-0025 `Accepted` / TC-022 `Done`, TC-023 `Done`, TC-024 `Done`, TC-025 `Done`)` | 16 | 13.2 |
-| `## Status highlights` | 49 | 3.3 |
-| `## Next steps (recommended order)` | 58 | 0.3 |
-| `## Open items and known issues` | 63 | 1.2 |
-| `## Key numbers (measured 2026-12-22)` | 72 | 0.6 |
-| `## Document map and maintenance` | 84 | 0.3 |
+| `## Current phase: P17 complete — Kernel multitasking (ADR-0026 `Accepted` / TC-026 `Done`)` | 16 | 14.2 |
+| `## Status highlights` | 50 | 3.6 |
+| `## Next steps (recommended order)` | 59 | 0.5 |
+| `## Open items and known issues` | 65 | 1.5 |
+| `## Key numbers (measured 2026-12-22)` | 75 | 0.6 |
+| `## Document map and maintenance` | 87 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 54 | 0.3 |
 | `## 4. Rules` | 62 | 0.4 |
 
-### `docs/high-level-design.md` — 32 KB / 252 lines
+### `docs/high-level-design.md` — 33 KB / 262 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -104,19 +104,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 22. Decided by ADR-0020` | 224 | 1.2 |
 | `## 23. Decided by ADR-0021` | 234 | 1.6 |
 | `## 24. Decided by ADR-0022` | 243 | 2.0 |
+| `## 25. Decided by ADR-0026` | 253 | 1.9 |
 
-### `docs/testing.md` — 12 KB / 88 lines
+### `docs/testing.md` — 13 KB / 89 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 8.6 |
-| `## 4. External dependencies` | 66 | 0.3 |
-| `## 5. Golden policy` | 70 | 0.4 |
-| `## 6. Test data` | 74 | 0.1 |
-| `## 7. Forbidden practices` | 78 | 0.2 |
-| `## 8. Reporting` | 85 | 0.2 |
+| `## 3. Tests` | 47 | 9.2 |
+| `## 4. External dependencies` | 67 | 0.3 |
+| `## 5. Golden policy` | 71 | 0.4 |
+| `## 6. Test data` | 75 | 0.1 |
+| `## 7. Forbidden practices` | 79 | 0.2 |
+| `## 8. Reporting` | 86 | 0.2 |
 
 ### `docs/operations.md` — 5 KB / 81 lines
 
@@ -143,7 +144,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 47 | 2.6 |
+| `## Gaps` | 47 | 3.0 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -189,7 +190,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (done)` | 160 | 1.5 |
 | `## 15. Phase P15 — Shell pipeline completion (done)` | 170 | 1.5 |
 | `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.4 |
-| `## 17. Phase P17 — Kernel multitasking (planned)` | 190 | 1.4 |
+| `## 17. Phase P17 — Kernel multitasking (done)` | 190 | 1.4 |
 | `## 18. Sequencing rules` | 200 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines

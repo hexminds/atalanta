@@ -10,6 +10,7 @@ extern function cpu_cli(): void;
 extern function cpu_hlt(): void;
 extern function cpu_halt_loop(): void;
 extern function isr_irq1_addr(): u64;
+extern function isr_irq0_addr(): u64;
 extern function isr_spurious_addr(): u64;
 extern function isr_exc_stub_table_addr(): u64;
 extern function read_cr2(): u64;
@@ -156,6 +157,45 @@ let g_stdin_foff: u32 = 0;
 // Table-driven (INV-03). Index is the x86 exception vector; every entry is a
 // NUL-terminated string so isr_dispatch can print it without a null check.
 let g_panic_desc: pointer(u8)[32];
+
+// ---- Kernel multitasking (ADR-0026 / FR-24) ----
+// Fixed 8-slot task table as parallel arrays (slot index == task id). Task 0
+// is the main/shell task and always exists; its rsp is captured lazily on the
+// first tick that switches away from it. Spawned tasks run built-in kernel
+// functions on a 4 KiB pmm_alloc_page stack, seeded with a fake IRQ0 frame so
+// the same restore path (pop 15 GPRs + iretq) enters the task function.
+let g_task_used: i32[8];
+let g_task_rsp: u64[8];
+let g_task_stack: u64[8];
+let g_task_name: u8[128];   // 16 bytes per slot, NUL-terminated
+let g_cur_task: i32 = 0;
+
+// IRQ0 saved-context frame. Layout matches isr_irq0_stub: 15 GPRs then the
+// CPU-pushed iretq frame. In 64-bit mode the CPU always pushes a 5-qword
+// frame (rip/cs/rflags/rsp/ss), so iretq always pops those five fields.
+#[layout(C)]
+struct IrqContext {
+    r15: u64;
+    r14: u64;
+    r13: u64;
+    r12: u64;
+    r11: u64;
+    r10: u64;
+    r9: u64;
+    r8: u64;
+    rbp: u64;
+    rdi: u64;
+    rsi: u64;
+    rdx: u64;
+    rcx: u64;
+    rbx: u64;
+    rax: u64;
+    rip: u64;
+    cs: u64;
+    rflags: u64;
+    rsp: u64;
+    ss: u64;
+}
 
 // ---- Serial COM1 (0x3F8) + Bochs Debug Port (0xE9) ----
 unsafe function serial_init(): void {
@@ -894,19 +934,28 @@ unsafe function pic_init(): void {
     // ICW4: 8086 mode
     outb(cast(u16, 0x21), cast(u8, 0x01));
     outb(cast(u16, 0xA1), cast(u8, 0x01));
-    // Unmask only IRQ1 (keyboard)
-    outb(cast(u16, 0x21), cast(u8, 0xFD));
+    // Unmask IRQ0 (PIT timer) and IRQ1 (keyboard)
+    outb(cast(u16, 0x21), cast(u8, 0xFC));
     outb(cast(u16, 0xA1), cast(u8, 0xFF));
+}
+
+// 8253 PIT channel 0: mode 3 (square wave), divisor 11932 => ~100 Hz (ADR-0026).
+unsafe function pit_init(): void {
+    outb(cast(u16, 0x43), cast(u8, 0x36)); // channel 0, lobyte/hibyte, mode 3, binary
+    outb(cast(u16, 0x40), cast(u8, 0x9C)); // divisor low byte (11932 & 0xFF)
+    outb(cast(u16, 0x40), cast(u8, 0x2E)); // divisor high byte (11932 >> 8)
 }
 
 unsafe function idt_init(): void {
     let spurious_addr: u64 = isr_spurious_addr();
     let irq1_addr: u64 = isr_irq1_addr();
+    let irq0_addr: u64 = isr_irq0_addr();
     let i: i32 = 0;
     while (i < 256) {
         idt_set_gate(i, spurious_addr);
         i = i + 1;
     }
+    idt_set_gate(0x20, irq0_addr);
     idt_set_gate(0x21, irq1_addr);
 
     let exc_table: pointer(u64) = cast(pointer(u64), isr_exc_stub_table_addr());
@@ -953,6 +1002,26 @@ export unsafe function kbd_irq_handler(): void {
     }
     // Send EOI to master PIC
     outb(cast(u16, 0x20), cast(u8, 0x20));
+}
+
+// PIT tick scheduler: store the interrupted task's saved-context frame, advance
+// the round-robin cursor to the next runnable slot, and return that task's saved
+// rsp so isr_irq0_stub can swap stacks and iretq into it (ADR-0026).
+export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
+    outb(cast(u16, 0x20), cast(u8, 0x20)); // EOI to master PIC
+
+    g_task_rsp[g_cur_task] = cast(u64, frame);
+
+    let next: i32 = g_cur_task;
+    let tries: i32 = 0;
+    while (tries < 8) {
+        next = next + 1;
+        if (next >= 8) { next = 0; }
+        if (g_task_used[next] != 0) { break; }
+        tries = tries + 1;
+    }
+    g_cur_task = next;
+    return g_task_rsp[g_cur_task];
 }
 
 unsafe function kgetc(): u8 {
@@ -3738,14 +3807,203 @@ unsafe function cmd_emit(): void {
     }
 }
 
+// ---- Built-in demo tasks (ADR-0026) ----
+// `worker` prints "worker <n>" for n = 0..4 then idles; `busy` just idles.
+// Neither may return: their fake IRQ0 frame has no usable return address, so
+// they hlt between timer ticks forever.
+unsafe function task_worker(): void {
+    let n: i32 = 0;
+    while (n <= 4) {
+        cpu_cli();
+        kputs("worker ");
+        kput_u64(cast(u64, n));
+        kputs("\n");
+        cpu_sti();
+        n = n + 1;
+    }
+    while (1) { cpu_hlt(); }
+}
+
+unsafe function task_busy(): void {
+    while (1) { cpu_hlt(); }
+}
+
+// Seed slot `id`'s stack with a fake IRQ0 frame (15 zero GPRs + the 5-qword
+// iretq frame rip/cs/rflags/rsp/ss) so the scheduler's restore path enters
+// `entry` with RSP at the top of the stack (ADR-0026).
+unsafe function task_seed(id: i32, entry: u64): void {
+    let top: u64 = g_task_stack[id] + cast(u64, 4096);
+    let frame_addr: u64 = top - cast(u64, 160);
+    let p: pointer(u64) = cast(pointer(u64), frame_addr);
+    let i: i32 = 0;
+    while (i < 20) {
+        dereference(p + i) = cast(u64, 0);
+        i = i + 1;
+    }
+    let ctx: pointer(IrqContext) = cast(pointer(IrqContext), frame_addr);
+    ctx.rip = entry;
+    ctx.cs = cast(u64, 0x18);
+    ctx.rflags = cast(u64, 0x202);
+    ctx.rsp = top;
+    ctx.ss = cast(u64, 0x10);
+    g_task_rsp[id] = frame_addr;
+}
+
+// Copy a NUL-terminated literal into slot `id`'s 16-byte name field.
+unsafe function task_name_set(id: i32, lit: pointer(u8)): void {
+    let slen: i64 = str_len_raw(lit);
+    let n: i32 = 0;
+    while (n < 15 && cast(i64, n) < slen) {
+        g_task_name[id * 16 + n] = dereference(lit + cast(i64, n));
+        n = n + 1;
+    }
+    g_task_name[id * 16 + n] = cast(u8, 0);
+}
+
+// Compare g_cmd[start..g_cmd_len) against a NUL-terminated literal.
+unsafe function cmd_tail_eq(start: i32, lit: pointer(u8)): i32 {
+    let slen: i64 = str_len_raw(lit);
+    let n: i32 = g_cmd_len - start;
+    if (cast(i64, n) != slen) { return 0; }
+    let k: i32 = 0;
+    while (k < n) {
+        if (g_cmd[start + k] != dereference(lit + cast(i64, k))) { return 0; }
+        k = k + 1;
+    }
+    return 1;
+}
+
+unsafe function cmd_spawn(): void {
+    let i: i32 = 5; // skip "spawn"
+    while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
+    if (i >= g_cmd_len) {
+        kputs("spawn: missing name\n");
+        return;
+    }
+    let entry: u64 = cast(u64, 0);
+    if (cmd_tail_eq(i, "busy") != 0) {
+        entry = cast(u64, cast(pointer(u8), address(task_busy)));
+    } elseif (cmd_tail_eq(i, "worker") != 0) {
+        entry = cast(u64, cast(pointer(u8), address(task_worker)));
+    } else {
+        kputs("spawn: bad name\n");
+        return;
+    }
+
+    let id: i32 = 1;
+    while (id < 8 && g_task_used[id] != 0) { id = id + 1; }
+    if (id >= 8) {
+        kputs("spawn: table full\n");
+        return;
+    }
+
+    let page: u64 = pmm_alloc_page();
+    if (page == cast(u64, 0)) {
+        kputs("spawn: no memory\n");
+        return;
+    }
+    g_task_stack[id] = page;
+
+    // Copy the name token into the slot's 16-byte name field.
+    let start: i32 = i;
+    let n: i32 = 0;
+    while (n < 15 && start + n < g_cmd_len && g_cmd[start + n] != cast(u8, 32)) {
+        g_task_name[id * 16 + n] = g_cmd[start + n];
+        n = n + 1;
+    }
+    g_task_name[id * 16 + n] = cast(u8, 0);
+
+    task_seed(id, entry);
+    g_task_used[id] = 1;
+
+    kputs("spawn ok id=");
+    kput_u64(cast(u64, id));
+    kputs("\n");
+}
+
+unsafe function cmd_ps(): void {
+    let i: i32 = 0;
+    while (i < 8) {
+        if (g_task_used[i] != 0) {
+            kput_u64(cast(u64, i));
+            kputs(" ");
+            let p: pointer(u8) = cast(pointer(u8), address(g_task_name[0])) + (i * 16);
+            kputs(p);
+            if (i == g_cur_task) {
+                kputs(" running\n");
+            } else {
+                kputs(" runnable\n");
+            }
+        }
+        i = i + 1;
+    }
+}
+
+unsafe function cmd_kill(): void {
+    let i: i32 = 5; // skip "kill"
+    while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
+    let id: u64 = cast(u64, 0);
+    let digits: i32 = 0;
+    while (i < g_cmd_len && g_cmd[i] >= cast(u8, 48) && g_cmd[i] <= cast(u8, 57)) {
+        id = id * cast(u64, 10) + cast(u64, cast(i32, g_cmd[i]) - 48);
+        digits = digits + 1;
+        i = i + 1;
+    }
+    // Reject trailing garbage after the id.
+    while (i < g_cmd_len) {
+        if (g_cmd[i] != cast(u8, 32)) {
+            kputs("kill: bad id\n");
+            return;
+        }
+        i = i + 1;
+    }
+    if (digits == 0 || id == cast(u64, 0) || id >= cast(u64, 8)) {
+        kputs("kill: bad id\n");
+        return;
+    }
+    let tid: i32 = cast(i32, id);
+    if (g_task_used[tid] == 0) {
+        kputs("kill: bad id\n");
+        return;
+    }
+    // Unregister the slot first so the scheduler never resumes a freed stack,
+    // then release the page.
+    let stack_page: u64 = g_task_stack[tid];
+    g_task_used[tid] = 0;
+    g_task_stack[tid] = cast(u64, 0);
+    g_task_rsp[tid] = cast(u64, 0);
+    pmm_free_page(stack_page);
+    kputs("kill ok\n");
+}
+
 unsafe function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
-        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg wc head tail pwd exit\n");
+        kputs("Commands: help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit\n");
         return;
     }
     if (cmd_eq("clear")) {
         vga_clear();
+        return;
+    }
+    if (cmd_eq("spawn")) {
+        cmd_spawn();
+        return;
+    }
+    if (cmd_starts_with("spawn ")) {
+        cmd_spawn();
+        return;
+    }
+    if (cmd_eq("ps")) {
+        cmd_ps();
+        return;
+    }
+    if (cmd_eq("kill")) {
+        cmd_kill();
+        return;
+    }
+    if (cmd_starts_with("kill ")) {
+        cmd_kill();
         return;
     }
     if (cmd_eq("info")) {
@@ -3958,6 +4216,14 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     pic_init();
     idt_init();
     panic_desc_init();
+
+    // Task 0 is the main/shell task; it exists for the scheduler's lifetime
+    // (ADR-0026). Its rsp is captured lazily by the first timer tick.
+    g_task_used[0] = 1;
+    task_name_set(0, "main");
+    g_cur_task = 0;
+    pit_init();
+
     cpu_sti();
 
     fat32_mount();

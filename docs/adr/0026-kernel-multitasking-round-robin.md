@@ -1,8 +1,8 @@
 ---
 title: Kernel multitasking — preemptive round-robin among a fixed set of kernel tasks
 adr_id: ADR-0026
-version: 0.1
-status: Proposed
+version: 0.3
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
 deciders: funnyddq
@@ -24,7 +24,7 @@ The owner selected "kernel multitasking" as phase P17. The goal of this phase is
 1. **Model — preemptive round-robin among kernel tasks.** The scheduler manages a fixed table of at most 8 tasks. Task 0 is the main/shell task and always exists. Additional tasks are built-in kernel functions created on demand through a shell command. All tasks run in ring 0 and share the existing identity-mapped address space; there is no user mode, no system-call boundary, and no per-task address space in this phase.
 2. **Tick — 8253 PIT channel 0.** The PIT is programmed in mode 3 (square wave) with a divisor of 11932 for roughly 100 Hz. IRQ0 is unmasked (`pic_init` master mask 0xFD -> 0xFC) and a new IDT gate at vector 0x20 dispatches to a new `isr_irq0_stub`. Each tick preempts the running task and advances the round-robin cursor to the next runnable task.
 3. **Task table and stacks.** Each task slot holds an id, a name, a saved `rsp`, and a state (`FREE` or `RUNNABLE`). A spawned task gets one 4 KiB stack from `pmm_alloc_page` (identity-mapped low memory, so no extra mapping is needed). Task 0 keeps the existing boot stack; its `rsp` is captured lazily on the first tick that switches away from it.
-4. **Context switch — save-on-stack plus swap RSP.** `isr_irq0_stub` saves the 15 GPRs, calls the scheduler (which stores the current task's `rsp`, picks the next `RUNNABLE` task round-robin, and returns that task's `rsp` in `rax`), moves `rsp` to `rax`, restores the 15 GPRs, and `iretq`. A freshly spawned task's stack is pre-seeded with 15 zero GPRs followed by `rip` (the task function), `cs` (0x18) and `rflags` (0x202, interrupts enabled) so the same restore path enters the task function.
+4. **Context switch — save-on-stack plus swap RSP.** `isr_irq0_stub` saves the 15 GPRs, calls the scheduler (which stores the current task's `rsp`, picks the next `RUNNABLE` task round-robin, and returns that task's `rsp` in `rax`), moves `rsp` to `rax`, restores the 15 GPRs, and `iretq`. A freshly spawned task's stack is pre-seeded with 15 zero GPRs followed by the full 64-bit `iretq` frame — `rip` (the task function), `cs` (0x18), `rflags` (0x202, interrupts enabled), `rsp` (the top of the new stack) and `ss` (0x10) — because in 64-bit mode `iretq` always pops five qwords from the interrupt stack frame even at the same privilege level; omitting `rsp`/`ss` would make `iretq` load a bogus `rsp` and fault.
 5. **Shell surface.** Three new commands are added to the shell, with these stable messages: `spawn <name>` prints `spawn ok id=<n>`, `spawn: missing name`, `spawn: bad name` or `spawn: table full`; `ps` prints one line per non-free slot as `<id> <name> <running|runnable>`; `kill <id>` prints `kill ok` or `kill: bad id` and frees the slot (reclaiming its stack page). The built-in demo tasks are `worker` (prints `worker <n>` for n = 0..4, then idles) and `busy` (spins silently forever). The `help` command list is extended.
 6. **Shell state stays global.** The existing global shell/VFS/screen state is not made per-task. Only task 0 runs the shell loop; spawned tasks are built-in functions that never touch shell, VFS or screen state, so the globals need no protection in this phase.
 7. **Non-goals.** No TSS or IOPB (a same-privilege interrupt uses the current stack, so ring-0-to-ring-0 switching needs no TSS). No user mode or syscalls. No per-task address spaces or MMU context switching. No blocking or synchronization primitives (there is no `BLOCKED` state). No task priorities or multiple queues. No `fork`/`exec`. A task cannot return from its entry function; a finishing demo task idles in place and is removed by `kill`.
