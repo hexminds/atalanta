@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.38
+version: 0.39
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 category: overview
 source_of_truth: true
 ---
@@ -502,3 +502,25 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - Document sync: `docs/adr/0029-shell-command-name-completion.md` (0.1, `Accepted`), `docs/adr/README.md` index row, FR-26 `Implemented` in `docs/requirements.md`/`docs/traceability.md`, `docs/high-level-design.md` §27, `docs/testing.md` (Boot 17 command cases), `docs/getting-started.md` (Tab key), `docs/glossary.md` (Tab completion term), `docs/plan/roadmap.md` P18, `docs/development-status.md` (29 ADRs/29 cards), this entry, `context-map.md` (regenerated), `.ai/task-cards/TC-029-shell-command-name-completion.md` (`Done`), and the two regenerated `.ai` indexes.
 
 **Verification**: `python tools/build_os.py --check-golden` -> `32 passed, 0 failed` (including `shell_tab_complete` with the command-name cases and `golden_image`); the floppy hash reproduces across a second build and the root hash is unchanged. Document gates re-run green.
+
+## 2026-12-23 — P19 planning: shell variable-name Tab completion (session `.ai/sessions/SESSION-20261223-01.md`)
+
+Planning batch only; no implementation code was written. Goal: lay the P19 groundwork per ADR-0027 §5 / ADR-0029 §4 — variable-name Tab completion, the remaining deferred P18 item — as ADR-0030 `Proposed`, TC-030 `Draft` and the supporting document sync, awaiting the owner's acceptance/confirmation before any kernel or test code.
+
+**Documents added**:
+
+- `docs/adr/0030-shell-variable-name-completion.md` (version 0.1, `Proposed`, L2): records the decision that on Tab, when the current name component begins with `$`, `shell_tab_complete` calls a new `shell_var_collect` before the command-position and directory/file branches; the collector fills the existing fixed completion tables with `$PWD` (via `g_cwd_path`), `$env:OS`/`$env:ARCH`/`$env:SHELL` (via `env_lookup`) and the ≤16 `$name` user variables from `g_var_name`, with case-sensitive byte-wise matching identical to `var_find`/`env_lookup`/`shell_expand` and the shared single-match/common-prefix/candidate-list paths unchanged. Rejects completing variable values, reusing the directory walk, a generic dictionary framework and case-insensitive matching.
+- `.ai/task-cards/TC-030-shell-variable-name-completion.md` (`Draft`, L2): the five-element design proposal, file whitelist, non-goals, and the `shell_tab_complete` variable-case boot-smoke test plan (red/green phases).
+
+**Documents synchronized**:
+
+- `docs/adr/README.md`: added the ADR-0030 row (`Proposed`).
+- `docs/plan/roadmap.md`: added the P19 phase (`planned`) with its task group, acceptance criteria and exit conditions; sequencing rules renumbered to §20.
+- `docs/requirements.md`: added FR-27 (`Not started`).
+- `docs/traceability.md`: added the FR-27 row (`Not started`) and the planned gap note.
+- `docs/glossary.md`: extended the Tab completion term with variable-name completion (ADR-0030).
+- `docs/development-status.md`: snapshot updated to P19-planned (phase line, `Planned`/`Deferred` lists, documents, next steps, open items, key numbers: 27 FR, 30 ADRs, 30 task cards).
+- `docs/development-log.md`: this entry.
+- `.ai/sessions/SESSION-20261223-01.md` (new), `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
+
+**Verification**: the document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green; no boot-smoke or golden-image check was run because no code changed (planning only). Implementation starts only after the owner accepts ADR-0030 and confirms TC-030.
