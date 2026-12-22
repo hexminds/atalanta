@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 23 KB / 94 lines
+### `docs/development-status.md` — 24 KB / 95 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P18 complete — Shell Tab completion (ADR-0027 `Accepted` / TC-027 `Done`)` | 16 | 15.3 |
-| `## Status highlights` | 51 | 3.7 |
-| `## Next steps (recommended order)` | 60 | 0.5 |
-| `## Open items and known issues` | 66 | 1.7 |
-| `## Key numbers (measured 2026-12-22)` | 77 | 0.6 |
-| `## Document map and maintenance` | 89 | 0.3 |
+| `## Current phase: P18 complete — Shell Tab completion (ADR-0027 `Accepted` / TC-027 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 16.0 |
+| `## Status highlights` | 52 | 3.7 |
+| `## Next steps (recommended order)` | 61 | 0.5 |
+| `## Open items and known issues` | 67 | 1.7 |
+| `## Key numbers (measured 2026-12-22)` | 78 | 0.6 |
+| `## Document map and maintenance` | 90 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -71,7 +71,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 16.0 |
+| `## 1. Functional requirements` | 16 | 16.3 |
 | `## 2. Non-functional requirements` | 46 | 0.8 |
 | `## 3. Users` | 55 | 0.3 |
 | `## 4. Rules` | 63 | 0.4 |
@@ -103,17 +103,17 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 21. Decided by ADR-0019` | 214 | 1.4 |
 | `## 22. Decided by ADR-0020` | 224 | 1.2 |
 | `## 23. Decided by ADR-0021` | 234 | 1.6 |
-| `## 24. Decided by ADR-0022` | 243 | 2.0 |
+| `## 24. Decided by ADR-0022` | 243 | 2.2 |
 | `## 25. Decided by ADR-0026` | 253 | 1.9 |
 | `## 26. Decided by ADR-0027` | 263 | 1.3 |
 
-### `docs/testing.md` — 13 KB / 90 lines
+### `docs/testing.md` — 14 KB / 90 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 9.9 |
+| `## 3. Tests` | 47 | 10.2 |
 | `## 4. External dependencies` | 68 | 0.3 |
 | `## 5. Golden policy` | 72 | 0.4 |
 | `## 6. Test data` | 76 | 0.1 |
@@ -171,7 +171,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 26 KB / 217 lines
+### `docs/plan/roadmap.md` — 27 KB / 217 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -190,7 +190,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 13. Phase P13 — Shell chained `\|` pipeline with `>`/`>>` composition (done)` | 150 | 1.5 |
 | `## 14. Phase P14 — Shell stdin consumers `wc`/`head`/`tail` (done)` | 160 | 1.5 |
 | `## 15. Phase P15 — Shell pipeline completion (done)` | 170 | 1.5 |
-| `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.4 |
+| `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.9 |
 | `## 17. Phase P17 — Kernel multitasking (done)` | 190 | 1.4 |
 | `## 18. Phase P18 — Shell Tab completion (done)` | 200 | 1.7 |
 | `## 19. Sequencing rules` | 210 | 0.5 |

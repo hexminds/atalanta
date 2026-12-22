@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.34
+version: 0.35
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -37,7 +37,7 @@ source_of_truth: true
 | FR-20 | [`high-level-design.md`](high-level-design.md) §1, §6, §21 (chained pipeline and `|` + `>`/`>>` composition) | ADR-0019 | `kernel/kernel.mtm` (`shell_exec` multi-segment `|` parsing, `g_stdin_buf` hand-off, `cmd_cat` stdin echo), `tools/build_os.py` (Boot 10) | Boot smoke test (`shell_pipeline`) | Implemented |
 | FR-21 | [`high-level-design.md`](high-level-design.md) §1, §6, §22 (shell stdin consumers and the stdin-consumer model) | ADR-0020 | `kernel/kernel.mtm` (`cmd_wc`, `cmd_head`, `cmd_tail`, decimal formatter), `tools/build_os.py` (Boot 11) | Boot smoke test (`stdin_consumers`) | Implemented |
 | FR-22 | [`high-level-design.md`](high-level-design.md) §1, §6, §23 (shell pipeline completion and the streaming stdin source) | ADR-0021 | `kernel/kernel.mtm` (`shell_exec` non-final redirection, `stdin_getc()` streaming source, `cmd_cat`/`cmd_wc`/`cmd_head`/`cmd_tail` refactor), `tools/build_os.py` (Boot 12) | Boot smoke test (`pipeline_redirect`) | Implemented |
-| FR-23 | [`high-level-design.md`](high-level-design.md) §1, §6, §24 (shell variables, `$env:` namespace, prompt, `pwd`/`exit`) | ADR-0022, ADR-0025 | `kernel/kernel.mtm` (`shell_preprocess`, `cwd_apply`, `env_lookup`, `var_find`/`shell_assign`/`shell_expand`, `g_cwd_path`, `g_cmd2`, `g_var_*`, `pwd`/`exit` commands), `tools/build_os.py` (Boot 13/14) | Boot smoke test (`shell_vars`, `shell_var_table_full`) | Implemented |
+| FR-23 | [`high-level-design.md`](high-level-design.md) §1, §6, §24 (shell variables, `$env:` namespace, prompt, `pwd`/`exit`) | ADR-0022, ADR-0025, ADR-0028 | `kernel/kernel.mtm` (`shell_preprocess`, `cwd_apply`, `env_lookup`, `var_find`/`shell_assign`/`shell_expand`, `g_cwd_path`, `g_cmd2`, `g_var_*`, `pwd`/`exit` commands), `tools/build_os.py` (Boot 13/14) | Boot smoke test (`shell_vars`, `shell_var_table_full`) | Implemented |
 | FR-24 | [`high-level-design.md`](high-level-design.md) §1, §6, §25 (PIT timer, round-robin scheduler, task table, context switch, `spawn`/`ps`/`kill`) | ADR-0026 | `kernel/kernel.mtm` (PIT, task table + scheduler, context switch, `spawn`/`ps`/`kill`), `kernel/isr.ttm` (`isr_irq0_stub`), `tools/build_os.py` (Boot 16) | Boot smoke test (`kernel_multitask`) | Implemented |
 | FR-25 | [`high-level-design.md`](high-level-design.md) §1, §6, §26 (shell line editor Tab completion, `vfs_list`-shaped LFN/8.3 completion walk) | ADR-0027 | `kernel/kernel.mtm` (`scancode_to_ascii` Tab mapping, `shell_tab_complete`, `shell_complete_collect`, `fat32_short_name_copy`, `shell_prompt`, `g_comp_*`), `tools/build_os.py` (Boot 17) | Boot smoke test (`shell_tab_complete`) | Implemented |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |

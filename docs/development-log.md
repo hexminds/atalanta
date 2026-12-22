@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.35
+version: 0.36
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -471,3 +471,14 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - Document sync: `docs/testing.md` (Boot 17 description gains the no-slash case; version 0.27 -> 0.28), this entry (version 0.34 -> 0.35), `.ai/bug-log.md` BUG-007, `.ai/sessions/SESSION-20261222-04.md`, `.ai/sessions/INDEX.md` (regenerated).
 
 **Verification**: `python tools/build_os.py` -> `31 passed, 0 failed` (including `shell_tab_complete` with the new no-slash case). Document gates re-run green.
+
+## 2026-12-22 — Shell variable assignment accepts a variable reference (ADR-0028 / TC-028)
+
+**Scope**: L2 follow-on to P16 — the assignment right-hand side gains a third legal form, a `$`-prefixed variable reference (`$b = $a`, `$b = $PWD`, `$b = $env:OS`), resolved exactly like `shell_expand` and copied verbatim. `$b = $a` was previously rejected with `set: expected quoted value`; it now works.
+
+- `kernel/kernel.mtm`: `shell_assign` gains a `$`-prefixed right-hand-side branch that scans the reference name, resolves `$env:NAME` via `env_lookup`, `$PWD` via `g_cwd_path`, and otherwise `var_find` in the 16-slot user table; the value is copied verbatim through a `vsrc` source pointer (command buffer / environment table / CWD path / variable table) and measured with `str_len_raw`. An undefined reference prints `var: not found` and assigns nothing; trailing junk after the reference still prints `set: expected quoted value`.
+- `tools/build_os.py`: Boot 13 `shell_vars` gains `$b = $x`/`echo $b` (`hello`), `$c = $n`/`echo $c` (`42`), `$d = $PWD`/`echo $d` (`/home/root`), `$os = $env:OS`/`echo $os` (`Matum x64 OS`) and `$miss = $nope` (`var: not found`); the `var: not found` count moves 2 -> 3.
+- `tools/golden-images.sha256`: floppy hash regenerated (`bac7ca35…` -> `95285b13…`); the root hash is unchanged (`34f54292…`).
+- Document sync: `docs/adr/0028-shell-assignment-variable-reference.md` (0.1, `Accepted`), amendment notes in `0022`/`0025`, `docs/adr/README.md` index row, FR-23 (requirements + traceability), `high-level-design.md` §24, `testing.md`, `getting-started.md`, `glossary.md`, `plan/roadmap.md` P16, `development-status.md` (28 ADRs/28 cards), this entry, `context-map.md` (regenerated), `.ai/task-cards/TC-028-*.md` (new) and `.ai/sessions/SESSION-20261222-05.md` plus the two regenerated `.ai` indexes.
+
+**Verification**: `python tools/build_os.py` -> `31 passed, 0 failed` (including `shell_vars` with the reference cases). Document gates re-run green.

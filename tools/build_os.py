@@ -1000,6 +1000,15 @@ def main() -> int:
             (b"$n = 42\n", "root@hermes: /home/root #", 3.0),
             (b"echo $n\n", "42\n", 3.0),
             (b"$e = \"\"\n", "root@hermes: /home/root #", 3.0),
+            (b"$b = $x\n", "root@hermes: /home/root #", 3.0),
+            (b"echo $b\n", "hello\n", 3.0),
+            (b"$c = $n\n", "root@hermes: /home/root #", 3.0),
+            (b"echo $c\n", "42\n", 3.0),
+            (b"$d = $PWD\n", "root@hermes: /home/root #", 3.0),
+            (b"echo $d\n", "/home/root\n", 3.0),
+            (b"$os = $env:OS\n", "root@hermes: /home/root #", 3.0),
+            (b"echo $os\n", "Matum x64 OS\n", 3.0),
+            (b"$miss = $nope\n", "var: not found", 3.0),
             (b"$bad = OK\n", "set: expected quoted value", 3.0),
             (b"$u = \"oops\n", "set: expected quoted value", 3.0),
             (b"$PWD = x\n", "set: read-only", 3.0),
@@ -1026,7 +1035,11 @@ def main() -> int:
               and "Matum x64 OS\n" in serial_vars
               and "x64\n" in serial_vars
               and "Hermes\n" in serial_vars
-              and serial_vars.count("var: not found") == 2
+              and "echo $b\nhello\n" in serial_vars
+              and "echo $c\n42\n" in serial_vars
+              and "echo $d\n/home/root\n" in serial_vars
+              and "echo $os\nMatum x64 OS\n" in serial_vars
+              and serial_vars.count("var: not found") == 3
               and "echo $PWD\n/home/root\n" in serial_vars
               and "pwd\n/home/root\n" in serial_vars
               and "root@hermes: /SUB #" in serial_vars

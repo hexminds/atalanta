@@ -3371,10 +3371,11 @@ unsafe function var_find(name: pointer(u8), n: i32): i32 {
 }
 
 // Handle a line whose first non-space byte is '$' (an assignment). A value is
-// either a double-quoted string ($a = "OK") or a bare decimal literal
-// ($a = 1); anything else prints "set: expected quoted value". On success the
-// variable is set silently; $PWD and $env: are read-only; a 17th distinct
-// name prints "var: table full".
+// a double-quoted string ($a = "OK"), a bare decimal literal ($a = 1), or a
+// variable reference ($b = $a, $b = $PWD, $b = $env:OS); anything else prints
+// "set: expected quoted value" and an undefined reference prints
+// "var: not found". On success the variable is set silently; $PWD and $env:
+// are read-only; a 17th distinct name prints "var: table full".
 unsafe function shell_assign(start: i32): void {
     let i: i32 = start + 1;
     if (i >= g_cmd_len || shell_is_name_start(g_cmd[i]) == 0) {
@@ -3403,6 +3404,7 @@ unsafe function shell_assign(start: i32): void {
         return;
     }
     let vn: i32 = 0;
+    let vsrc: pointer(u8) = cast(pointer(u8), address(g_cmd[0])) + vstart;
     let p: i32 = 0;
     if (g_cmd[vstart] == 34) {
         // Double-quoted string: bytes up to the next double quote (empty allowed).
@@ -3419,27 +3421,75 @@ unsafe function shell_assign(start: i32): void {
             kputs("set: expected quoted value\n");
             return;
         }
-        vstart = vstart + 1;
+        vsrc = cast(pointer(u8), address(g_cmd[0])) + vstart + 1;
     } else {
-        // Bare decimal literal: one or more ASCII digits, nothing else.
-        p = vstart;
-        while (p < g_cmd_len && g_cmd[p] >= 48 && g_cmd[p] <= 57) { p = p + 1; }
-        if (p == vstart) {
-            kputs("set: expected quoted value\n");
-            return;
-        }
-        vn = p - vstart;
-        while (p < g_cmd_len && g_cmd[p] == 32) { p = p + 1; }
-        if (p != g_cmd_len) {
-            kputs("set: expected quoted value\n");
-            return;
+        if (g_cmd[vstart] == 36) {
+            // Variable reference: $name, $PWD or $env:NAME, resolved like
+            // shell_expand (ADR-0028); an undefined name prints
+            // "var: not found" and a bare '$' prints "set: expected quoted value".
+            let ri: i32 = vstart + 1;
+            if (ri >= g_cmd_len || shell_is_name_start(g_cmd[ri]) == 0) {
+                kputs("set: expected quoted value\n");
+                return;
+            }
+            let rj: i32 = ri;
+            while (rj < g_cmd_len && shell_is_name_byte(g_cmd[rj]) != 0) { rj = rj + 1; }
+            let ref_n: i32 = rj - ri;
+            let rt: i32 = rj;
+            if (ref_n == 3 && g_cmd[ri] == cast(u8, 101) && g_cmd[ri + 1] == cast(u8, 110) && g_cmd[ri + 2] == cast(u8, 118) && rj < g_cmd_len && g_cmd[rj] == cast(u8, 58)) {
+                let k2: i32 = rj + 1;
+                if (k2 >= g_cmd_len || shell_is_name_start(g_cmd[k2]) == 0) {
+                    kputs("var: not found\n");
+                    return;
+                }
+                let m: i32 = k2;
+                while (m < g_cmd_len && shell_is_name_byte(g_cmd[m]) != 0) { m = m + 1; }
+                vsrc = env_lookup(cast(pointer(u8), address(g_cmd[0])) + k2, m - k2);
+                if (vsrc == null) {
+                    kputs("var: not found\n");
+                    return;
+                }
+                rt = m;
+            } else {
+                if (ref_n == 3 && g_cmd[ri] == cast(u8, 80) && g_cmd[ri + 1] == cast(u8, 87) && g_cmd[ri + 2] == cast(u8, 68)) {
+                    vsrc = cast(pointer(u8), address(g_cwd_path[0]));
+                } else {
+                    let ridx: i32 = var_find(cast(pointer(u8), address(g_cmd[0])) + ri, ref_n);
+                    if (ridx < 0) {
+                        kputs("var: not found\n");
+                        return;
+                    }
+                    vsrc = cast(pointer(u8), address(g_var_value[ridx * 64]));
+                }
+            }
+            let tail: i32 = rt;
+            while (tail < g_cmd_len && g_cmd[tail] == 32) { tail = tail + 1; }
+            if (tail != g_cmd_len) {
+                kputs("set: expected quoted value\n");
+                return;
+            }
+            vn = cast(i32, str_len_raw(vsrc));
+        } else {
+            // Bare decimal literal: one or more ASCII digits, nothing else.
+            p = vstart;
+            while (p < g_cmd_len && g_cmd[p] >= 48 && g_cmd[p] <= 57) { p = p + 1; }
+            if (p == vstart) {
+                kputs("set: expected quoted value\n");
+                return;
+            }
+            vn = p - vstart;
+            while (p < g_cmd_len && g_cmd[p] == 32) { p = p + 1; }
+            if (p != g_cmd_len) {
+                kputs("set: expected quoted value\n");
+                return;
+            }
         }
     }
     let idx: i32 = var_find(cast(pointer(u8), address(g_cmd[0])) + i, name_n);
     if (idx >= 0) {
         let w: i32 = 0;
         while (w < vn && w < 63) {
-            g_var_value[idx * 64 + w] = g_cmd[vstart + w];
+            g_var_value[idx * 64 + w] = dereference(vsrc + cast(i64, w));
             w = w + 1;
         }
         g_var_value[idx * 64 + w] = cast(u8, 0);
@@ -3457,7 +3507,7 @@ unsafe function shell_assign(start: i32): void {
     g_var_name[g_var_count * 16 + wn] = cast(u8, 0);
     let wv: i32 = 0;
     while (wv < vn && wv < 63) {
-        g_var_value[g_var_count * 64 + wv] = g_cmd[vstart + wv];
+        g_var_value[g_var_count * 64 + wv] = dereference(vsrc + cast(i64, wv));
         wv = wv + 1;
     }
     g_var_value[g_var_count * 64 + wv] = cast(u8, 0);

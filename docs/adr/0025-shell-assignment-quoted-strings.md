@@ -1,7 +1,7 @@
 ---
 title: Shell variable assignment requires double-quoted strings (numeric literals unquoted)
 adr_id: ADR-0025
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -12,6 +12,8 @@ source_of_truth: false
 ---
 
 # ADR-0025 Shell variable assignment requires double-quoted strings (numeric literals unquoted)
+
+> **Amended by [ADR-0028](0028-shell-assignment-variable-reference.md)**: the right-hand side gains a third legal form — a `$`-prefixed variable reference (`$b = $a`, `$b = $PWD`, `$b = $env:OS`) resolved exactly like `shell_expand` (`var_find`/`env_lookup`, `$PWD` via `g_cwd_path`) and copied verbatim; an undefined reference prints `var: not found` and assigns nothing. Decision 3 is relaxed accordingly — a reference that resolves is no longer "anything else". The quoted-string and numeric-literal forms, the `set: expected quoted value` handling of trailing junk, and the read-only semantics are unchanged.
 
 ## 1. Context
 
