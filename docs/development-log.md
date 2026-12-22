@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.33
+version: 0.34
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -447,3 +447,16 @@ Planning batch only; no implementation code was written. Goal: after the owner's
 - `.ai/task-cards/TC-026-kernel-multitasking-round-robin.md` (`Done`), `.ai/bug-log.md` BUG-005, `.ai/sessions/SESSION-20261222-02.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
 
 **Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `30 passed, 0 failed` (1 build + 1 `persist_disk` + 28 boot, including `kernel_multitask`); `python tools/build_os.py --check-golden` reports `31 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.
+
+## 2026-12-22 — Shell Tab completion of directory and file names (ADR-0027 / TC-027)
+
+**Scope**: implement P18 per ADR-0027 — line-editor Tab completion of directory and file names, plus the three cross-sector FAT32 directory-entry defects the new check exposed (BUG-006). Command-name completion, variable-name completion and case-insensitive matching stay out of scope.
+
+- `kernel/kernel.mtm`: `scancode_to_ascii` maps the Tab scancode 0x0F to ASCII 9; `shell_loop` dispatches ASCII 9 to `shell_tab_complete`, which extracts the last whitespace-delimited token, splits it at its final `/` into a directory (resolved with `vfs_resolve_path`, or the current directory when the token has no `/`) and a name prefix, then walks that directory with the same VFAT-LFN/8.3 logic as `vfs_list` (checksum-verified LFN assembly, UTF-16LE-to-UTF-8 decode, 8.3 fallback via `fat32_short_name_copy`). A single match is completed in place (directories gain a trailing `/`); multiple matches extend the longest common prefix; with no further prefix the candidates are listed one per line and the prompt plus the unmodified line are redrawn. Matches are capped at 32 in fixed flat tables (`g_comp_names` 4096 bytes at a 128-byte stride, `g_comp_len`/`g_comp_is_dir`/`g_comp_count`); completion never overflows the 120-byte command buffer. New helpers `fat32_short_name_copy`, `shell_complete_collect`, `shell_prompt` and `shell_tab_complete`.
+- Cross-sector FAT32 fixes (BUG-006): `fat32_find_free_dir_entry` reset its consecutive-free counter at each sector boundary, so it could not find a free run spanning a sector boundary and left a mid-directory `0x00` terminator that hid everything after the hole (dynamically created `foobar1.txt`/`foobar2.txt` were invisible to `ls`/completion); `lfn_write_entries` and `fat32_create_new` also computed wrong per-entry LBA/offset for entries straddling a sector. All three were rewritten to keep a cross-sector/cross-cluster consecutive-free run and to advance the per-entry LBA/offset by the 32-byte entry stride.
+- `tools/build_os.py`: new Boot 17 `shell_tab_complete` check — `cat /HEL<Tab>` completes to `cat /HELLO.TXT` (`Hello Atalanta FAT32!`), `cd /ho<Tab>` completes to `cd /home/` (prompt `root@hermes: /home #`), `ls /aa<Tab><Tab>` lists both `aa1.txt`/`aa2.txt`, and `ls /foo<Tab>` extends the common prefix to `ls /foobar` after creating `foobar1.txt`/`foobar2.txt`; the serial-failure dump was widened 800 -> 8000 bytes.
+- `tools/golden-images.sha256`: floppy hash regenerated (`9260dcd7…` -> `1f5af978…`); the root hash is unchanged (`34f54292…`) — the floppy hash moves with the kernel bytes (INV-08).
+- Document sync: `docs/adr/0027-shell-tab-completion.md` (0.1, `Accepted`), `docs/requirements.md` (FR-25 `Implemented`), `docs/traceability.md` (FR-25 `Implemented` + gaps note), `docs/adr/README.md` (ADR-0027 `Accepted`), `docs/high-level-design.md` (new §26), `docs/testing.md` (Boot 17, counts 31/32), `docs/getting-started.md` (Tab key), `docs/glossary.md` (Tab completion term), `docs/plan/roadmap.md` (P18 `done`), `docs/development-status.md` (P18 complete; 27 ADRs/27 cards) and this entry.
+- `.ai/task-cards/TC-027-shell-tab-completion.md` (`Done`), `.ai/bug-log.md` BUG-006, `.ai/sessions/SESSION-20261222-03.md`, `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
+
+**Verification**: the full boot-smoke suite passes — `python tools/build_os.py` reports `31 passed, 0 failed` (1 build + 1 `persist_disk` + 29 boot, including `shell_tab_complete`); `python tools/build_os.py --check-golden` reports `32 passed, 0 failed` including `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.

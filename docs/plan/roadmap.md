@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.33
+version: 0.34
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -197,7 +197,17 @@ P17.1 is implemented per ADR-0026 (TC-026): a timer-driven preemptive round-robi
 
 Exit criteria for P17: FR-24, the design documents, ADR-0026, the `kernel_multitask` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 18. Sequencing rules
+## 18. Phase P18 — Shell Tab completion (done)
+
+P18.1 is implemented per ADR-0027 (TC-027): the shell line editor completes directory and file names when Tab is pressed — the Tab scancode (0x0F) maps to ASCII 9, the editor splits the last token at its final `/` and walks that directory with the same VFAT-LFN/8.3 logic as `vfs_list`, completing a single match (with a trailing `/` for a directory), extending the common prefix for multiple matches, or listing candidates. Out of P18 scope and still deferred: command-name completion, variable-name completion and case-insensitive matching.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P18.1 | Shell line-editor Tab completion (TC-027 / ADR-0027) — `scancode_to_ascii` maps 0x0F to ASCII 9, `shell_loop` dispatches it to `shell_tab_complete`, and the new `shell_complete_collect`/`fat32_short_name_copy`/`shell_prompt` helpers reuse the `vfs_list` LFN/8.3 walk over fixed 32-entry flat tables (`g_comp_names`/`g_comp_len`/`g_comp_is_dir`/`g_comp_count`); also fixes three cross-sector FAT32 directory-entry defects (BUG-006) | L2 | The boot smoke test completes `cat /HEL<Tab>` to `cat /HELLO.TXT` (prints `Hello Atalanta FAT32!`), `cd /ho<Tab>` to `cd /home/` (prompt `root@hermes: /home #`), lists both candidates `aa1.txt`/`aa2.txt` for `ls /aa<Tab><Tab>`, and extends the common prefix for `ls /foo<Tab>` to `ls /foobar` after creating `foobar1.txt`/`foobar2.txt` (the `shell_tab_complete` check) |
+
+Exit criteria for P18: FR-25, the design documents, ADR-0027, the `shell_tab_complete` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 19. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

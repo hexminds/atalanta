@@ -1105,6 +1105,33 @@ def main() -> int:
               and "System halted." in serial_mt,
               f"serial={serial_mt[:800]!r}")
 
+        # Boot 17: shell Tab completion. A single file match is completed in
+        # place, a single directory match gains a trailing slash, multiple
+        # matches extend their common prefix, and files with no further common
+        # prefix are listed before the command continues.
+        os_tab = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_tab.img")
+        serial_tab, _, _ = boot_and_drive(tmp, os_tab, root_img, [
+            (b"cat /HEL\t\n", "Hello Atalanta FAT32!", 3.0),
+            (b"cd /ho\t\n", "root@hermes: /home #", 3.0),
+            (b"cd /\n", "root@hermes: / #", 3.0),
+            (b"echo one > /aa1.txt\n", "write ok", 3.0),
+            (b"echo two > /aa2.txt\n", "write ok", 3.0),
+            (b"ls /aa\t\t\n", "ls: no such directory", 3.0),
+            (b"echo x > /foobar1.txt\n", "write ok", 3.0),
+            (b"echo y > /foobar2.txt\n", "write ok", 3.0),
+            (b"ls /foo\t\n", "ls /foobar", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("shell_tab_complete",
+              "cat /HELLO.TXT" in serial_tab
+              and "Hello Atalanta FAT32!" in serial_tab
+              and "cd /home/" in serial_tab
+              and "root@hermes: /home #" in serial_tab
+              and "aa1.txt\naa2.txt" in serial_tab
+              and "ls /foobar" in serial_tab
+              and "System halted." in serial_tab,
+              f"serial={serial_tab[:8000]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 

@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.23
+version: 0.24
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -77,6 +77,7 @@ source_of_truth: true
 | **spawn** | The shell command `spawn <name>` that allocates a stack page, pre-seeds the task's `iretq` frame and marks the next free slot runnable, printing `spawn ok id=<n>`, `spawn: missing name`, `spawn: bad name` or `spawn: table full` (ADR-0026) | "start task", "fork" (there is no fork/exec) |
 | **ps** | The shell command that prints one `<id> <name> <running\|runnable>` line per non-free task-table slot (ADR-0026) | "task list command" |
 | **kill** | The shell command `kill <id>` that frees a task's stack page and marks its slot free, printing `kill ok` or `kill: bad id`; task 0 cannot be killed (ADR-0026) | "stop task", "terminate process" |
+| **Tab completion** | The shell line-editor feature (ADR-0027) where pressing Tab (PS/2 scancode 0x0F, mapped to ASCII 9) completes a directory or file name: the editor splits the last whitespace-delimited token at its final `/` into a directory and a name prefix, walks that directory with the same VFAT-LFN/8.3 logic as `vfs_list`, and completes a single match in place (directories gain a trailing `/`), extends the longest common prefix for multiple matches, or lists the candidates and redraws the prompt when no further prefix exists; matches are capped at 32 and completion never overflows the 120-byte command buffer | "autocomplete" (when naming the shell keybinding), "path guessing" |
 
 ## 4. Storage and filesystem terms
 

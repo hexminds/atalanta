@@ -69,3 +69,12 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 - **Fix**: add `rsp`/`ss` to the `IrqContext` layout, move the seeded frame start down 16 bytes, and pre-fill `rsp` with the task's stack top and `ss` with the data segment selector `0x10`.
 - **Verification**: `spawn worker` now prints `worker 0`..`worker 4` and the full boot-smoke suite (`kernel_multitask` check) passes with no reset; floppy golden hash regenerated.
 - **Lesson**: a hand-seeded x86-64 task frame must contain the full 5-qword `iretq` frame (`rip`/`cs`/`rflags`/`rsp`/`ss`); long-mode `iretq` does not skip `rsp`/`ss` on a same-privilege return.
+
+## BUG-006
+
+- **Symptom**: dynamically created `foobar1.txt`/`foobar2.txt` were invisible to `ls` and to Tab completion — the directory walk stopped early and never reached them.
+- **Trigger**: creating several files so their directory entries span a sector boundary (the `shell_tab_complete` check creates `aa1.txt`/`aa2.txt` and `foobar1.txt`/`foobar2.txt` after earlier fixtures fill the root directory across a sector).
+- **Root cause**: three related defects in the FAT32 write path. `fat32_find_free_dir_entry` reset its consecutive-free counter at each sector boundary, so it could not find a free run spanning a sector boundary and instead left a mid-directory `0x00` terminator; `vfs_list` and the completion walk stop at the first `0x00`, hiding everything after the hole. `lfn_write_entries` and `fat32_create_new` also computed wrong per-entry LBA/offset for entries straddling a sector.
+- **Fix**: rewrite `fat32_find_free_dir_entry` to keep a cross-sector/cross-cluster consecutive-free run, and fix `lfn_write_entries` + `fat32_create_new` to advance the per-entry LBA/offset by the 32-byte entry stride across sector boundaries.
+- **Verification**: the `shell_tab_complete` boot check creates `aa1.txt`/`aa2.txt` and `foobar1.txt`/`foobar2.txt`, then lists and completes them; the full suite passes and the floppy golden hash is regenerated.
+- **Lesson**: a free-directory-entry search must keep its consecutive-free run across sector (and cluster) boundaries, and per-entry LBA/offset arithmetic must advance by the entry stride rather than assume a single sector.

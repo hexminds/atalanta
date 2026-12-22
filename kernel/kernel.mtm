@@ -34,6 +34,13 @@ let g_cmd: u8[128];
 let g_cmd_len: i32 = 0;
 // Second command buffer used by shell_preprocess to expand variables (ADR-0022).
 let g_cmd2: u8[128];
+// Shell tab completion: fixed parallel tables for prefix matches. Names
+// are stored flat with a 128-byte stride; g_comp_is_dir marks directories
+// so a single directory match can be completed with a trailing slash.
+let g_comp_names: u8[4096];
+let g_comp_len: i32[32];
+let g_comp_is_dir: i32[32];
+let g_comp_count: i32 = 0;
 let g_boot_info: pointer(byte) = null;
 
 // ---- Physical Memory Manager (PMM) globals ----
@@ -977,6 +984,7 @@ unsafe function scancode_to_ascii(sc: i32, shift: i32): u8 {
     let normal: pointer(u8) = "  1234567890-=  qwertyuiop[]\n asdfghjkl;'` \\zxcvbnm,./ *               789-456+1230.";
     let shifted: pointer(u8) = "  !@#$%^&*()_+  QWERTYUIOP{}\n ASDFGHJKL:\"~ |ZXCVBNM<>? *               789-456+1230.";
     if (sc == 0x0E) { return cast(u8, 8); }   // Backspace
+    if (sc == 0x0F) { return cast(u8, 9); }   // Tab (shell completion)
     if (sc == 0x39) { return cast(u8, 32); }  // Space
     let nlen: i64 = str_len_raw(normal);
     if (sc < 0 || cast(i64, sc) >= nlen) { return cast(u8, 0); }
@@ -2136,40 +2144,40 @@ unsafe function fat32_find_free_dir_entry(dir_cluster: u32, need: i32): i32 {
     if (need < 1) { need = 1; }
     if (need > 16) { need = 16; }
     let cluster: u32 = dir_cluster;
-    let done: i32 = 0;
-    while (done == 0) {
+    let run: i32 = 0;
+    let run_lba: u32 = 0;
+    let run_off: i32 = 0;
+    while (run < need) {
         if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
         let lba: u32 = fat32_cluster_lba(cluster);
         let s: u32 = 0;
-        while (s < g_fat32_sectors_per_cluster && done == 0) {
+        while (s < g_fat32_sectors_per_cluster && run < need) {
             ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
             let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
             let e: i32 = 0;
-            while (e < 16 && done == 0) {
-                let run: i32 = 0;
-                let x: i32 = e;
-                while (x < 16 && run < need) {
-                    let ent_off: i32 = x * 32;
-                    guard(ent_off + 32 <= 512, "FAT32 dir entry offset");
-                    let first: u8 = dereference(buf + ent_off);
-                    if (first != cast(u8, 0) && first != cast(u8, 0xE5)) { break; }
+            while (e < 16 && run < need) {
+                let ent_off: i32 = e * 32;
+                guard(ent_off + 32 <= 512, "FAT32 dir entry offset");
+                let first: u8 = dereference(buf + ent_off);
+                if (first == cast(u8, 0) || first == cast(u8, 0xE5)) {
+                    if (run == 0) {
+                        run_lba = lba + s;
+                        run_off = ent_off;
+                    }
                     run = run + 1;
-                    x = x + 1;
-                }
-                if (run >= need) {
-                    g_fat32_free_dir_lba = lba + s;
-                    g_fat32_free_dir_off = e * 32;
-                    return 1;
+                } else {
+                    run = 0;
                 }
                 e = e + 1;
             }
             s = s + 1;
         }
-        if (done == 0) {
-            cluster = fat32_next_cluster(cluster);
-        }
+        cluster = fat32_next_cluster(cluster);
     }
-    return 0;
+    if (run < need) { return 0; }
+    g_fat32_free_dir_lba = run_lba;
+    g_fat32_free_dir_off = run_off;
+    return 1;
 }
 
 // Write g_lfn_units UTF-16LE code units as VFAT LFN entries at consecutive
@@ -2184,19 +2192,20 @@ unsafe function lfn_write_entries(lba: u32, off: i32, name11: pointer(u8)): i32 
     let seq: i32 = total;
     while (seq >= 1 && written < total) {
         let eoff: i32 = off + written * 32;
-        if (eoff >= 512) { return written; }
-        ata_read_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
+        let elba: u32 = lba + cast(u32, eoff / 512);
+        let soff: i32 = eoff - (eoff / 512) * 512;
+        ata_read_sector(elba, cast(pointer(u8), address(g_ata_buf[0])));
         let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
         let d: i32 = 0;
-        while (d < 32) { dereference(buf + eoff + d) = cast(u8, 0); d = d + 1; }
+        while (d < 32) { dereference(buf + soff + d) = cast(u8, 0); d = d + 1; }
         let order: i32 = seq;
         if (seq == total) { order = seq | 0x40; }
-        dereference(buf + eoff + 0) = cast(u8, order);
-        dereference(buf + eoff + 11) = cast(u8, 0x0F);
-        dereference(buf + eoff + 12) = cast(u8, 0);
-        dereference(buf + eoff + 13) = cs;
-        dereference(buf + eoff + 26) = cast(u8, 0);
-        dereference(buf + eoff + 27) = cast(u8, 0);
+        dereference(buf + soff + 0) = cast(u8, order);
+        dereference(buf + soff + 11) = cast(u8, 0x0F);
+        dereference(buf + soff + 12) = cast(u8, 0);
+        dereference(buf + soff + 13) = cs;
+        dereference(buf + soff + 26) = cast(u8, 0);
+        dereference(buf + soff + 27) = cast(u8, 0);
         let data_start: i32 = (seq - 1) * 13;
         let u: i32 = 0;
         while (u < 13) {
@@ -2205,20 +2214,20 @@ unsafe function lfn_write_entries(lba: u32, off: i32, name11: pointer(u8)): i32 
                 cu = cast(i32, g_lfn_utf16[(data_start + u) * 2]) | (cast(i32, g_lfn_utf16[(data_start + u) * 2 + 1]) << 8);
             }
             if (u < 5) {
-                dereference(buf + eoff + 1 + u * 2) = cast(u8, cu & 0xFF);
-                dereference(buf + eoff + 1 + u * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
+                dereference(buf + soff + 1 + u * 2) = cast(u8, cu & 0xFF);
+                dereference(buf + soff + 1 + u * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
             } elseif (u >= 5 && u < 11) {
                 let m: i32 = u - 5;
-                dereference(buf + eoff + 14 + m * 2) = cast(u8, cu & 0xFF);
-                dereference(buf + eoff + 14 + m * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
+                dereference(buf + soff + 14 + m * 2) = cast(u8, cu & 0xFF);
+                dereference(buf + soff + 14 + m * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
             } else {
                 let m2: i32 = u - 11;
-                dereference(buf + eoff + 28 + m2 * 2) = cast(u8, cu & 0xFF);
-                dereference(buf + eoff + 28 + m2 * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
+                dereference(buf + soff + 28 + m2 * 2) = cast(u8, cu & 0xFF);
+                dereference(buf + soff + 28 + m2 * 2 + 1) = cast(u8, (cu >> 8) & 0xFF);
             }
             u = u + 1;
         }
-        ata_write_sector(lba, cast(pointer(u8), address(g_ata_buf[0])));
+        ata_write_sector(elba, cast(pointer(u8), address(g_ata_buf[0])));
         written = written + 1;
         seq = seq - 1;
     }
@@ -2326,7 +2335,10 @@ unsafe function fat32_create_new(dir_cluster: u32, name11: pointer(u8), content:
     if (g_lfn_units > 0) {
         lfn_write_entries(g_fat32_free_dir_lba, g_fat32_free_dir_off, name11);
     }
-    fat32_write_dir_entry(g_fat32_free_dir_lba, g_fat32_free_dir_off + (total - 1) * 32, name11, head, size, cast(u8, 0x20));
+    let last_eoff: i32 = g_fat32_free_dir_off + (total - 1) * 32;
+    let last_lba: u32 = g_fat32_free_dir_lba + cast(u32, last_eoff / 512);
+    let last_soff: i32 = last_eoff - (last_eoff / 512) * 512;
+    fat32_write_dir_entry(last_lba, last_soff, name11, head, size, cast(u8, 0x20));
     return 1;
 }
 
@@ -4174,11 +4186,233 @@ unsafe function shell_exec_body(): void {
     kputs("\n");
 }
 
+// Copy the 8.3 short name of `ent` into `out` as "BASE" or "BASE.EXT" and
+// return its length. Mirrors fat32_print_name but writes to a buffer instead
+// of the console so shell tab completion can collect candidate names.
+unsafe function fat32_short_name_copy(ent: pointer(u8), out: pointer(u8)): i32 {
+    let end: i32 = 8;
+    while (end > 0) {
+        if (dereference(ent + (end - 1)) != cast(u8, 32)) { break; }
+        end = end - 1;
+    }
+    let o: i32 = 0;
+    let j: i32 = 0;
+    while (j < end) {
+        dereference(out + o) = dereference(ent + j);
+        o = o + 1;
+        j = j + 1;
+    }
+    let eend: i32 = 3;
+    while (eend > 0) {
+        if (dereference(ent + 8 + (eend - 1)) != cast(u8, 32)) { break; }
+        eend = eend - 1;
+    }
+    if (eend > 0) {
+        dereference(out + o) = cast(u8, 46);
+        o = o + 1;
+        let k: i32 = 0;
+        while (k < eend) {
+            dereference(out + o) = dereference(ent + 8 + k);
+            o = o + 1;
+            k = k + 1;
+        }
+    }
+    return o;
+}
+
+// Collect directory entries whose display name starts with `prefix` (length
+// `prefix_len`) into the fixed completion tables, mirroring vfs_list's LFN and
+// 8.3 walk while skipping volume labels and "."/".." entries.
+unsafe function shell_complete_collect(dir_cluster: u32, prefix: pointer(u8), prefix_len: i32): void {
+    g_comp_count = 0;
+    if (prefix_len < 0) { return; }
+    let cluster: u32 = dir_cluster;
+    let done: i32 = 0;
+    g_lfn_count = 0;
+    while (done == 0) {
+        if (cluster < cast(u32, 2) || cluster >= cast(u32, 0x0FFFFFF8)) { break; }
+        let lba: u32 = fat32_cluster_lba(cluster);
+        let s: u32 = 0;
+        while (s < g_fat32_sectors_per_cluster && done == 0) {
+            ata_read_sector(lba + s, cast(pointer(u8), address(g_ata_buf[0])));
+            let buf: pointer(u8) = cast(pointer(u8), address(g_ata_buf[0]));
+            let e: i32 = 0;
+            while (e < 16 && done == 0) {
+                let off: i32 = e * 32;
+                let first: u8 = dereference(buf + off);
+                if (first == cast(u8, 0)) {
+                    done = 1;
+                } elseif (first != cast(u8, 0xE5)) {
+                    let attr: u8 = dereference(buf + off + 11);
+                    if ((cast(i32, attr) & 0x0F) == 0x0F) {
+                        lfn_accumulate(buf + off);
+                    } else {
+                        g_lfn_have = 0;
+                        if (g_lfn_count > 0) {
+                            if (g_lfn_last_checksum == lfn_checksum(buf + off)) {
+                                lfn_utf16_to_utf8();
+                            }
+                        }
+                        g_lfn_count = 0;
+                        if ((cast(i32, attr) & 0x08) == 0 && first != cast(u8, 46)) {
+                            let name_base: i32 = g_comp_count * 128;
+                            let name_len: i32 = 0;
+                            if (g_lfn_have != 0) {
+                                name_len = g_lfn_len;
+                                if (name_len > 127) { name_len = 127; }
+                                let m: i32 = 0;
+                                while (m < name_len) {
+                                    g_comp_names[name_base + m] = g_lfn_name[m];
+                                    m = m + 1;
+                                }
+                            } else {
+                                name_len = fat32_short_name_copy(buf + off, cast(pointer(u8), address(g_comp_names[0])) + name_base);
+                            }
+                            let match: i32 = 0;
+                            if (prefix_len == 0) {
+                                match = 1;
+                            } elseif (name_len >= prefix_len) {
+                                match = 1;
+                                let p: i32 = 0;
+                                while (p < prefix_len) {
+                                    if (g_comp_names[name_base + p] != dereference(prefix + p)) { match = 0; }
+                                    p = p + 1;
+                                }
+                            }
+                            if (match != 0) {
+                                let is_dir: i32 = 0;
+                                if ((cast(i32, attr) & 0x10) != 0) { is_dir = 1; }
+                                g_comp_len[g_comp_count] = name_len;
+                                g_comp_is_dir[g_comp_count] = is_dir;
+                                g_comp_count = g_comp_count + 1;
+                                if (g_comp_count >= 32) { done = 1; }
+                            }
+                        }
+                    }
+                }
+                e = e + 1;
+            }
+            s = s + 1;
+        }
+        if (done == 0) {
+            cluster = fat32_next_cluster(cluster);
+        }
+    }
+}
+
+// Print the shell prompt: "root@hermes: <cwd> # ".
+unsafe function shell_prompt(): void {
+    kputs("root@hermes: ");
+    kputs(cast(pointer(u8), address(g_cwd_path[0])));
+    kputs(" # ");
+}
+
+// Tab completion: complete the path/name prefix at the end of the command
+// line. A single match is completed in place (with a trailing "/" for a
+// directory); multiple matches extend the common prefix, or list candidates
+// and re-display the prompt when nothing more can be added.
+unsafe function shell_tab_complete(): void {
+    let ws: i32 = 0;
+    let i: i32 = g_cmd_len - 1;
+    while (i >= 0) {
+        if (g_cmd[i] == cast(u8, 32)) { ws = i + 1; break; }
+        i = i - 1;
+    }
+    let we: i32 = g_cmd_len;
+    let last_slash: i32 = -1;
+    let j: i32 = ws;
+    while (j < we) {
+        if (g_cmd[j] == cast(u8, 47)) { last_slash = j; }
+        j = j + 1;
+    }
+    let name_start: i32 = last_slash + 1;
+    let name_n: i32 = we - name_start;
+
+    let dir_clu: u32 = g_cwd_cluster;
+    if (last_slash >= 0) {
+        dir_clu = vfs_resolve_path(cast(pointer(u8), address(g_cmd[0])) + ws, last_slash + 1 - ws);
+        if (g_path_status != 0) { return; }
+    }
+
+    shell_complete_collect(dir_clu, cast(pointer(u8), address(g_cmd[0])) + name_start, name_n);
+    if (g_comp_count == 0) { return; }
+
+    if (g_comp_count == 1) {
+        let mlen: i32 = g_comp_len[0];
+        let extra: i32 = mlen - name_n;
+        if (g_comp_is_dir[0] != 0) { extra = extra + 1; }
+        if (g_cmd_len + extra >= 120) { return; }
+        let k: i32 = name_n;
+        while (k < mlen) {
+            g_cmd[g_cmd_len] = g_comp_names[k];
+            kputc(g_comp_names[k]);
+            g_cmd_len = g_cmd_len + 1;
+            k = k + 1;
+        }
+        if (g_comp_is_dir[0] != 0) {
+            g_cmd[g_cmd_len] = cast(u8, 47);
+            kputc(cast(u8, 47));
+            g_cmd_len = g_cmd_len + 1;
+        }
+        return;
+    }
+
+    let common: i32 = 127;
+    let m: i32 = 0;
+    while (m < g_comp_count) {
+        if (g_comp_len[m] < common) { common = g_comp_len[m]; }
+        m = m + 1;
+    }
+    let c: i32 = 0;
+    while (c < common) {
+        let ch0: u8 = g_comp_names[c];
+        let same: i32 = 1;
+        let n2: i32 = 1;
+        while (n2 < g_comp_count) {
+            if (g_comp_names[n2 * 128 + c] != ch0) { same = 0; }
+            n2 = n2 + 1;
+        }
+        if (same == 0) { break; }
+        c = c + 1;
+    }
+    common = c;
+    if (common > name_n) {
+        if (g_cmd_len + (common - name_n) >= 120) { return; }
+        let k2: i32 = name_n;
+        while (k2 < common) {
+            g_cmd[g_cmd_len] = g_comp_names[k2];
+            kputc(g_comp_names[k2]);
+            g_cmd_len = g_cmd_len + 1;
+            k2 = k2 + 1;
+        }
+        return;
+    }
+
+    kputs("\n");
+    let l: i32 = 0;
+    while (l < g_comp_count) {
+        let base: i32 = l * 128;
+        let flen: i32 = g_comp_len[l];
+        let p2: i32 = 0;
+        while (p2 < flen) {
+            kputc(g_comp_names[base + p2]);
+            p2 = p2 + 1;
+        }
+        if (g_comp_is_dir[l] != 0) { kputc(cast(u8, 47)); }
+        kputs("\n");
+        l = l + 1;
+    }
+    shell_prompt();
+    let r: i32 = 0;
+    while (r < g_cmd_len) {
+        kputc(g_cmd[r]);
+        r = r + 1;
+    }
+}
+
 unsafe function shell_loop(): void {
     while (1) {
-        kputs("root@hermes: ");
-        kputs(cast(pointer(u8), address(g_cwd_path[0])));
-        kputs(" # ");
+        shell_prompt();
         g_cmd_len = 0;
         while (1) {
             let ch: u8 = kgetc();
@@ -4194,6 +4428,8 @@ unsafe function shell_loop(): void {
                     kputc(cast(u8, 32));
                     kputc(cast(u8, 8));
                 }
+            } elseif (c == 9) {
+                shell_tab_complete();
             } elseif (c >= 32 && c < 127) {
                 if (g_cmd_len < 120) {
                     guard(g_cmd_len < 128, "shell command buffer overflow");

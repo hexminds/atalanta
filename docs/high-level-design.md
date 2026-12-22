@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.26
+version: 0.27
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-22
@@ -259,3 +259,12 @@ The full decision is in [`adr/0022-shell-variables-hermes-prompt.md`](adr/0022-s
 - Shell surface: `spawn <name>` prints `spawn ok id=<n>`, `spawn: missing name`, `spawn: bad name` or `spawn: table full`; `ps` prints one `<id> <name> <running|runnable>` line per non-free slot; `kill <id>` prints `kill ok` or `kill: bad id` and frees the slot. The demo tasks are `worker` (prints `worker 0`..`worker 4`, then idles) and `busy` (spins silently). The `help` list is extended with `spawn`/`ps`/`kill`.
 
 The full decision is in [`adr/0026-kernel-multitasking-round-robin.md`](adr/0026-kernel-multitasking-round-robin.md).
+
+## 26. Decided by ADR-0027
+
+- Tab mapping: the PS/2 scancode 0x0F (Tab) maps to ASCII 9 in `scancode_to_ascii`; it is a completion request, never a literal character, and the line editor (`shell_loop`) dispatches ASCII 9 to `shell_tab_complete`.
+- Scope: completion covers directory and file names only (no command names, no `$` variables). The editor extracts the last whitespace-delimited token and splits it at the final `/` into a directory (resolved with `vfs_resolve_path`, or the current directory when the token has no `/`) and a name prefix.
+- Walk: the completion collector mirrors `vfs_list` — it assembles VFAT LFN chains (checksum-verified, UTF-16LE-to-UTF-8 decoded) and falls back to the 8.3 short name, so it agrees exactly with `ls`/`cat`/`cd`, including dynamically created long-named files.
+- Behavior: a single match is completed in place (a directory gains a trailing `/`); multiple matches extend the longest common prefix; with no further common prefix the candidates are listed and the prompt is redrawn. Matches are capped at 32 entries in fixed flat tables (`g_comp_names` 4096 bytes at a 128-byte stride, `g_comp_len`/`g_comp_is_dir`/`g_comp_count`), and completion never overflows the 120-byte command buffer.
+
+The full decision is in [`adr/0027-shell-tab-completion.md`](adr/0027-shell-tab-completion.md).

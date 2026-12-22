@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 21 KB / 92 lines
+### `docs/development-status.md` — 23 KB / 94 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P17 complete — Kernel multitasking (ADR-0026 `Accepted` / TC-026 `Done`)` | 16 | 14.2 |
-| `## Status highlights` | 50 | 3.6 |
-| `## Next steps (recommended order)` | 59 | 0.5 |
-| `## Open items and known issues` | 65 | 1.5 |
-| `## Key numbers (measured 2026-12-22)` | 75 | 0.6 |
-| `## Document map and maintenance` | 87 | 0.3 |
+| `## Current phase: P18 complete — Shell Tab completion (ADR-0027 `Accepted` / TC-027 `Done`)` | 16 | 15.3 |
+| `## Status highlights` | 51 | 3.7 |
+| `## Next steps (recommended order)` | 60 | 0.5 |
+| `## Open items and known issues` | 66 | 1.7 |
+| `## Key numbers (measured 2026-12-22)` | 77 | 0.6 |
+| `## Document map and maintenance` | 89 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,16 +67,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 17 KB / 68 lines
+### `docs/requirements.md` — 18 KB / 69 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 14.8 |
-| `## 2. Non-functional requirements` | 45 | 0.8 |
-| `## 3. Users` | 54 | 0.3 |
-| `## 4. Rules` | 62 | 0.4 |
+| `## 1. Functional requirements` | 16 | 16.0 |
+| `## 2. Non-functional requirements` | 46 | 0.8 |
+| `## 3. Users` | 55 | 0.3 |
+| `## 4. Rules` | 63 | 0.4 |
 
-### `docs/high-level-design.md` — 33 KB / 262 lines
+### `docs/high-level-design.md` — 35 KB / 271 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -105,19 +105,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 23. Decided by ADR-0021` | 234 | 1.6 |
 | `## 24. Decided by ADR-0022` | 243 | 2.0 |
 | `## 25. Decided by ADR-0026` | 253 | 1.9 |
+| `## 26. Decided by ADR-0027` | 263 | 1.3 |
 
-### `docs/testing.md` — 13 KB / 89 lines
+### `docs/testing.md` — 13 KB / 90 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 9.2 |
-| `## 4. External dependencies` | 67 | 0.3 |
-| `## 5. Golden policy` | 71 | 0.4 |
-| `## 6. Test data` | 75 | 0.1 |
-| `## 7. Forbidden practices` | 79 | 0.2 |
-| `## 8. Reporting` | 86 | 0.2 |
+| `## 3. Tests` | 47 | 9.9 |
+| `## 4. External dependencies` | 68 | 0.3 |
+| `## 5. Golden policy` | 72 | 0.4 |
+| `## 6. Test data` | 76 | 0.1 |
+| `## 7. Forbidden practices` | 80 | 0.2 |
+| `## 8. Reporting` | 87 | 0.2 |
 
 ### `docs/operations.md` — 5 KB / 81 lines
 
@@ -140,11 +141,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 10 KB / 50 lines
+### `docs/traceability.md` — 11 KB / 51 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 47 | 3.0 |
+| `## Gaps` | 48 | 3.4 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -170,7 +171,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 25 KB / 207 lines
+### `docs/plan/roadmap.md` — 26 KB / 217 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -191,7 +192,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 15. Phase P15 — Shell pipeline completion (done)` | 170 | 1.5 |
 | `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.4 |
 | `## 17. Phase P17 — Kernel multitasking (done)` | 190 | 1.4 |
-| `## 18. Sequencing rules` | 200 | 0.5 |
+| `## 18. Phase P18 — Shell Tab completion (done)` | 200 | 1.7 |
+| `## 19. Sequencing rules` | 210 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 
