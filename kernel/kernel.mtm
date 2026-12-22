@@ -3920,7 +3920,7 @@ unsafe function shell_loop(): void {
     while (1) {
         kputs("root@hermes: ");
         kputs(cast(pointer(u8), address(g_cwd_path[0])));
-        kputs(" #");
+        kputs(" # ");
         g_cmd_len = 0;
         while (1) {
             let ch: u8 = kgetc();
