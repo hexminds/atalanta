@@ -12,9 +12,11 @@ Read [`AGENTS.md`](AGENTS.md) first if you are an AI collaborator; it is the bin
 ## Development loop
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build --config Debug
-ctest --test-dir build -C Debug --output-on-failure
+python tools/build.py -c debug --test
+# Equivalent Ninja preset commands:
+cmake --preset debug
+cmake --build --preset debug
+ctest --test-dir build/debug --output-on-failure
 ```
 
 Write the failing test first, then the implementation, then the full suite. Documentation-only changes run the document gates instead of the build ([`docs/testing.md`](docs/testing.md) §1.1).

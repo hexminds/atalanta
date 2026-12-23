@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.43
+version: 0.44
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -574,3 +574,13 @@ Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93
 **TDD evidence**: the Boot 18 `heap_self_test` step was added first (red: `heap` is not yet a command, so the transcript marker never appears) and passed after implementation (green), matching the card's red/green plan.
 
 **Verification**: `python tools/build_os.py --check-golden` → 33 checks passed (0 failed), including `heap_self_test` and `golden_image`; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.
+
+## 2026-12-23 — Replace build.sh with cross-platform Python build entry (TC-034)
+
+**Scope**: unify Atalanta's CMake/CTest build helper with Tatum `TC-415` (`f7f2bf7c`) by replacing the legacy POSIX `tools/build.sh` with a Python 3 standard-library `tools/build.py` driving the Ninja single-config presets in `CMakePresets.json` (`INV-05`, `INV-08`).
+
+- `tools/build.py` (new): added cross-platform Python 3 stdlib entry point (`-c/--config debug|release|both`, `-t/--target`, `-j/--jobs`, `-d/--dir`, `--test`) that clears proxy/`PYTHONPATH` variables, auto-locates `cmake`/`ctest`/`ninja` (including Visual Studio bundled tools via `vswhere.exe` on Windows), and drives `build/debug` and `build/release` Ninja presets.
+- `tools/build.sh` (deleted): removed legacy POSIX shell helper superseded by `tools/build.py`.
+- Synchronized `docs/operations.md` (0.8 → 0.9), `docs/index.md` (0.4 → 0.5), `CONTRIBUTING.md`, `tools/README.md`, `docs/development-status.md` (0.44 → 0.45), this entry (0.43 → 0.44), `TC-034` (`Done`), `SESSION-20261223-06`, and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md`, and `docs/context-map.md`.
+
+**Verification**: `python tools/build.py -c both --test` passed 6/6 CTest document gates on both `debug` (`build/debug`) and `release` (`build/release`); negative CLI check (`-c both -d ...`) exited 2; all pre-commit gates (`check_docs.py --selftest`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) passed.

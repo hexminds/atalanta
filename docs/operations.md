@@ -1,7 +1,7 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.8
+version: 0.9
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -42,10 +42,19 @@ The boot smoke test SKIPs when Bochs is not installed.
 
 The build driver locates Matum, Tatum and Bochs in this order: environment variables, `PATH`, then sibling repositories `../matum` and `../tatum` (relative path fallback). It produces a deterministic 10 MiB flat disk image and runs the Bochs boot smoke test over the `0xE9` debug port and COM1 (ADR-0002).
 
-The documentation gates remain registered as CTest cases:
+The documentation gates remain registered as CTest cases driven by Ninja single-config presets (`CMakePresets.json`: `debug` → `build/debug`, `release` → `build/release`) via the cross-platform Python 3 entry point `tools/build.py` (which cleans proxy/`PYTHONPATH` variables and auto-locates Visual Studio-bundled CMake/Ninja on Windows):
 
 ```sh
-ctest --test-dir build -C Debug --output-on-failure
+python tools/build.py -c debug --test    # configure/build debug preset and run CTest
+python tools/build.py -c both --test     # configure/build debug + release presets and run CTest
+```
+
+Equivalent direct CMake / CTest commands:
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+ctest --test-dir build/debug --output-on-failure
 ```
 
 **Git commit hooks (Windows / Linux / macOS)**: the first `cmake` configure automatically sets local `core.hooksPath = .githooks` when `.git` is present (including `git worktree` checkouts), `CI` is unset, and `core.hooksPath` is not already configured; existing custom settings are left untouched, and `-DATALANTA_INSTALL_GIT_HOOKS=OFF` disables this behavior. For fresh clones before running CMake (or doc-only / `tools/build_os.py`-only workflows), either clone with `git clone -c core.hooksPath=.githooks <url>` or run `python tools/setup_hooks.py` (`--check` verifies, `--force` overrides an existing setting).

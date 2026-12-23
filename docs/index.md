@@ -1,10 +1,10 @@
 ---
 title: Atalanta Documentation Index
 doc_id: INDEX
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-23
 category: overview
 source_of_truth: true
 ---
@@ -89,7 +89,7 @@ ADRs are not copied one by one into this table: add new rows to [`adr/README.md`
 | `tools/gen_ai_index.py` | Generator | `--check` | `ai_index_check` |
 | `tools/gen_context_map.py` | Generator | `--check` | `context_map_check` |
 | `tools/check_context_budget.py` | Gate | `--boot` | `context_budget` |
-| `tools/build.sh` | Build helper | `-c debug|release|both` | — |
+| `tools/build.py` | Cross-platform Ninja preset build/test helper | `-c debug|release|both --test` | — |
 
 Generated artifacts are `docs/context-map.md`, `docs/test-cases.md`, `.ai/sessions/INDEX.md` and `.ai/task-cards/INDEX.md`. Never hand-edit them.
 

@@ -48,7 +48,7 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## Current phase: P20 complete — Kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 4.6 |
-| `## Status highlights` | 22 | 4.1 |
+| `## Status highlights` | 22 | 4.2 |
 | `## Next steps (recommended order)` | 31 | 0.4 |
 | `## Open items and known issues` | 37 | 2.9 |
 | `## Key numbers (measured 2026-12-23)` | 50 | 0.6 |
@@ -123,16 +123,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Forbidden practices` | 80 | 0.2 |
 | `## 8. Reporting` | 87 | 0.2 |
 
-### `docs/operations.md` — 5 KB / 83 lines
+### `docs/operations.md` — 6 KB / 92 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 2.6 |
-| `## 3. Environment pitfalls` | 61 | 1.1 |
-| `## 4. Temporary outputs` | 69 | 0.1 |
-| `## 5. Release and rollback` | 73 | 0.3 |
-| `## 6. Backup and recovery` | 80 | 0.2 |
+| `## 2. Build and test` | 27 | 3.1 |
+| `## 3. Environment pitfalls` | 70 | 1.1 |
+| `## 4. Temporary outputs` | 78 | 0.1 |
+| `## 5. Release and rollback` | 82 | 0.3 |
+| `## 6. Backup and recovery` | 89 | 0.2 |
 
 ### `docs/security-privacy.md` — 3 KB / 52 lines
 

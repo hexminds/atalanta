@@ -6,7 +6,7 @@
 | `gen_context_map.py` | Regenerate `docs/context-map.md` | `--check` (CTest: `context_map_check`) |
 | `check_context_budget.py` | Session-start and per-file size ceilings | `--boot`, `--selftest` |
 | `reflow_md.py` | Reflow Markdown prose to one paragraph per line | `--write` |
-| `build.sh` | Local build helper | `-c debug|release|both --test -j N` |
+| `build.py` | Cross-platform Ninja preset build/test helper | `-c debug|release|both --test -j N` |
 | `build_os.py` | Kernel build + Bochs boot smoke test | `--build-only` |
 | `setup_hooks.py` | Configure/verify local git `core.hooksPath = .githooks` | `--check`, `--force`, `--repo` |
 
