@@ -1,7 +1,7 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.38
+version: 0.39
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -53,6 +53,7 @@ source_of_truth: true
 | NFR-02 | The kernel performs no network access, no host filesystem access and links nothing external. | Code review; no such API or dependency is used. | Implemented |
 | NFR-03 | A clean build plus the boot smoke test complete within a bounded time on a normal desktop. | Measured locally; recorded in [`development-status.md`](development-status.md). | Implemented |
 | NFR-04 | The same sources build the same image on Windows, Linux and macOS. | The CI matrix builds and compares the image on all three hosts. | Deferred |
+| NFR-05 | Program execution is default-deny and capability-driven: an object is loaded only when its object kind is executable and it holds a valid execution capability, and runtime binding reads a typed manifest rather than a file-name extension or a #! first line (North Star, see ADR-0032). | A build/runtime check shows a non-executable or untrusted object is refused without guessing and a manifest-bound object is dispatched to its declared runtime. | Deferred |
 
 ## 3. Users
 
