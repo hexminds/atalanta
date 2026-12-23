@@ -37,6 +37,7 @@ jobs:
           python tests/doc_version.py --check
           python tools/gen_ai_index.py --check
           python tools/check_context_budget.py
+          python tools/check_context_budget.py --boot
           python tools/gen_context_map.py --check
 
   build-image:

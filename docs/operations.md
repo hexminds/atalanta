@@ -1,10 +1,10 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-23
 category: process
 source_of_truth: true
 ---
@@ -47,6 +47,8 @@ The documentation gates remain registered as CTest cases:
 ```sh
 ctest --test-dir build -C Debug --output-on-failure
 ```
+
+**Git commit hooks (Windows / Linux / macOS)**: the first `cmake` configure automatically sets local `core.hooksPath = .githooks` when `.git` is present (including `git worktree` checkouts), `CI` is unset, and `core.hooksPath` is not already configured; existing custom settings are left untouched, and `-DATALANTA_INSTALL_GIT_HOOKS=OFF` disables this behavior. For fresh clones before running CMake (or doc-only / `tools/build_os.py`-only workflows), either clone with `git clone -c core.hooksPath=.githooks <url>` or run `python tools/setup_hooks.py` (`--check` verifies, `--force` overrides an existing setting).
 
 Outputs:
 

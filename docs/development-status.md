@@ -1,7 +1,7 @@
 ---
 title: Current Development Status
 doc_id: STATUS
-version: 0.41
+version: 0.42
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -25,7 +25,7 @@ source_of_truth: true
 - **Boot chain**: boot floppy `boot sector → Stage2 loader → PE64 kernel`; the MBR loads the PE64 kernel from LBA 5 by a sector count patched into the boot sector from the kernel's actual size (ADR-0002 0.4); the loader builds a 4-level identity map and calls `kernel_main` via the Win64 ABI (ADR-0002). The data medium is a separate full-disk FAT32 volume on `ata0-master` (ADR-0006).
 - **Kernel**: VGA/COM1 console, PIC+IDT with `#UD`/`#PF`/`#DB`/`#BP` dispatch, bitmap PMM, 4-level VMM, PS/2 + serial input, shell CLI, ATA PIO block driver, FAT32 driver (read + single-cluster create, in-place overwrite, append, delete, multi-cluster create/overwrite/append up to four clusters, subdirectories through component-wise path resolution, and VFAT long file names with UTF-8/UTF-16LE conversion and generated short aliases), single-mount VFS at `/` with `ls`/`cat` and `>`/`>>` redirection plus the `rm`, `emit`, `mkdir`, `cd` and `rmdir` commands, the chained `|` pipeline (single-stage and multi-stage, plus `|` composed with `>`/`>>`) with bare `cat` plus the `wc`/`head`/`tail` stdin consumers (`g_stdin_buf` double-buffer hand-off plus `g_stdin_active`/`g_stdin_len`), non-final `>`/`>>` redirection with an empty-stdin hand-off and a shared `stdin_getc()` streaming reader over a buffer-or-file source (ADR-0021), the Hermes shell with a UNIX-style `root@hermes: <path> #` prompt, PowerShell-style shell variables (`$name = "value"`, `$name = 1` or `$name = $other`/`$PWD`, `shell_preprocess()` expansion into `g_cmd2`, a fixed 16-entry table) and a read-only `$env:` namespace (`OS`/`ARCH`/`SHELL`) plus `pwd`/`exit` commands (ADR-0022), an 8253 PIT 100 Hz timer driving a preemptive round-robin scheduler over a fixed 8-slot task table with a 15-GPR save/restore context switch plus `spawn`/`ps`/`kill` and the `worker`/`busy` demo tasks (ADR-0026), line-editor Tab completion of directory/file names, built-in command names and `$`-prefixed variable names (ADR-0027, ADR-0029, ADR-0030), `guard(cond, desc)` runtime invariant checks (ADR-0009), and the COM1 interactive debugger monitor (ADR-0011) ([`kernel/kernel.mtm`](../kernel/kernel.mtm)).
 - **Build**: two deterministic images — `atalanta-floppy.img` (1.44 MiB boot floppy) and `atalanta-root.img` (64 MiB full-disk FAT32 with `HELLO.TXT` + two-cluster `BIG.TXT` + long-named `LongFileName.TXT` + the pre-seeded `/etc`, `/etc/ok.txt`, `/home` and `/home/root` fixtures, Python-stdlib formatter) ([`tools/build_os.py`](../tools/build_os.py), [`tools/fat32_format.py`](../tools/fat32_format.py)). The interactive launcher boots from per-launch copies under `dist/`; with `--persist` (used by `run.bat`) the FAT32 root disk is `dist/atalanta-persist-root.img`, created on first use and kept across launches (ADR-0012).
-- **Tests**: 6 CTest document gates plus the `tools/build_os.py` boot smoke test (Bochs, `0xE9` + COM1, 31 checks: 1 build + 1 `persist_disk` launcher check + 29 boot, including `interactive_debugger`, `fat32_overwrite`, `fat32_append`, `fat32_delete`, `fat32_multicluster`, `fat32_subdir`, `fat32_lfn_read`, `fat32_lfn_write`, `fat32_lfn_delete`, `shell_pipeline`, `stdin_consumers`, `pipeline_redirect`, `shell_vars`, `shell_var_table_full`, `shell_relative_cd_no_double_slash`, `kernel_multitask`, `shell_tab_complete` and `sanity_guard`); `--check-golden` adds an opt-in `golden_image` check against the sha256 manifest (32 checks total); `--build-only --check-golden` runs 3 checks.
+- **Tests**: 6 CTest document gates plus the `tools/build_os.py` boot smoke test (Bochs, `0xE9` + COM1, 31 checks: 1 build + 1 `persist_disk` launcher check + 29 boot, including `interactive_debugger`, `fat32_overwrite`, `fat32_append`, `fat32_delete`, `fat32_multicluster`, `fat32_subdir`, `fat32_lfn_read`, `fat32_lfn_write`, `fat32_lfn_delete`, `shell_pipeline`, `stdin_consumers`, `pipeline_redirect`, `shell_vars`, `shell_var_table_full`, `shell_relative_cd_no_double_slash`, `kernel_multitask`, `shell_tab_complete` and `sanity_guard`); `--check-golden` adds an opt-in `golden_image` check against the sha256 manifest (32 checks total); `--build-only --check-golden` runs 3 checks. Local `.githooks/pre-commit` is auto-configured on first CMake configure (`ATALANTA_INSTALL_GIT_HOOKS`, TC-032) or via `python tools/setup_hooks.py`.
 - **Documents**: ADR-0001–0030 Accepted; ADR-0031–0032 Proposed; FR-01–FR-27 implemented; NFR-01–NFR-03 implemented; NFR-04 Windows host done, cross-host deferred; NFR-05 deferred (non-binding North Star).
 
 ## Next steps (recommended order)
@@ -54,7 +54,7 @@ source_of_truth: true
 | Boot smoke checks | 31 (`build_os.py`: 1 build + 1 `persist_disk` + 29 boot); 32 with `--check-golden` (`golden_image`); 3 with `--build-only --check-golden` |
 | Requirements | 27 FR + 5 NFR (FR-01–FR-27 implemented; NFR-01–NFR-03 implemented; NFR-04 Windows done, cross-host deferred; NFR-05 deferred) |
 | ADRs | 32 (30 Accepted + 2 Proposed) |
-| Task cards | 31 (30 Done + 1 Draft) |
+| Task cards | 32 (31 Done + 1 Draft) |
 | Controlled documents | re-measured by `check_docs.py` after this batch |
 | `AGENTS.md` size | within the 16 KB ceiling (`tools/check_context_budget.py`) |
 

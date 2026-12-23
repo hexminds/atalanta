@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.40
+version: 0.41
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -538,3 +538,14 @@ Implementation batch for P19, after the owner accepted ADR-0030 and confirmed TC
 **Documents synchronized**: ADR-0030 `Accepted`; TC-030 `Done` (acceptance and document-sync checkboxes ticked, actual changes recorded) and TC-029 finalized to `Done`; `docs/requirements.md` FR-27 → `Implemented`; `docs/traceability.md` FR-27 row + Gaps note; `docs/plan/roadmap.md` P19 → `done`; `docs/high-level-design.md` §28; `docs/testing.md` Boot 17 row + boot-smoke round; `docs/getting-started.md` Tab completion description; `docs/development-status.md` snapshot (phase line, planned list → none, documents, key numbers: 30 ADRs Accepted, 30 task cards Done); this entry; `.ai/task-cards/INDEX.md`/`.ai/sessions/INDEX.md` and `docs/context-map.md` regenerated.
 
 **Verification**: `python tools/build_os.py --check-golden` → 32 checks passed (0 failed), including `golden_image` and the extended `shell_tab_complete`; the document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.
+
+## 2026-12-23 — Auto-configure cross-platform git hooks and CI parity (TC-032)
+
+**Scope**: developer-experience tooling improvement modeled on Tatum `TC-412` (`e1f62014`) so fresh clones on Windows, Linux, and macOS activate `.githooks/pre-commit` automatically without external dependencies (`INV-05`, `INV-08`).
+
+- `CMakeLists.txt`: added `ATALANTA_INSTALL_GIT_HOOKS` (default `ON`) to set local `core.hooksPath = .githooks` during configure when `.git` exists (including `git worktree` checkouts), `CI` is unset, `Git` is found, and `core.hooksPath` is currently unset; custom settings are preserved and existing `.githooks` stays silent.
+- `tools/setup_hooks.py` (new): added a Python 3 standard-library bootstrap/verification script (`--check`, `--force`, `--repo`) for doc-only and `tools/build_os.py`-only workflows.
+- `.github/workflows/ci.yml`: added `python tools/check_context_budget.py --boot` to the `gates` job for parity with `.githooks/pre-commit`.
+- Synchronized `docs/operations.md`, `CONTRIBUTING.md`, `tools/README.md`, `docs/development-status.md`, this entry, `TC-032` (`Done`), `SESSION-20261223-02`, and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md`, and `docs/context-map.md`.
+
+**Verification**: 6/6 isolated temp git repo + `git worktree` cases passed (unset → `.githooks`, custom preserved, `-DATALANTA_INSTALL_GIT_HOOKS=OFF` skipped, `CI=true` skipped, worktree `.git` file, `setup_hooks.py` `--check`/default/warn/`--force`); main-repo `cmake` + `ctest` passed 6/6 document gates; all pre-commit gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) passed.

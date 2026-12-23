@@ -30,10 +30,11 @@ python tools/check_context_budget.py
 python tools/gen_context_map.py --check
 ```
 
-Enable the local hook once after cloning:
+The first `cmake -S . -B build` configure automatically sets local `core.hooksPath = .githooks` (Windows / Linux / macOS, including `git worktree` checkouts) without overwriting custom settings (`-DATALANTA_INSTALL_GIT_HOOKS=OFF` opts out). For doc-only or non-CMake workflows, enable or verify the local hook directly:
 
 ```sh
-git config core.hooksPath .githooks
+git clone -c core.hooksPath=.githooks <repo-url>   # on fresh clone
+python tools/setup_hooks.py                        # or configure an existing clone (--check / --force)
 ```
 
 Never bypass the hook with `--no-verify`; fix the content instead.

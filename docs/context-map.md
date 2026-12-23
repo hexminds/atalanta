@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 12 KB / 65 lines
+### `docs/development-status.md` — 13 KB / 66 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P19 complete — Shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 3.9 |
-| `## Status highlights` | 22 | 3.7 |
+| `## Current phase: P19 complete — Shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 4.3 |
+| `## Status highlights` | 22 | 4.0 |
 | `## Next steps (recommended order)` | 31 | 0.4 |
-| `## Open items and known issues` | 37 | 2.0 |
-| `## Key numbers (measured 2026-12-23)` | 48 | 0.6 |
-| `## Document map and maintenance` | 60 | 0.3 |
+| `## Open items and known issues` | 37 | 2.6 |
+| `## Key numbers (measured 2026-12-23)` | 49 | 0.7 |
+| `## Document map and maintenance` | 61 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -122,16 +122,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Forbidden practices` | 80 | 0.2 |
 | `## 8. Reporting` | 87 | 0.2 |
 
-### `docs/operations.md` — 5 KB / 81 lines
+### `docs/operations.md` — 5 KB / 83 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 2.0 |
-| `## 3. Environment pitfalls` | 59 | 1.1 |
-| `## 4. Temporary outputs` | 67 | 0.1 |
-| `## 5. Release and rollback` | 71 | 0.3 |
-| `## 6. Backup and recovery` | 78 | 0.2 |
+| `## 2. Build and test` | 27 | 2.6 |
+| `## 3. Environment pitfalls` | 61 | 1.1 |
+| `## 4. Temporary outputs` | 69 | 0.1 |
+| `## 5. Release and rollback` | 73 | 0.3 |
+| `## 6. Backup and recovery` | 80 | 0.2 |
 
 ### `docs/security-privacy.md` — 3 KB / 52 lines
 

@@ -8,6 +8,7 @@
 | `reflow_md.py` | Reflow Markdown prose to one paragraph per line | `--write` |
 | `build.sh` | Local build helper | `-c debug|release|both --test -j N` |
 | `build_os.py` | Kernel build + Bochs boot smoke test | `--build-only` |
+| `setup_hooks.py` | Configure/verify local git `core.hooksPath = .githooks` | `--check`, `--force`, `--repo` |
 
 All scripts use the Python 3 standard library only (INV-05). They read the repository, write only their own generated outputs (or temporary directories), and exit non-zero when a rule is violated.
 
