@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.41
+version: 0.42
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -67,7 +67,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0027](0027-shell-tab-completion.md) | Shell Tab completion of directory and file names | Accepted |
 | [ADR-0028](0028-shell-assignment-variable-reference.md) | Shell variable assignment accepts a variable reference | Accepted |
 | [ADR-0029](0029-shell-command-name-completion.md) | Shell command-name Tab completion | Accepted |
-| [ADR-0030](0030-shell-variable-name-completion.md) | Shell variable-name Tab completion | Proposed |
+| [ADR-0030](0030-shell-variable-name-completion.md) | Shell variable-name Tab completion | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

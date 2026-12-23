@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.39
+version: 0.40
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -524,3 +524,17 @@ Planning batch only; no implementation code was written. Goal: lay the P19 groun
 - `.ai/sessions/SESSION-20261223-01.md` (new), `.ai/task-cards/INDEX.md` and `.ai/sessions/INDEX.md` (regenerated), `docs/context-map.md` (regenerated).
 
 **Verification**: the document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green; no boot-smoke or golden-image check was run because no code changed (planning only). Implementation starts only after the owner accepts ADR-0030 and confirms TC-030.
+
+## 2026-12-23 — P19 implementation: shell variable-name Tab completion (ADR-0030 / TC-030)
+
+Implementation batch for P19, after the owner accepted ADR-0030 and confirmed TC-030. Red phase first: `tools/build_os.py` Boot 17 `shell_tab_complete` gained the five variable cases (which fail against the pre-P19 kernel), then the kernel change landed green.
+
+**Code and test changes**:
+
+- `kernel/kernel.mtm`: added `shell_var_collect(prefix, prefix_len)`, which fills the existing fixed completion tables with `$PWD` (via `g_cwd_path`), `$env:OS`/`$env:ARCH`/`$env:SHELL` (via `env_lookup`) and the ≤16 `$name` user variables from `g_var_name`, storing each candidate with a leading `$` and `g_comp_is_dir = 0`, with case-sensitive byte-wise matching identical to `var_find`/`env_lookup`/`shell_expand` and the shared 32-entry/120-byte caps. `shell_tab_complete` gained a first branch: when `name_n >= 1` and `g_cmd[name_start] == '$'` (36), it calls `shell_var_collect` and returns, leaving the command-position and directory/file branches untouched.
+- `tools/build_os.py`: Boot 17 `shell_tab_complete` extended with `$color = "red"` and `$count = "7"` (silent), `echo $P<Tab>` → `echo $PWD`, `echo $env:O<Tab>` → `echo $env:OS`, `echo $colo<Tab>` → `echo $color`, and `echo $c<Tab><Tab>` (extends `$c` to `$co`, lists `$color`/`$count`); the existing command-name and directory/file cases unchanged.
+- `tools/golden-images.sha256`: floppy hash regenerated (root hash unchanged; INV-08).
+
+**Documents synchronized**: ADR-0030 `Accepted`; TC-030 `Done` (acceptance and document-sync checkboxes ticked, actual changes recorded) and TC-029 finalized to `Done`; `docs/requirements.md` FR-27 → `Implemented`; `docs/traceability.md` FR-27 row + Gaps note; `docs/plan/roadmap.md` P19 → `done`; `docs/high-level-design.md` §28; `docs/testing.md` Boot 17 row + boot-smoke round; `docs/getting-started.md` Tab completion description; `docs/development-status.md` snapshot (phase line, planned list → none, documents, key numbers: 30 ADRs Accepted, 30 task cards Done); this entry; `.ai/task-cards/INDEX.md`/`.ai/sessions/INDEX.md` and `docs/context-map.md` regenerated.
+
+**Verification**: `python tools/build_os.py --check-golden` → 32 checks passed (0 failed), including `golden_image` and the extended `shell_tab_complete`; the document gates (`check_docs.py`, `doc_version.py --check`, `gen_ai_index.py --check`, `gen_context_map.py --check`, `check_context_budget.py`) re-run green.

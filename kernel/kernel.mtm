@@ -4095,6 +4095,83 @@ unsafe function shell_command_collect(prefix: pointer(u8), prefix_len: i32): voi
     }
 }
 
+// Collect variable-name candidates matching a '$'-prefixed token: the four
+// read-only built-ins $PWD/$env:OS/$env:ARCH/$env:SHELL (the same names
+// shell_expand resolves) plus the <=16 user variables in g_var_name. Candidates
+// keep their leading '$' so the shared completion paths append only the bytes
+// after the typed prefix; matching is case-sensitive, identical to
+// var_find/env_lookup/shell_expand. Variables are never directories (no "/").
+unsafe function shell_var_collect(prefix: pointer(u8), prefix_len: i32): void {
+    g_comp_count = 0;
+    if (prefix_len < 0) { return; }
+    let builtins: pointer(u8) = "$PWD $env:OS $env:ARCH $env:SHELL";
+    let i: i32 = 0;
+    let nstart: i32 = 0;
+    while (1) {
+        let ch: u8 = dereference(builtins + i);
+        if (ch == cast(u8, 32) || ch == cast(u8, 0)) {
+            let nlen: i32 = i - nstart;
+            if (nlen > 0) {
+                let match: i32 = 0;
+                if (prefix_len == 0) {
+                    match = 1;
+                } elseif (nlen >= prefix_len) {
+                    match = 1;
+                    let p: i32 = 0;
+                    while (p < prefix_len) {
+                        if (dereference(builtins + nstart + p) != dereference(prefix + p)) { match = 0; }
+                        p = p + 1;
+                    }
+                }
+                if (match != 0) {
+                    let base: i32 = g_comp_count * 128;
+                    let m: i32 = 0;
+                    while (m < nlen) {
+                        g_comp_names[base + m] = dereference(builtins + nstart + m);
+                        m = m + 1;
+                    }
+                    g_comp_len[g_comp_count] = nlen;
+                    g_comp_is_dir[g_comp_count] = 0;
+                    g_comp_count = g_comp_count + 1;
+                    if (g_comp_count >= 32) { return; }
+                }
+            }
+            if (ch == cast(u8, 0)) { break; }
+            nstart = i + 1;
+        }
+        i = i + 1;
+    }
+    let v: i32 = 0;
+    while (v < g_var_count) {
+        let base: i32 = g_comp_count * 128;
+        g_comp_names[base + 0] = cast(u8, 36);
+        let m: i32 = 0;
+        while (m < 15 && g_var_name[v * 16 + m] != cast(u8, 0)) {
+            g_comp_names[base + 1 + m] = g_var_name[v * 16 + m];
+            m = m + 1;
+        }
+        let nlen: i32 = m + 1;
+        let match: i32 = 0;
+        if (prefix_len == 0) {
+            match = 1;
+        } elseif (nlen >= prefix_len) {
+            match = 1;
+            let p: i32 = 0;
+            while (p < prefix_len) {
+                if (g_comp_names[base + p] != dereference(prefix + p)) { match = 0; }
+                p = p + 1;
+            }
+        }
+        if (match != 0) {
+            g_comp_len[g_comp_count] = nlen;
+            g_comp_is_dir[g_comp_count] = 0;
+            g_comp_count = g_comp_count + 1;
+            if (g_comp_count >= 32) { return; }
+        }
+        v = v + 1;
+    }
+}
+
 unsafe function shell_exec_body(): void {
     if (g_cmd_len == 0) { return; }
     if (cmd_eq("help")) {
@@ -4438,7 +4515,9 @@ unsafe function shell_tab_complete(): void {
     if (last_slash >= 0) { name_start = last_slash + 1; }
     let name_n: i32 = we - name_start;
 
-    if (ws == 0 && last_slash < 0) {
+    if (name_n >= 1 && g_cmd[name_start] == cast(u8, 36)) {
+        shell_var_collect(cast(pointer(u8), address(g_cmd[0])) + name_start, name_n);
+    } elseif (ws == 0 && last_slash < 0) {
         shell_command_collect(cast(pointer(u8), address(g_cmd[0])) + name_start, name_n);
     } else {
         let dir_clu: u32 = g_cwd_cluster;

@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.37
+version: 0.38
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -207,15 +207,15 @@ P18.1 is implemented per ADR-0027 (TC-027): the shell line editor completes dire
 
 Exit criteria for P18: FR-25, the design documents, ADR-0027, the `shell_tab_complete` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 19. Phase P19 — Shell variable-name Tab completion (planned)
+## 19. Phase P19 — Shell variable-name Tab completion (done)
 
-P19.1 is planned per ADR-0030 (TC-030): on Tab, when the current name component begins with `$`, the editor completes a variable name against the read-only built-ins (`$PWD`, `$env:OS`, `$env:ARCH`, `$env:SHELL`) and the ≤16 `$name` user variables in the fixed variable table, reusing the single-match/common-prefix/candidate-list code paths with case-sensitive byte-wise matching. Out of P19 scope and still deferred: case-insensitive matching.
+P19.1 is implemented per ADR-0030 (TC-030): on Tab, when the current name component begins with `$`, the editor completes a variable name against the read-only built-ins (`$PWD`, `$env:OS`, `$env:ARCH`, `$env:SHELL`) and the ≤16 `$name` user variables in the fixed variable table, reusing the single-match/common-prefix/candidate-list code paths with case-sensitive byte-wise matching. Out of P19 scope and still deferred: case-insensitive matching.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
 | P19.1 | Shell variable-name Tab completion (TC-030 / ADR-0030) — a `$`-trigger branch before the command-position and directory/file branches calls `shell_var_collect`, which fills the fixed completion tables with the `$`-prefixed built-ins (`$PWD` via `g_cwd_path`, `$env:OS`/`$env:ARCH`/`$env:SHELL` via `env_lookup`) and the ≤16 user variables from `g_var_name`; matching is case-sensitive byte-wise and agrees with `var_find`/`env_lookup`/`shell_expand` | L2 | The boot smoke test assigns `$color = "red"` and `$count = "7"` (silent), then completes `echo $P<Tab>` to `echo $PWD` (Enter prints the current path), `echo $env:O<Tab>` to `echo $env:OS` (Enter prints `Matum x64 OS`), `echo $colo<Tab>` to `echo $color` (Enter prints `red`) and `echo $c<Tab><Tab>` to the `$color`/`$count` candidate list; the existing command-name and directory/file cases are unchanged (`shell_tab_complete` check) |
 
-Exit criteria for P19: FR-27, the design documents, ADR-0030, the extended `shell_tab_complete` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). Implementation starts only after ADR-0030 is `Accepted` and TC-030 is `Confirmed`.
+Exit criteria for P19: FR-27, the design documents, ADR-0030, the extended `shell_tab_complete` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged).
 
 ## 20. Sequencing rules
 

@@ -2,7 +2,7 @@
 title: Shell variable-name Tab completion
 adr_id: ADR-0030
 version: 0.1
-status: Proposed
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
 deciders: funnyddq

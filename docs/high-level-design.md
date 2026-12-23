@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.29
+version: 0.30
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 category: design
 source_of_truth: true
 ---
@@ -277,3 +277,12 @@ The full decision is in [`adr/0027-shell-tab-completion.md`](adr/0027-shell-tab-
 - Behavior: the single-match/common-prefix/candidate-list paths are shared unchanged; matching is case-sensitive byte-wise (identical to `cmd_eq`), and the 120-byte command-buffer guard is respected exactly as in ADR-0027.
 
 The full decision is in [`adr/0029-shell-command-name-completion.md`](adr/0029-shell-command-name-completion.md).
+
+## 28. Decided by ADR-0030
+
+- Trigger: on Tab, `shell_tab_complete` first checks whether the token under the cursor starts with `$` (`name_n >= 1` and `g_cmd[name_start] == 36`); when it does, it calls `shell_var_collect(prefix, name_n)` and returns, skipping the ADR-0029 command-position branch and the ADR-0027 directory/file branch. Every other token keeps those branches unchanged.
+- Candidate sources: `shell_var_collect` fills the existing fixed completion tables with the read-only built-ins the shell resolves — `$PWD` (backed by `g_cwd_path`) and `$env:OS`/`$env:ARCH`/`$env:SHELL` (backed by `env_lookup`) — plus `$<name>` for each of the ≤16 user variables in `g_var_name` (`var_find`'s table). Candidates are stored with the leading `$` and `g_comp_is_dir[i] = 0`, so variables never gain a trailing `/`.
+- Matching: case-sensitive byte-wise and identical to `var_find`/`env_lookup`/`shell_expand`, so completion cannot suggest a variable the shell would then reject; completion completes the reference name only, never the resolved value.
+- Behavior: the single-match/common-prefix/candidate-list paths are shared unchanged (the same `g_comp_names` 128-byte stride, `g_comp_len`, `g_comp_count`, the 32-entry cap and the 120-byte command-buffer guard). The candidate set is at most 4 built-ins + 16 user variables = 20, so it cannot reach the 32-entry cap on its own.
+
+The full decision is in [`adr/0030-shell-variable-name-completion.md`](adr/0030-shell-variable-name-completion.md).

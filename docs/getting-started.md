@@ -1,10 +1,10 @@
 ---
 title: Getting Started — compile, configure Bochs, boot
 doc_id: GETTING-STARTED
-version: 0.12
+version: 0.13
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 category: overview
 source_of_truth: false
 ---
@@ -59,7 +59,7 @@ By default `--run-gui` boots from per-launch copies of both images and removes t
 
 The `--run-gui` configuration is `floppya` = the per-launch floppy copy, `ata0-master` = the per-launch root copy (or `atalanta-persist-root.img` with `--persist`, C=256 H=16 S=32), `boot: floppy`. It differs from the smoke-test configuration only in two ways: it keeps the GUI (no `display_library: nogui`) and it records COM1 to a file instead of a socket.
 
-The kernel boots from the floppy, mounts the FAT32 root at `/`, prints the banner to the VGA console and the COM1 log, and drops to the `root@hermes: /home/root #` prompt. `help`, `info`, `mem`, `echo`, `ls`, `cat`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `wc`, `head`, `tail`, `spawn`, `ps`, `kill`, `exit` and `halt` are available at the prompt, plus PowerShell-style shell variables (`$name = "value"`, `$name = 1` or `$name = $other`, `$PWD`) and the read-only `$env:OS`/`$env:ARCH`/`$env:SHELL` entries. `spawn worker` / `spawn busy` start a built-in demo task on the preemptive round-robin scheduler, `ps` lists the task table, and `kill <id>` removes a task. Pressing the power button, running `exit` or running `halt` ends the session. Pressing Tab completes directory and file names, and built-in command names when the cursor is on the first token of a line: a single match is completed in place (directories gain a trailing `/`, commands do not), multiple matches extend their common prefix, and a second Tab lists the candidates (ADR-0027, ADR-0029).
+The kernel boots from the floppy, mounts the FAT32 root at `/`, prints the banner to the VGA console and the COM1 log, and drops to the `root@hermes: /home/root #` prompt. `help`, `info`, `mem`, `echo`, `ls`, `cat`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `wc`, `head`, `tail`, `spawn`, `ps`, `kill`, `exit` and `halt` are available at the prompt, plus PowerShell-style shell variables (`$name = "value"`, `$name = 1` or `$name = $other`, `$PWD`) and the read-only `$env:OS`/`$env:ARCH`/`$env:SHELL` entries. `spawn worker` / `spawn busy` start a built-in demo task on the preemptive round-robin scheduler, `ps` lists the task table, and `kill <id>` removes a task. Pressing the power button, running `exit` or running `halt` ends the session. Pressing Tab completes directory and file names, built-in command names when the cursor is on the first token of a line, and variable names (`$PWD`, `$env:OS`/`$env:ARCH`/`$env:SHELL`, and the `$name` user variables) when the current token begins with `$`: a single match is completed in place (directories gain a trailing `/`, commands and variables do not), multiple matches extend their common prefix, and a second Tab lists the candidates (ADR-0027, ADR-0029, ADR-0030).
 
 ## 5. Troubleshooting
 

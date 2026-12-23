@@ -1138,6 +1138,12 @@ def main() -> int:
             (b"echo x > /foobar1.txt\n", "write ok", 3.0),
             (b"echo y > /foobar2.txt\n", "write ok", 3.0),
             (b"ls /foo\t\n", "ls /foobar", 3.0),
+            (b"$color = \"red\"\n", "root@hermes: / #", 3.0),
+            (b"$count = \"7\"\n", "root@hermes: / #", 3.0),
+            (b"echo $P\t\n", "echo $PWD", 3.0),
+            (b"echo $env:O\t\n", "echo $env:OS", 3.0),
+            (b"echo $colo\t\n", "echo $color", 3.0),
+            (b"echo $c\t\t\n", "var: not found", 3.0),
             (b"halt\n", "System halted.", 3.0),
         ])
         check("shell_tab_complete",
@@ -1152,6 +1158,13 @@ def main() -> int:
               and "Matum x64 OS | Long Mode" in serial_tab
               and "santest\nspawn" in serial_tab
               and "Unknown command: s" in serial_tab
+              and "echo $PWD" in serial_tab
+              and "echo $env:OS" in serial_tab
+              and "Matum x64 OS\n" in serial_tab
+              and "echo $color" in serial_tab
+              and "red\n" in serial_tab
+              and "$color\n$count" in serial_tab
+              and "var: not found" in serial_tab
               and "System halted." in serial_tab,
               f"serial={serial_tab[:8000]!r}")
 

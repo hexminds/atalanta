@@ -2,7 +2,7 @@
 card_id: TC-030
 title: Shell variable-name Tab completion
 level: L2
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-23
 related_adr: [ADR-0030]
@@ -70,22 +70,22 @@ L2. This is a new user-visible console behavior (variable-name completion). ADR-
 
 ## Acceptance
 
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded
-- [ ] Verification row from AGENTS.md section 2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
-- [ ] No new compiler warnings
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded
+- [x] Verification row from AGENTS.md section 2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] docs/requirements.md (FR-27), docs/traceability.md
-- [ ] docs/high-level-design.md section 28, docs/testing.md, docs/getting-started.md, docs/glossary.md, docs/plan/roadmap.md (P19)
-- [ ] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
-- [ ] docs/adr/0030-shell-variable-name-completion.md (`Accepted`), docs/adr/README.md
-- [ ] `.ai` card/index/session
+- [x] docs/requirements.md (FR-27), docs/traceability.md
+- [x] docs/high-level-design.md section 28, docs/testing.md, docs/getting-started.md, docs/glossary.md, docs/plan/roadmap.md (P19)
+- [x] docs/development-status.md, docs/development-log.md, docs/context-map.md (regenerated)
+- [x] docs/adr/0030-shell-variable-name-completion.md (`Accepted`), docs/adr/README.md
+- [x] `.ai` card/index/session
 
 ## Actual Changes / Deviations (fill in when done)
 
-none (Draft)
+Implemented as planned, no deviations. `kernel/kernel.mtm` gained `shell_var_collect(prefix, prefix_len)` and the `$`-trigger branch (`name_n >= 1 && g_cmd[name_start] == 36`) at the top of `shell_tab_complete`; candidates are `$PWD`/`$env:OS`/`$env:ARCH`/`$env:SHELL` plus the ≤16 `$name` user variables, case-sensitive with `g_comp_is_dir = 0`. `tools/build_os.py` Boot 17 gained the five variable cases; `tools/golden-images.sha256` floppy hash regenerated (root unchanged). All documents synced; `python tools/build_os.py --check-golden` → 32 passed, 0 failed.

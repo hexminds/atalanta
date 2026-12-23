@@ -47,11 +47,11 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P18 complete — Shell Tab completion (ADR-0027 `Accepted` / TC-027 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`); shell command-name Tab completion (ADR-0029 `Accepted` / TC-029 `Done`); P19 planned — Shell variable-name Tab completion (ADR-0030 `Proposed` / TC-030 `Draft`)` | 16 | 3.8 |
-| `## Status highlights` | 22 | 3.8 |
-| `## Next steps (recommended order)` | 31 | 0.5 |
-| `## Open items and known issues` | 37 | 1.9 |
-| `## Key numbers (measured 2026-12-23)` | 48 | 0.7 |
+| `## Current phase: P19 complete — Shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 3.9 |
+| `## Status highlights` | 22 | 3.7 |
+| `## Next steps (recommended order)` | 31 | 0.4 |
+| `## Open items and known issues` | 37 | 2.0 |
+| `## Key numbers (measured 2026-12-23)` | 48 | 0.6 |
 | `## Document map and maintenance` | 60 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 57 | 0.3 |
 | `## 4. Rules` | 65 | 0.4 |
 
-### `docs/high-level-design.md` — 36 KB / 280 lines
+### `docs/high-level-design.md` — 38 KB / 289 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -107,6 +107,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 25. Decided by ADR-0026` | 253 | 1.9 |
 | `## 26. Decided by ADR-0027` | 263 | 1.3 |
 | `## 27. Decided by ADR-0029` | 272 | 1.4 |
+| `## 28. Decided by ADR-0030` | 281 | 1.5 |
 
 ### `docs/testing.md` — 14 KB / 90 lines
 
@@ -114,7 +115,7 @@ This file answers one question: **which sections should I read for this task**. 
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 10.5 |
+| `## 3. Tests` | 47 | 10.9 |
 | `## 4. External dependencies` | 68 | 0.3 |
 | `## 5. Golden policy` | 72 | 0.4 |
 | `## 6. Test data` | 76 | 0.1 |
@@ -146,7 +147,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 50 | 4.0 |
+| `## Gaps` | 50 | 4.1 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -194,7 +195,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 16. Phase P16 — Hermes shell variables, `$env:` and prompt (done)` | 180 | 2.9 |
 | `## 17. Phase P17 — Kernel multitasking (done)` | 190 | 1.4 |
 | `## 18. Phase P18 — Shell Tab completion (done)` | 200 | 1.8 |
-| `## 19. Phase P19 — Shell variable-name Tab completion (planned)` | 210 | 1.8 |
+| `## 19. Phase P19 — Shell variable-name Tab completion (done)` | 210 | 1.7 |
 | `## 20. Sequencing rules` | 220 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
