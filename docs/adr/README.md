@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.43
+version: 0.44
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -70,6 +70,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0030](0030-shell-variable-name-completion.md) | Shell variable-name Tab completion | Accepted |
 | [ADR-0031](0031-cross-host-byte-identity-masm-tatum-win64.md) | Cross-host byte-identity: unify on the MASM backend and Tatum win64 | Proposed |
 | [ADR-0032](0032-strong-typed-objects-capability-driven-execution.md) | Strong-typed executable objects and capability-driven execution (North Star) | Proposed |
+| [ADR-0033](0033-kernel-heap-allocator.md) | Kernel heap allocator (kmalloc/kfree) | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

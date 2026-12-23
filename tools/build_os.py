@@ -1174,6 +1174,18 @@ def main() -> int:
               and "System halted." in serial_tab,
               f"serial={serial_tab[:8000]!r}")
 
+        # Boot 18: kernel heap allocator self-test (ADR-0033 / FR-28). The
+        # `heap` command drives alloc/free/coalescing/alignment/out-of-memory
+        # and prints "Heap self-test: OK", then trips the double-free guard.
+        os_heap = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_heap.img")
+        serial_heap, _, _ = boot_and_drive(tmp, os_heap, root_img, [
+            (b"heap\n", "desc=kfree: double free", 8.0),
+        ])
+        check("heap_self_test",
+              "Heap self-test: OK" in serial_heap
+              and "PANIC code=144 desc=kfree: double free" in serial_heap,
+              f"serial={serial_heap[:500]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 

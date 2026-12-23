@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.42
+version: 0.43
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -561,3 +561,16 @@ Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93
 **Documents synchronized**: TC-031 `Draft` → `Done` (acceptance and document-sync boxes ticked, actual changes recorded); `docs/development-status.md` snapshot (Planned line, open-item row and key numbers now 32 task cards `Done`); this entry; `.ai/task-cards/INDEX.md`/`.ai/sessions/INDEX.md` and `docs/context-map.md` regenerated. ADR-0031 stays `Proposed` (owner acceptance and Matum M1-M3 still pending) and NFR-04 stays `Deferred`.
 
 **Verification**: `python tools/build_os.py --check-golden` → 32 checks passed (0 failed), including `golden_image` (root hash unchanged; INV-08); the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green. End-to-end Linux build remains deferred to Matum M1-M3 (ADR-0031 phasing B).
+## 2026-12-23 — Kernel heap allocator (ADR-0033 / TC-033)
+
+**Scope**: implement the P20 general-purpose kernel heap per ADR-0033 — `heap_init()`, `kmalloc(size)` and `kfree(ptr)` plus a deterministic `heap` self-test shell command, backed by the PMM with a first-fit boundary-tag free list.
+
+- `kernel/kernel.mtm`: added `heap_init`, `kmalloc`, `kfree` and `heap_self_test` and registered the `heap` command. The allocator is a first-fit free list in ascending address order (INV-04) with 16-byte alignment, a 16-byte header (a size with a low-bit used/free flag, a magic guard word `0x48454150` and a `next` link) plus an 8-byte mirrored size footer, immediate forward/backward coalescing on free, and on-demand 4 KiB arena growth mapped with `vmm_map_page`. `kmalloc` returns null on PMM exhaustion; `kfree(NULL)` is a no-op; a double free or a corrupted magic trips the guard panic `PANIC code=144 desc=kfree: double free` (INV-06, ADR-0009). Fixed the alignment-mask constant to use `~cast(u64, N)` instead of a sign-overflowing hex literal, and removed the temporary debug output.
+- `tools/build_os.py`: added the Boot 18 `heap_self_test` check (drives `heap` over COM1 and asserts the deterministic transcript plus the double-free panic).
+- `tools/golden-images.sha256`: regenerated the `atalanta-floppy.img` hash (INV-08).
+
+**Documents synchronized**: `docs/requirements.md` (FR-28, version 0.39 → 0.40); `docs/traceability.md` (FR-28 row and tracking note, version 0.39 → 0.40); `docs/high-level-design.md` (§29 ADR-0033 plus component rows, version 0.30 → 0.31); `docs/adr/0033-kernel-heap-allocator.md` (`Accepted`); `docs/development-status.md` (P20 snapshot, version 0.43 → 0.44); this entry; `TC-033` (`Done`); `SESSION-20261223-05`; and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
+
+**TDD evidence**: the Boot 18 `heap_self_test` step was added first (red: `heap` is not yet a command, so the transcript marker never appears) and passed after implementation (green), matching the card's red/green plan.
+
+**Verification**: `python tools/build_os.py --check-golden` → 33 checks passed (0 failed), including `heap_self_test` and `golden_image`; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.

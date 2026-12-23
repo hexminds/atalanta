@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.30
+version: 0.31
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -24,6 +24,7 @@ source_of_truth: true
 | FAT32 driver | Parse the full-disk FAT32 volume (BPB, FAT, clusters), resolve cluster chains, read files, create, overwrite, append and delete files (single-cluster and up to four clusters by allocating, linking, zero-padding and freeing clusters as needed), and read/write VFAT long file names (assemble and decode LFN entries to UTF-8, convert UTF-8 to UTF-16LE, generate short-name aliases, free LFN entries on delete) (ADR-0008, ADR-0010, ADR-0013, ADR-0014, ADR-0015, ADR-0017). | `kernel/kernel.mtm` (Matum) |
 | VFS | A single mount of the FAT32 root directory at `/`; lists a directory, reads a file by name (long name preferred, 8.3 fallback) and creates, overwrites, appends to or deletes a file (up to four clusters). | `kernel/kernel.mtm` (Matum) |
 | Debugger monitor | Interactive COM1 command loop entered on a debugger stop (`dbg`, `#BP`, `#DB`) with a fixed `DEBUG stop=<reason> rip=0x<hex>` / `dbg> ` contract; reads/writes identity-mapped memory and drives software breakpoints and single-step (ADR-0011). | `kernel/kernel.mtm` (Matum) |
+| Heap allocator | Boundary-tag first-fit free list with immediate coalescing, 16-byte alignment and a reserved kernel-heap region grown on demand in 4 KiB PMM frames (ADR-0033). | `kernel/kernel.mtm` (Matum) |
 
 Layers communicate only downward: the bootloader calls the kernel entry; the kernel calls the console; the VFS calls the FAT32 driver, which calls the block device driver. No layer reaches into a lower layer's private data.
 
@@ -84,6 +85,7 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append, delete (cluster-chain free), multi-cluster create/overwrite/append up to four clusters (chain link/extend/free), VFAT LFN read/write (assemble/decode LFN entries, UTF-8 <-> UTF-16LE conversion, short-alias generation, LFN delete) and component-wise directory lookup/create/remove (`fat32_find_in`, `fat32_mkdir`, `fat32_rmdir`); owns no path policy. |
 | VFS | The single `/` mount, absolute/relative path resolution by name (long name preferred, 8.3 fallback) (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of a file plus directory create/enter/remove; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
+| Heap allocator | `heap_init`/`kmalloc`/`kfree`: 16-byte-aligned first-fit allocation over a boundary-tag free list (16-byte header + 8-byte footer), immediate forward/backward coalescing, 4 KiB PMM-backed arena growth and a null return on OOM; owns no path or filesystem policy. |
 
 ## 7. Host build (Windows-first)
 
@@ -286,3 +288,12 @@ The full decision is in [`adr/0029-shell-command-name-completion.md`](adr/0029-s
 - Behavior: the single-match/common-prefix/candidate-list paths are shared unchanged (the same `g_comp_names` 128-byte stride, `g_comp_len`, `g_comp_count`, the 32-entry cap and the 120-byte command-buffer guard). The candidate set is at most 4 built-ins + 16 user variables = 20, so it cannot reach the 32-entry cap on its own.
 
 The full decision is in [`adr/0030-shell-variable-name-completion.md`](adr/0030-shell-variable-name-completion.md).
+
+## 29. Decided by ADR-0033
+
+- Allocation: `kmalloc(size)` scans an address-ordered free list (ascending, first-fit) and returns a 16-byte-aligned payload, or null when the PMM is exhausted.
+- Bookkeeping: each block carries a 16-byte header (size with a low-bit used/free flag, magic `0x48454150`, next free-list link) plus an 8-byte footer mirroring the size, so forward and backward coalescing in `kfree` are both O(1).
+- Arena: the heap is a reserved kernel-heap region grown on demand in 4 KiB PMM frames mapped with `vmm_map_page`; `heap_init` runs in `kernel_main` after PMM/VMM init.
+- Failure: `kfree(NULL)` is a no-op; a double free or a corrupted magic trips a guard panic with a stable code (INV-06). No locking this increment (single-core, no interrupt-context allocation).
+
+The full decision is in [`adr/0033-kernel-heap-allocator.md`](adr/0033-kernel-heap-allocator.md).
