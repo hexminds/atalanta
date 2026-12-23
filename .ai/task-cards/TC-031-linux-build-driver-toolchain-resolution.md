@@ -2,7 +2,7 @@
 card_id: TC-031
 title: Linux build-driver toolchain resolution
 level: L1
-status: Draft
+status: Done
 owner: funnyddq
 created: 2026-12-23
 related_adr: [ADR-0031]
@@ -52,17 +52,19 @@ L1. Internal build-tooling detail (toolchain discovery); no kernel, user-visible
 
 ## Acceptance
 
-- [ ] Windows `--check-golden` still passes (no regression)
-- [ ] Verification row from AGENTS.md section 2.2 applied
-- [ ] Generated artifacts regenerated and checked
-- [ ] Controlled documents bumped once
-- [ ] Commit message carries a type prefix and an anchor
+- [x] Windows `--check-golden` still passes (no regression)
+- [x] Verification row from AGENTS.md section 2.2 applied
+- [x] Generated artifacts regenerated and checked
+- [x] Controlled documents bumped once
+- [x] Commit message carries a type prefix and an anchor
 
 ## Documents to Sync
 
-- [ ] `docs/adr/0031-cross-host-byte-identity-masm-tatum-win64.md` (new, `Proposed`), `docs/adr/README.md`
-- [ ] `.ai` card/index
+- [x] `docs/adr/0031-cross-host-byte-identity-masm-tatum-win64.md` (new, `Proposed`), `docs/adr/README.md`
+- [x] `.ai` card/index
 
 ## Actual Changes / Deviations (fill in when done)
 
-(To be filled after implementation.)
+- **Changes**: `tools/build_os.py` (landed in commit `93f567a`) — the `MATUMC`, `TATUM` and `TATUM_LINK` `find_exe` candidate lists gained the extension-less Linux/macOS sibling paths (`../matum/build/matumc`, `../matum/build-release/matumc`, `../tatum/build-release/bin/Release/tatum` and `tatum-link`, `../tatum/build/bin/Debug/tatum` and `tatum-link`) appended after the existing `.exe` entries, so Windows still resolves the `.exe` entries first (INV-08) and Linux/macOS resolve the suffix-less entries; no control-flow change and no new dependency (INV-05). ADR-0031 and its `docs/adr/README.md` row were added `Proposed`; this card is finalized to `Done` with the acceptance and document-sync evidence recorded, and `.ai/task-cards/INDEX.md` regenerated.
+- **Verification**: `python tools/build_os.py --check-golden` → 32 checks passed (0 failed), including `golden_image` (root hash unchanged; INV-08); the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.
+- **Deviations**: none. End-to-end Linux build remains deferred to Matum M1-M3 (ADR-0031 phasing B); ADR-0031 stays `Proposed` and NFR-04 stays `Deferred`.

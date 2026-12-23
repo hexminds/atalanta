@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.41
+version: 0.42
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -549,3 +549,15 @@ Implementation batch for P19, after the owner accepted ADR-0030 and confirmed TC
 - Synchronized `docs/operations.md`, `CONTRIBUTING.md`, `tools/README.md`, `docs/development-status.md`, this entry, `TC-032` (`Done`), `SESSION-20261223-02`, and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md`, and `docs/context-map.md`.
 
 **Verification**: 6/6 isolated temp git repo + `git worktree` cases passed (unset → `.githooks`, custom preserved, `-DATALANTA_INSTALL_GIT_HOOKS=OFF` skipped, `CI=true` skipped, worktree `.git` file, `setup_hooks.py` `--check`/default/warn/`--force`); main-repo `cmake` + `ctest` passed 6/6 document gates; all pre-commit gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) passed.
+
+## 2026-12-23 — Linux build-driver toolchain resolution finalized (ADR-0031 / TC-031)
+
+Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93f567a` (`feat(build): resolve Linux suffix-less toolchain paths`). No new kernel/imaging code; this batch finalizes the card and its evidence, leaving ADR-0031 `Proposed` and NFR-04 `Deferred` (end-to-end Linux build still blocked on the Matum `x64-freestanding` port, ADR-0031 phasing B).
+
+**Changes**:
+
+- `tools/build_os.py` (landed in `93f567a`): the `MATUMC`, `TATUM` and `TATUM_LINK` `find_exe` candidate lists gained the extension-less Linux/macOS sibling paths (`../matum/build/matumc`, `../matum/build-release/matumc`, `../tatum/build-release/bin/Release/tatum` and `tatum-link`, `../tatum/build/bin/Debug/tatum` and `tatum-link`) appended after the `.exe` entries, so Windows still resolves the `.exe` entries first (INV-08) and Linux/macOS resolve the suffix-less entries; no control-flow change and no new dependency (INV-05).
+
+**Documents synchronized**: TC-031 `Draft` → `Done` (acceptance and document-sync boxes ticked, actual changes recorded); `docs/development-status.md` snapshot (Planned line, open-item row and key numbers now 32 task cards `Done`); this entry; `.ai/task-cards/INDEX.md`/`.ai/sessions/INDEX.md` and `docs/context-map.md` regenerated. ADR-0031 stays `Proposed` (owner acceptance and Matum M1-M3 still pending) and NFR-04 stays `Deferred`.
+
+**Verification**: `python tools/build_os.py --check-golden` → 32 checks passed (0 failed), including `golden_image` (root hash unchanged; INV-08); the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green. End-to-end Linux build remains deferred to Matum M1-M3 (ADR-0031 phasing B).

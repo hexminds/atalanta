@@ -51,7 +51,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## Status highlights` | 22 | 4.0 |
 | `## Next steps (recommended order)` | 31 | 0.4 |
 | `## Open items and known issues` | 37 | 2.6 |
-| `## Key numbers (measured 2026-12-23)` | 49 | 0.7 |
+| `## Key numbers (measured 2026-12-23)` | 49 | 0.6 |
 | `## Document map and maintenance` | 61 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
