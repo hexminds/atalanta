@@ -89,7 +89,9 @@ def find_exe(env_names, candidates, fallback: str):
 MATUMC = find_exe(
     ["MATUMC", "MATUM_COMPILER"],
     [ROOT / ".." / "matum" / "build" / "matumc.exe",
-     ROOT / ".." / "matum" / "build-release" / "matumc.exe"],
+     ROOT / ".." / "matum" / "build-release" / "matumc.exe",
+     ROOT / ".." / "matum" / "build" / "matumc",
+     ROOT / ".." / "matum" / "build-release" / "matumc"],
     "matumc",
 )
 
@@ -99,13 +101,17 @@ MATUMC_DIR = Path(MATUMC).parent if MATUMC else None
 TATUM = find_exe(
     ["MATUM_TATUM"],
     [ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum.exe"],
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum.exe",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum",
+     ROOT / ".." / "tatum" / "build" / "bin" / "Debug" / "tatum"],
     "tatum",
 )
 TATUM_LINK = find_exe(
     ["MATUM_TATUM_LINK"],
     [ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link.exe"],
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link.exe",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link",
+     ROOT / ".." / "tatum" / "build" / "bin" / "Debug" / "tatum-link"],
     "tatum-link",
 )
 BOCHS = find_exe(
