@@ -1,7 +1,7 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-23
@@ -40,7 +40,7 @@ python tools/build_os.py --run-gui --persist  # GUI run that keeps the FAT32 roo
 
 The boot smoke test SKIPs when Bochs is not installed.
 
-The build driver locates Matum, Tatum and Bochs in this order: environment variables, sibling repositories `../matum` and `../tatum`, then `PATH`. It produces a deterministic 10 MiB flat disk image and runs the Bochs boot smoke test over the `0xE9` debug port and COM1 (ADR-0002).
+The build driver locates Matum, Tatum and Bochs in this order: environment variables, `PATH`, then sibling repositories `../matum` and `../tatum` (relative path fallback). It produces a deterministic 10 MiB flat disk image and runs the Bochs boot smoke test over the `0xE9` debug port and COM1 (ADR-0002).
 
 The documentation gates remain registered as CTest cases:
 

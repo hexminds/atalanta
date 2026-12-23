@@ -15,8 +15,8 @@ Usage:
 
 Toolchain resolution order for each tool (matumc, tatum, tatum-link, bochs):
     1. Environment override (MATUMC / MATUM_TATUM / MATUM_TATUM_LINK / MATUM_BOCHS).
-    2. Sibling repositories: ../matum and ../tatum.
-    3. PATH.
+    2. PATH.
+    3. Sibling repositories: ../matum and ../tatum (relative path fallback).
 
 Only the Python 3 standard library is used (INV-05).
 """
@@ -80,17 +80,24 @@ def find_exe(env_names, candidates, fallback: str):
         value = os.environ.get(env_name)
         if value and os.path.isfile(value):
             return value
+    resolved = shutil.which(fallback)
+    if resolved:
+        return resolved
     for candidate in candidates:
         if os.path.isfile(candidate):
             return str(candidate)
-    return shutil.which(fallback)
+    return None
 
 
 MATUMC = find_exe(
     ["MATUMC", "MATUM_COMPILER"],
-    [ROOT / ".." / "matum" / "build" / "matumc.exe",
-     ROOT / ".." / "matum" / "build-release" / "matumc.exe",
+    [ROOT / ".." / "matum" / "build" / "release" / "matumc.exe",
+     ROOT / ".." / "matum" / "build" / "release" / "matumc",
+     ROOT / ".." / "matum" / "build" / "matumc.exe",
      ROOT / ".." / "matum" / "build" / "matumc",
+     ROOT / ".." / "matum" / "build" / "debug" / "matumc.exe",
+     ROOT / ".." / "matum" / "build" / "debug" / "matumc",
+     ROOT / ".." / "matum" / "build-release" / "matumc.exe",
      ROOT / ".." / "matum" / "build-release" / "matumc"],
     "matumc",
 )
@@ -100,18 +107,34 @@ MATUMC = find_exe(
 MATUMC_DIR = Path(MATUMC).parent if MATUMC else None
 TATUM = find_exe(
     ["MATUM_TATUM"],
-    [ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum.exe",
+    [ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum.exe",
+     ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum",
+     ROOT / ".." / "tatum" / "build" / "bin" / "tatum.exe",
+     ROOT / ".." / "tatum" / "build" / "bin" / "tatum",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum.exe",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum.exe",
      ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Debug" / "tatum"],
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum.exe",
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum",
+     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum.exe",
+     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum"],
     "tatum",
 )
 TATUM_LINK = find_exe(
     ["MATUM_TATUM_LINK"],
-    [ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link.exe",
+    [ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum-link.exe",
+     ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum-link",
+     ROOT / ".." / "tatum" / "build" / "bin" / "tatum-link.exe",
+     ROOT / ".." / "tatum" / "build" / "bin" / "tatum-link",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum-link.exe",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum-link",
+     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link.exe",
      ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Debug" / "tatum-link"],
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link.exe",
+     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link",
+     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum-link.exe",
+     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum-link"],
     "tatum-link",
 )
 BOCHS = find_exe(
