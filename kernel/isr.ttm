@@ -8,6 +8,7 @@ section .text
 global lidt_load
 global lgdt_load
 global ltr_load
+global load_cr3
 global outb
 global outw
 global inb
@@ -49,6 +50,11 @@ lgdt_load:
 // void ltr_load(u16 selector)  -- CX = TSS segment selector
 ltr_load:
     ltr cx
+    ret
+
+// void load_cr3(u64 cr3)  -- RCX = physical PML4 base
+load_cr3:
+    mov cr3, rcx
     ret
 
 // void outb(u16 port, u8 val) -- RCX = port, RDX = val

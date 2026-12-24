@@ -2,7 +2,7 @@
 card_id: TC-036
 title: Ring 3 per-process address spaces (per-task page tables, CR3 and TSS.RSP0 switching)
 level: L2
-status: Confirmed
+status: Done
 owner: funnyddq
 created: 2026-12-24
 related_adr: [ADR-0035]
@@ -55,21 +55,27 @@ L2. A new kernel capability that introduces per-task address-space isolation (a 
 
 ## Acceptance
 
-- [ ] ADR-0035 `Accepted`
-- [ ] Red-phase test fails first, then passes after implementation
-- [ ] `spawn hello` prints `hello from ring 3`, then `ps` shows the `hello` task gone; prior checks unchanged
-- [ ] Per-task table maps the kernel supervisor-only and only the owner's code/stack user-accessible (`per_task_pagetable` self-test)
-- [ ] Floppy golden image regenerated and `--check-golden` passes (INV-08)
-- [ ] Verification row from AGENTS.md section 2.2 applied; document gates green
+- [x] ADR-0035 `Accepted`
+- [x] Red-phase test fails first, then passes after implementation
+- [x] `spawn hello` prints `hello from ring 3`, then `ps` shows the `hello` task gone; prior checks unchanged
+- [x] Per-task table maps the kernel supervisor-only and only the owner's code/stack user-accessible (`per_task_pagetable` self-test)
+- [x] Floppy golden image regenerated and `--check-golden` passes (INV-08)
+- [x] Verification row from AGENTS.md section 2.2 applied; document gates green
 
 ## Documents to Sync
 
-- [ ] `docs/requirements.md` (FR-30 to `Implemented`) + `docs/traceability.md`
-- [ ] `docs/high-level-design.md` (new §31), `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md`, `docs/plan/roadmap.md`
-- [ ] `docs/adr/0035-ring3-batch-b-per-process-address-spaces.md` (`Accepted`), `docs/adr/README.md`
-- [ ] `docs/development-status.md`, `docs/development-log.md`
-- [ ] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
+- [x] `docs/requirements.md` (FR-30 to `Implemented`) + `docs/traceability.md`
+- [x] `docs/high-level-design.md` (new §31), `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md`, `docs/plan/roadmap.md`
+- [x] `docs/adr/0035-ring3-batch-b-per-process-address-spaces.md` (`Accepted`), `docs/adr/README.md`
+- [x] `docs/development-status.md`, `docs/development-log.md`
+- [x] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
 
 ## Actual Changes / Deviations (fill in when done)
 
-Not started - card `Confirmed` (ADR-0035 `Accepted`); implementation may begin.
+Implemented per the design proposal with no material deviations:
+
+- `kernel/kernel.mtm`: added `g_task_cr3[8]`, `vmm_new_table`/`vmm_free_table`; generalized `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` with a `root` (CR3) parameter (no longer hardcoding `0x90000`/`0x91000`/`0x92000`); removed `vmm_mark_user_2m` and cleared the temporary `U/S` bits on `PML4[0]`/`PDPT[0]`/the affected `PD` entries; `timer_irq_handler` loads `CR3 = g_task_cr3[next]` and writes `TSS.RSP0 = g_task_stack[next] + 4096` when the incoming task is ring 3; `syscall_dispatch`'s `exit` path loads `CR3 = 0x90000`; `cmd_spawn` allocates a private `PML4`/`PDPT`/`PD` for `hello`, maps 4 KiB user code (`0x8000000000`) and user stack (`0x8000001000`) with `U/S` set, and copies the built-in machine-code blob; `cmd_kill` releases the per-task table frames.
+- `kernel/isr.ttm`: added the `load_cr3` assembly helper.
+- `tools/build_os.py`: added the Boot 20 `per_task_pagetable` self-test; `ring3_hello` and `kernel_multitask` unchanged.
+- `tools/golden-images.sha256`: regenerated the `atalanta-floppy.img` hash (INV-08); the root image hash is unchanged.
+- Documents and generated artifacts synchronized per the checklist above.

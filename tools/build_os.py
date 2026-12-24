@@ -189,9 +189,9 @@ def build(tmp: Path) -> bool:
     scratch_obj = MATUMC_DIR / "atalanta_kernel.obj"
 
     steps = [
-        ("mbr.ttm -> mbr.bin", [TATUM, "--frontend=lang", "-f", "bin", "-o", str(mbr_bin), str(BOOT_DIR / "mbr.ttm")]),
-        ("loader.ttm -> loader.bin", [TATUM, "--frontend=lang", "-f", "bin", "-o", str(ldr_bin), str(BOOT_DIR / "loader.ttm")]),
-        ("isr.ttm -> isr.obj", [TATUM, "--frontend=lang", "-f", "win64", "-o", str(isr_obj), str(KERNEL_DIR / "isr.ttm")]),
+        ("mbr.ttm -> mbr.bin", [TATUM, "-f", "bin", "-o", str(mbr_bin), str(BOOT_DIR / "mbr.ttm")]),
+        ("loader.ttm -> loader.bin", [TATUM, "-f", "bin", "-o", str(ldr_bin), str(BOOT_DIR / "loader.ttm")]),
+        ("isr.ttm -> isr.obj", [TATUM, "-f", "win64", "-o", str(isr_obj), str(KERNEL_DIR / "isr.ttm")]),
         ("kernel.mtm -> kernel.obj", [MATUMC, "--target=x64-freestanding", "--entry", "kernel_main", "-c", str(scratch_asm), "-o", str(scratch_obj), str(KERNEL_DIR / "kernel.mtm")]),
     ]
 
@@ -1225,6 +1225,18 @@ def main() -> int:
               and "hello from ring 3" in serial_ring3
               and "System halted." in serial_ring3,
               f"serial={serial_ring3[:800]!r}")
+
+        # Boot 20: per-task page-table isolation (ADR-0035 / TC-036). `ptptest`
+        # asserts the kernel image is supervisor-only (U/S clear at PML4[0]/
+        # PDPT[0]/PD[0]); this fails in the red phase while vmm_mark_user_2m is
+        # still active and passes once Batch B per-task tables replace it.
+        os_ptp = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_ptp.img")
+        serial_ptp, _, _ = boot_and_drive(tmp, os_ptp, root_img, [
+            (b"ptptest\n", "per-task pagetable: OK", 3.0),
+        ])
+        check("per_task_pagetable",
+              "per-task pagetable: OK" in serial_ptp,
+              f"serial={serial_ptp[:800]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

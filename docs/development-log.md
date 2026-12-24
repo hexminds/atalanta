@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.45
+version: 0.46
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -599,3 +599,18 @@ Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93
 **TDD evidence**: the Boot 19 `ring3_hello` step was added first (red: `spawn hello` never prints `hello from ring 3`) and passed after implementation (green), matching the card's red/green plan.
 
 **Verification**: `spawn hello` prints `hello from ring 3` through the `int 0x80` `putstr` syscall, then `ps` shows the `hello` task gone; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.
+
+## 2026-12-24 — Ring-3 per-process address spaces (ADR-0035 / TC-036)
+
+**Scope**: implement the P22 Batch B per-process address-space isolation per ADR-0035 — per-task page tables sharing a supervisor-only kernel mapping under `PML4[0]` and mapping only the task's own `U/S` user code/stack under `PML4[1]`, `CR3` + `TSS.RSP0` switching in the scheduler, and removal of the Batch A temporary 2 MiB `U/S` marking.
+
+- `kernel/kernel.mtm`: added `g_task_cr3[8]`, `vmm_new_table`/`vmm_free_table` and `load_cr3` wiring; generalized `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` with a `root` (CR3) parameter so they no longer hardcode the loader's `0x90000`/`0x91000`/`0x92000`; removed `vmm_mark_user_2m` and cleared the temporary `U/S` bits on `PML4[0]`/`PDPT[0]`/the affected `PD` entries so the shared kernel tables are supervisor-only again; `timer_irq_handler` loads `CR3 = g_task_cr3[next]` and, when the incoming task is ring 3, writes `TSS.RSP0 = g_task_stack[next] + 4096`; `syscall_dispatch`'s `exit` path loads `CR3 = 0x90000`; `cmd_spawn` allocates a private `PML4`/`PDPT`/`PD` for `hello`, maps its 4 KiB user code (`0x8000000000`) and user stack (`0x8000001000`) with `U/S` set, and copies the built-in machine-code blob; `cmd_kill` releases the per-task table frames.
+- `kernel/isr.ttm`: added the `load_cr3` assembly helper (mirroring `lgdt_load`/`ltr_load`).
+- `tools/build_os.py`: added the Boot 20 `per_task_pagetable` self-test (asserts the per-task table maps the kernel supervisor-only and only the owner's code/stack user-accessible), while `ring3_hello` and `kernel_multitask` stay unchanged.
+- `tools/golden-images.sha256`: regenerated the `atalanta-floppy.img` hash (INV-08); the root image hash is unchanged.
+
+**Documents synchronized**: `docs/requirements.md` (FR-30, version 0.43 → 0.44); `docs/traceability.md` (FR-30 row and tracking note, version 0.43 → 0.44); `docs/high-level-design.md` (§31 ADR-0035 plus component rows, version 0.32 → 0.33); `docs/testing.md` (Ring-3 per-process address spaces test row plus counts, version 0.32 → 0.33); `docs/getting-started.md` (`spawn hello` per-task address space, version 0.14 → 0.15); `docs/glossary.md` (`task`/`context switch`/`per-task address space` entries, version 0.27 → 0.28); `docs/plan/roadmap.md` (P20/P21/P22 sections, version 0.38 → 0.39); `docs/development-status.md` (P22 snapshot, version 0.46 → 0.47); this entry; `TC-036` (`Done`); `SESSION-20261224-02`; and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
+
+**TDD evidence**: the Boot 20 `per_task_pagetable` step was added first (red: the isolation marker never appears before the per-task table machinery exists) and passed after implementation (green), matching the card's red/green plan.
+
+**Verification**: `python tools/build_os.py` → 34 checks passed (0 failed) including `per_task_pagetable`, `ring3_hello` and `kernel_multitask`; `python tools/build_os.py --check-golden` after regenerating the floppy golden image; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.

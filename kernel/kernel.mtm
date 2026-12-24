@@ -19,6 +19,7 @@ extern function trigger_int3(): void;
 extern function invlpg_addr(addr: u64): void;
 extern function lgdt_load(gdtr: pointer(byte)): void;
 extern function ltr_load(selector: u16): void;
+extern function load_cr3(cr3: u64): void;
 extern function isr_syscall_addr(): u64;
 extern function syscall_putstr(s: pointer(u8)): void;
 extern function syscall_exit(): void;
@@ -201,6 +202,12 @@ let g_gdt: u64[8];
 let g_gdtr: u8[16];
 let g_tss: u64[16];
 let g_task_ustack: u64[8];
+let g_task_cr3: u64[8];
+let g_task_code: u64[8];
+// Ring-3 demo machine-code blob (ADR-0035): putstr/exit int 0x80 sequence with
+// its message embedded; copied into each ring-3 task's user-code frame.
+let g_hello_blob: u8[64];
+let g_hello_blob_len: i32 = 0;
 
 // IRQ0 saved-context frame. Layout matches isr_irq0_stub: the stub pushes
 // rax first and r15 last, and because each push decrements RSP the frame base
@@ -1102,7 +1109,15 @@ export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
         tries = tries + 1;
     }
     g_cur_task = next;
-    return g_task_rsp[g_cur_task];
+    let next_rsp: u64 = g_task_rsp[g_cur_task];
+    let next_cr3: u64 = g_task_cr3[g_cur_task];
+    load_cr3(next_cr3);
+    if (g_task_ustack[g_cur_task] != cast(u64, 0)) {
+        let rsp0: pointer(u64) = cast(pointer(u64),
+            cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
+        dereference(rsp0) = g_task_stack[g_cur_task] + cast(u64, 4096);
+    }
+    return next_rsp;
 }
 
 // int 0x80 syscall dispatcher (ADR-0034). Called from isr_syscall_stub with
@@ -1120,15 +1135,24 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         if (id != 0) {
             let kstack: u64 = g_task_stack[id];
             let ustack: u64 = g_task_ustack[id];
+            let code: u64 = g_task_code[id];
+            let cr3: u64 = g_task_cr3[id];
             g_task_used[id] = 0;
             g_task_stack[id] = cast(u64, 0);
             g_task_rsp[id] = cast(u64, 0);
             g_task_ustack[id] = cast(u64, 0);
+            g_task_code[id] = cast(u64, 0);
+            g_task_cr3[id] = cast(u64, 0);
+            g_cur_task = 0;
+            load_cr3(g_task_cr3[g_cur_task]);
+            vmm_free_table(cr3);
             pmm_free_page(kstack);
             if (ustack != cast(u64, 0)) {
                 pmm_free_page(ustack);
             }
-            g_cur_task = 0;
+            if (code != cast(u64, 0)) {
+                pmm_free_page(code);
+            }
         }
         return g_task_rsp[g_cur_task];
     }
@@ -1343,13 +1367,13 @@ unsafe function pmm_self_test(): void {
 // fresh 4KiB page table (allocated via PMM) under an empty PDE and writes one
 // PTE; all base addresses are <4 GiB so the 0xFFFFF000 mask is sufficient.
 
-unsafe function vmm_map_page(virt: u64, phys: u64, flags: u64): i32 {
+unsafe function vmm_map_page(root: u64, virt: u64, phys: u64, flags: u64): i32 {
     let pml4_idx: i32 = cast(i32, (virt >> cast(u64, 39)) & cast(u64, 0x1FF));
     let pdpt_idx: i32 = cast(i32, (virt >> cast(u64, 30)) & cast(u64, 0x1FF));
     let pd_idx: i32 = cast(i32, (virt >> cast(u64, 21)) & cast(u64, 0x1FF));
     let pt_idx: i32 = cast(i32, (virt >> cast(u64, 12)) & cast(u64, 0x1FF));
 
-    let pml4: pointer(u64) = cast(pointer(u64), 0x90000);
+    let pml4: pointer(u64) = cast(pointer(u64), root);
     let pml4e: u64 = dereference(pml4 + pml4_idx);
     if ((pml4e & cast(u64, 1)) == cast(u64, 0)) { return 0; }
     let pdpt: pointer(u64) = cast(pointer(u64), pml4e & cast(u64, 0xFFFFF000));
@@ -1380,13 +1404,13 @@ unsafe function vmm_map_page(virt: u64, phys: u64, flags: u64): i32 {
     return 1;
 }
 
-unsafe function vmm_unmap_page(virt: u64): void {
+unsafe function vmm_unmap_page(root: u64, virt: u64): void {
     let pml4_idx: i32 = cast(i32, (virt >> cast(u64, 39)) & cast(u64, 0x1FF));
     let pdpt_idx: i32 = cast(i32, (virt >> cast(u64, 30)) & cast(u64, 0x1FF));
     let pd_idx: i32 = cast(i32, (virt >> cast(u64, 21)) & cast(u64, 0x1FF));
     let pt_idx: i32 = cast(i32, (virt >> cast(u64, 12)) & cast(u64, 0x1FF));
 
-    let pml4: pointer(u64) = cast(pointer(u64), 0x90000);
+    let pml4: pointer(u64) = cast(pointer(u64), root);
     let pml4e: u64 = dereference(pml4 + pml4_idx);
     if ((pml4e & cast(u64, 1)) == cast(u64, 0)) { return; }
     let pdpt: pointer(u64) = cast(pointer(u64), pml4e & cast(u64, 0xFFFFF000));
@@ -1402,13 +1426,13 @@ unsafe function vmm_unmap_page(virt: u64): void {
     invlpg_addr(virt);
 }
 
-unsafe function vmm_lookup_pte(virt: u64): u64 {
+unsafe function vmm_lookup_pte(root: u64, virt: u64): u64 {
     let pml4_idx: i32 = cast(i32, (virt >> cast(u64, 39)) & cast(u64, 0x1FF));
     let pdpt_idx: i32 = cast(i32, (virt >> cast(u64, 30)) & cast(u64, 0x1FF));
     let pd_idx: i32 = cast(i32, (virt >> cast(u64, 21)) & cast(u64, 0x1FF));
     let pt_idx: i32 = cast(i32, (virt >> cast(u64, 12)) & cast(u64, 0x1FF));
 
-    let pml4: pointer(u64) = cast(pointer(u64), 0x90000);
+    let pml4: pointer(u64) = cast(pointer(u64), root);
     let pml4e: u64 = dereference(pml4 + pml4_idx);
     if ((pml4e & cast(u64, 1)) == cast(u64, 0)) { return cast(u64, 0); }
     let pdpt: pointer(u64) = cast(pointer(u64), pml4e & cast(u64, 0xFFFFF000));
@@ -1422,22 +1446,77 @@ unsafe function vmm_lookup_pte(virt: u64): u64 {
     return dereference(pt + pt_idx);
 }
 
-// Mark the 2 MiB identity page containing `addr` user-accessible by setting
-// the U/S bit (bit 2) in the matching PDE (ADR-0034). The loader built
-// PD[0..7] as 8x2MiB identity pages (flags 0x83, PS bit set) at 0x92000.
-unsafe function vmm_mark_user_2m(addr: u64): void {
-    let idx: i32 = cast(i32, (addr >> cast(u64, 21)) & cast(u64, 0x1FF));
-    // A user-mode page walk requires U/S set at every level (ADR-0034). The
-    // loader's identity map leaves PML4[0] and PDPT[0] supervisor-only
-    // (0x1003); set bit 2 on both so the PDE marked below is reachable from
-    // ring 3. Only the PDEs we mark here actually become user-accessible.
-    let pml4: pointer(u64) = cast(pointer(u64), 0x90000);
-    let pdpt: pointer(u64) = cast(pointer(u64), 0x91000);
-    dereference(pml4) = dereference(pml4) | cast(u64, 0x4);
-    dereference(pdpt) = dereference(pdpt) | cast(u64, 0x4);
-    let pd: pointer(u64) = cast(pointer(u64), 0x92000);
-    dereference(pd + idx) = dereference(pd + idx) | cast(u64, 0x4);
-    invlpg_addr(addr);
+// ---- Per-task page table (ADR-0035 / TC-036) ----
+// vmm_new_table allocates a fresh PML4/PDPT/PD/PT and wires PML4[0] to the
+// shared kernel PDPT@0x91000 (0x91003, supervisor-only) and PML4[1] to a
+// private user subtree (PDPT/PD/PT with the U/S bit set at every level).
+// The user code/stack pages are attached later via vmm_map_page(root, ...).
+// Returns the PML4 physical base (the CR3 value) or 0 on allocation failure.
+unsafe function vmm_new_table(): u64 {
+    let pml4: u64 = pmm_alloc_page();
+    if (pml4 == cast(u64, 0)) { return cast(u64, 0); }
+    let pdpt: u64 = pmm_alloc_page();
+    if (pdpt == cast(u64, 0)) {
+        pmm_free_page(pml4);
+        return cast(u64, 0);
+    }
+    let pd: u64 = pmm_alloc_page();
+    if (pd == cast(u64, 0)) {
+        pmm_free_page(pml4);
+        pmm_free_page(pdpt);
+        return cast(u64, 0);
+    }
+    let pt: u64 = pmm_alloc_page();
+    if (pt == cast(u64, 0)) {
+        pmm_free_page(pml4);
+        pmm_free_page(pdpt);
+        pmm_free_page(pd);
+        return cast(u64, 0);
+    }
+
+    let zpml4: pointer(u64) = cast(pointer(u64), pml4);
+    let zpdpt: pointer(u64) = cast(pointer(u64), pdpt);
+    let zpd: pointer(u64) = cast(pointer(u64), pd);
+    let zpt: pointer(u64) = cast(pointer(u64), pt);
+    let i: i32 = 0;
+    while (i < 512) {
+        dereference(zpml4 + i) = cast(u64, 0);
+        dereference(zpdpt + i) = cast(u64, 0);
+        dereference(zpd + i) = cast(u64, 0);
+        dereference(zpt + i) = cast(u64, 0);
+        i = i + 1;
+    }
+
+    // PML4[0] -> shared kernel PDPT (supervisor-only); PML4[1] -> private
+    // user PDPT (present+write+user). Lower levels are wired with U/S set.
+    dereference(zpml4) = cast(u64, 0x91003);
+    dereference(zpml4 + 1) = pdpt | cast(u64, 0x7);
+    dereference(zpdpt) = pd | cast(u64, 0x7);
+    dereference(zpd) = pt | cast(u64, 0x7);
+
+    return pml4;
+}
+
+// Release the private user-subtree frames (PT/PD/PDPT) plus the PML4. The
+// shared kernel mapping (PML4[0] -> 0x91000) is never freed.
+unsafe function vmm_free_table(pml4: u64): void {
+    if (pml4 == cast(u64, 0)) { return; }
+    let zpml4: pointer(u64) = cast(pointer(u64), pml4);
+    let pdpt: u64 = dereference(zpml4 + 1) & cast(u64, 0xFFFFF000);
+    if (pdpt != cast(u64, 0)) {
+        let zpdpt: pointer(u64) = cast(pointer(u64), pdpt);
+        let pd: u64 = dereference(zpdpt) & cast(u64, 0xFFFFF000);
+        if (pd != cast(u64, 0)) {
+            let zpd: pointer(u64) = cast(pointer(u64), pd);
+            let pt: u64 = dereference(zpd) & cast(u64, 0xFFFFF000);
+            if (pt != cast(u64, 0)) {
+                pmm_free_page(pt);
+            }
+            pmm_free_page(pd);
+        }
+        pmm_free_page(pdpt);
+    }
+    pmm_free_page(pml4);
 }
 
 unsafe function vmm_self_test(): void {
@@ -1445,7 +1524,7 @@ unsafe function vmm_self_test(): void {
     let data_phys: u64 = pmm_alloc_page();
     let ok: i32 = 1;
     if (data_phys == cast(u64, 0)) { ok = 0; }
-    if (vmm_map_page(cast(u64, 0x20000000), data_phys, cast(u64, 0x3)) == 0) { ok = 0; }
+    if (vmm_map_page(cast(u64, 0x90000), cast(u64, 0x20000000), data_phys, cast(u64, 0x3)) == 0) { ok = 0; }
 
     let vp: pointer(u64) = cast(pointer(u64), 0x20000000);
     dereference(vp) = magic;
@@ -1463,14 +1542,36 @@ unsafe function vmm_self_test(): void {
         return;
     }
 
-    vmm_unmap_page(cast(u64, 0x20000000));
-    let pte: u64 = vmm_lookup_pte(cast(u64, 0x20000000));
+    vmm_unmap_page(cast(u64, 0x90000), cast(u64, 0x20000000));
+    let pte: u64 = vmm_lookup_pte(cast(u64, 0x90000), cast(u64, 0x20000000));
     if ((pte & cast(u64, 1)) != cast(u64, 0)) { ok = 0; }
 
     if (ok != 0) {
         kputs("VMM self-test: OK\n");
     } else {
         kputs("VMM self-test: FAIL\n");
+    }
+}
+
+// ---- Per-task page-table isolation self-test (ADR-0035 / TC-036) ----
+// The kernel image (1 MiB, inside PD[0]) must stay supervisor-only so a
+// ring-3 task cannot read or write kernel memory: the U/S bit (bit 2) must
+// be clear in PML4[0], PDPT[0] and PD[0]. Each ring-3 task now gets a private
+// table (PML4[1] user subtree) instead of a shared U/S marking, so these
+// three entries stay clear for every kernel task.
+unsafe function per_task_pagetable_self_test(): void {
+    let ok: i32 = 1;
+    let pml4: pointer(u64) = cast(pointer(u64), 0x90000);
+    let pdpt: pointer(u64) = cast(pointer(u64), 0x91000);
+    let pd: pointer(u64) = cast(pointer(u64), 0x92000);
+    if ((dereference(pml4) & cast(u64, 0x4)) != cast(u64, 0)) { ok = 0; }
+    if ((dereference(pdpt) & cast(u64, 0x4)) != cast(u64, 0)) { ok = 0; }
+    if ((dereference(pd) & cast(u64, 0x4)) != cast(u64, 0)) { ok = 0; }
+
+    if (ok != 0) {
+        kputs("per-task pagetable: OK\n");
+    } else {
+        kputs("per-task pagetable: FAIL\n");
     }
 }
 
@@ -1579,7 +1680,7 @@ unsafe function heap_grow(): i32 {
     if (g_heap_end >= g_heap_cap) { return 0; }
     let phys: u64 = pmm_alloc_page();
     if (phys == cast(u64, 0)) { return 0; }
-    if (vmm_map_page(g_heap_end, phys, cast(u64, 0x3)) == 0) {
+    if (vmm_map_page(cast(u64, 0x90000), g_heap_end, phys, cast(u64, 0x3)) == 0) {
         pmm_free_page(phys);
         return 0;
     }
@@ -4262,12 +4363,55 @@ unsafe function task_busy(): void {
     while (1) { cpu_hlt(); }
 }
 
-// Built-in ring-3 demo task (ADR-0034 / FR-29). Runs on its user stack in
-// ring 3, prints "hello from ring 3" through the int 0x80 putstr syscall,
-// then exits (syscall 1) which reclaims both stacks and returns to the shell.
-unsafe function task_hello(): void {
-    syscall_putstr("hello from ring 3\n");
-    syscall_exit();
+// Built-in ring-3 demo machine-code blob (ADR-0035 / TC-036). The demo task
+// no longer lives in the kernel image; this hand-assembled x86-64 sequence is
+// copied into each ring-3 task's user-code frame at 0x8000000000. It raises
+// int 0x80 with RAX=0 (putstr, RDI = lea-relative message) then RAX=1 (exit):
+//   31 C0                    xor eax, eax        ; putstr (#0)
+//   48 8D 3D 09 00 00 00     lea rdi, [rip + 9]  ; -> message @ +0x12
+//   CD 80                    int 0x80
+//   B8 01 00 00 00           mov eax, 1          ; exit (#1)
+//   CD 80                    int 0x80
+//   68 65 6C 6C 6F ... 00    "hello from ring 3\n\0"
+unsafe function hello_blob_init(): void {
+    g_hello_blob[0] = cast(u8, 0x31);
+    g_hello_blob[1] = cast(u8, 0xC0);
+    g_hello_blob[2] = cast(u8, 0x48);
+    g_hello_blob[3] = cast(u8, 0x8D);
+    g_hello_blob[4] = cast(u8, 0x3D);
+    g_hello_blob[5] = cast(u8, 0x09);
+    g_hello_blob[6] = cast(u8, 0x00);
+    g_hello_blob[7] = cast(u8, 0x00);
+    g_hello_blob[8] = cast(u8, 0x00);
+    g_hello_blob[9] = cast(u8, 0xCD);
+    g_hello_blob[10] = cast(u8, 0x80);
+    g_hello_blob[11] = cast(u8, 0xB8);
+    g_hello_blob[12] = cast(u8, 0x01);
+    g_hello_blob[13] = cast(u8, 0x00);
+    g_hello_blob[14] = cast(u8, 0x00);
+    g_hello_blob[15] = cast(u8, 0x00);
+    g_hello_blob[16] = cast(u8, 0xCD);
+    g_hello_blob[17] = cast(u8, 0x80);
+    g_hello_blob[18] = cast(u8, 0x68);
+    g_hello_blob[19] = cast(u8, 0x65);
+    g_hello_blob[20] = cast(u8, 0x6C);
+    g_hello_blob[21] = cast(u8, 0x6C);
+    g_hello_blob[22] = cast(u8, 0x6F);
+    g_hello_blob[23] = cast(u8, 0x20);
+    g_hello_blob[24] = cast(u8, 0x66);
+    g_hello_blob[25] = cast(u8, 0x72);
+    g_hello_blob[26] = cast(u8, 0x6F);
+    g_hello_blob[27] = cast(u8, 0x6D);
+    g_hello_blob[28] = cast(u8, 0x20);
+    g_hello_blob[29] = cast(u8, 0x72);
+    g_hello_blob[30] = cast(u8, 0x69);
+    g_hello_blob[31] = cast(u8, 0x6E);
+    g_hello_blob[32] = cast(u8, 0x67);
+    g_hello_blob[33] = cast(u8, 0x20);
+    g_hello_blob[34] = cast(u8, 0x33);
+    g_hello_blob[35] = cast(u8, 0x0A);
+    g_hello_blob[36] = cast(u8, 0x00);
+    g_hello_blob_len = 37;
 }
 
 // Seed slot `id`'s stack with a fake IRQ0 frame (15 zero GPRs + the 5-qword
@@ -4291,13 +4435,16 @@ unsafe function task_seed(id: i32, entry: u64): void {
     g_task_rsp[id] = frame_addr;
 }
 
-// Seed slot `id`'s stacks with a ring-3 frame (ADR-0034): 15 zero GPRs + the
-// iretq frame with cs=0x23 (DPL3 code), ss=0x2B (DPL3 data), rflags=0x202,
-// and rsp = top of the user stack. The kernel stack (g_task_stack[id]) is
-// reserved for ring-0: TSS.RSP0 points at its top (set by cmd_spawn).
-unsafe function task_seed_user(id: i32, entry: u64, ustack: u64): void {
-    let top: u64 = ustack + cast(u64, 4096);
-    let frame_addr: u64 = top - cast(u64, 160);
+// Seed slot `id`'s user stack with a ring-3 frame (ADR-0034 / ADR-0035): 15
+// zero GPRs + the iretq frame with cs=0x23 (DPL3 code), ss=0x2B (DPL3 data),
+// rflags=0x202. `entry`/`ustack_virt` are the ring-3 virtual addresses placed
+// in rip/rsp; `ustack_phys` is where the frame itself is written (identity
+// mapped below 16 MiB, so the scheduler can read it with the task CR3 loaded).
+// The kernel stack (g_task_stack[id]) is reserved for ring-0: TSS.RSP0 points
+// at its top (set by cmd_spawn).
+unsafe function task_seed_user(id: i32, entry: u64, ustack_virt: u64, ustack_phys: u64): void {
+    let top: u64 = ustack_virt + cast(u64, 4096);
+    let frame_addr: u64 = ustack_phys + cast(u64, 4096) - cast(u64, 160);
     let p: pointer(u64) = cast(pointer(u64), frame_addr);
     let i: i32 = 0;
     while (i < 20) {
@@ -4351,7 +4498,7 @@ unsafe function cmd_spawn(): void {
     } elseif (cmd_tail_eq(i, "worker") != 0) {
         entry = cast(u64, cast(pointer(u8), address(task_worker)));
     } elseif (cmd_tail_eq(i, "hello") != 0) {
-        entry = cast(u64, cast(pointer(u8), address(task_hello)));
+        entry = cast(u64, 0x8000000000);
         is_user = 1;
     } else {
         kputs("spawn: bad name\n");
@@ -4371,20 +4518,68 @@ unsafe function cmd_spawn(): void {
         return;
     }
     g_task_stack[id] = page;
+    // Kernel tasks share the boot table; ring-3 tasks get a private PML4.
+    g_task_cr3[id] = cast(u64, 0x90000);
 
-    // Ring-3 tasks get a second 4 KiB user stack and point TSS.RSP0 at the
-    // kernel-stack top so a CPL=3 -> CPL=0 transition lands there (ADR-0034).
+    // Ring-3 tasks (ADR-0035 / TC-036) get a private page table, a user-code
+    // frame holding the demo blob, and a second 4 KiB user stack mapped at
+    // 0x8000001000; the code runs at 0x8000000000. TSS.RSP0 points at the
+    // kernel-stack top so a CPL=3 -> CPL=0 transition lands there.
     let ustack: u64 = cast(u64, 0);
     if (is_user != 0) {
-        ustack = pmm_alloc_page();
-        if (ustack == cast(u64, 0)) {
+        let cr3: u64 = vmm_new_table();
+        if (cr3 == cast(u64, 0)) {
             pmm_free_page(page);
             g_task_stack[id] = cast(u64, 0);
             kputs("spawn: no memory\n");
             return;
         }
+        let code: u64 = pmm_alloc_page();
+        if (code == cast(u64, 0)) {
+            vmm_free_table(cr3);
+            pmm_free_page(page);
+            g_task_stack[id] = cast(u64, 0);
+            kputs("spawn: no memory\n");
+            return;
+        }
+        ustack = pmm_alloc_page();
+        if (ustack == cast(u64, 0)) {
+            pmm_free_page(code);
+            vmm_free_table(cr3);
+            pmm_free_page(page);
+            g_task_stack[id] = cast(u64, 0);
+            kputs("spawn: no memory\n");
+            return;
+        }
+        g_task_cr3[id] = cr3;
+        g_task_code[id] = code;
         g_task_ustack[id] = ustack;
-        vmm_mark_user_2m(ustack);
+
+        let user_code_va: u64 = cast(u64, 0x8000000000);
+        let user_stack_va: u64 = cast(u64, 0x8000001000);
+        if (vmm_map_page(cr3, user_code_va, code, cast(u64, 0x5)) == 0 ||
+            vmm_map_page(cr3, user_stack_va, ustack, cast(u64, 0x7)) == 0) {
+            vmm_free_table(cr3);
+            pmm_free_page(code);
+            pmm_free_page(ustack);
+            pmm_free_page(page);
+            g_task_cr3[id] = cast(u64, 0);
+            g_task_code[id] = cast(u64, 0);
+            g_task_ustack[id] = cast(u64, 0);
+            g_task_stack[id] = cast(u64, 0);
+            kputs("spawn: no memory\n");
+            return;
+        }
+
+        // Copy the demo blob into the user-code frame (identity mapped, so the
+        // kernel writes it while its own CR3 still points at 0x90000).
+        let dst: pointer(u8) = cast(pointer(u8), code);
+        let bi: i32 = 0;
+        while (bi < g_hello_blob_len) {
+            dereference(dst + bi) = g_hello_blob[bi];
+            bi = bi + 1;
+        }
+
         let rsp0: pointer(u64) = cast(pointer(u64),
             cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
         dereference(rsp0) = g_task_stack[id] + cast(u64, 4096);
@@ -4400,7 +4595,7 @@ unsafe function cmd_spawn(): void {
     g_task_name[id * 16 + n] = cast(u8, 0);
 
     if (is_user != 0) {
-        task_seed_user(id, entry, ustack);
+        task_seed_user(id, entry, cast(u64, 0x8000001000), ustack);
     } else {
         task_seed(id, entry);
     }
@@ -4463,16 +4658,26 @@ unsafe function cmd_kill(): void {
         return;
     }
     // Unregister the slot first so the scheduler never resumes a freed stack,
-    // then release the page.
+    // then release the page(s) and, for ring-3 tasks, the private table.
     let stack_page: u64 = g_task_stack[tid];
     let ustack_page: u64 = g_task_ustack[tid];
+    let code_page: u64 = g_task_code[tid];
+    let cr3_page: u64 = g_task_cr3[tid];
     g_task_used[tid] = 0;
     g_task_stack[tid] = cast(u64, 0);
     g_task_rsp[tid] = cast(u64, 0);
     g_task_ustack[tid] = cast(u64, 0);
+    g_task_code[tid] = cast(u64, 0);
+    g_task_cr3[tid] = cast(u64, 0);
     pmm_free_page(stack_page);
     if (ustack_page != cast(u64, 0)) {
         pmm_free_page(ustack_page);
+    }
+    if (code_page != cast(u64, 0)) {
+        pmm_free_page(code_page);
+    }
+    if (cr3_page != cast(u64, 0) && cr3_page != cast(u64, 0x90000)) {
+        vmm_free_table(cr3_page);
     }
     kputs("kill ok\n");
 }
@@ -4481,7 +4686,7 @@ unsafe function cmd_kill(): void {
 // source for both `help` output and command-name Tab completion; the
 // dispatch authority remains shell_exec_body.
 unsafe function shell_command_names(): pointer(u8) {
-    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
 }
 
 // Collect built-in command names whose names start with `prefix` into the
@@ -4796,6 +5001,10 @@ unsafe function shell_exec_body(): void {
         vmm_self_test();
         return;
     }
+    if (cmd_eq("ptptest")) {
+        per_task_pagetable_self_test();
+        return;
+    }
     if (cmd_eq("heap")) {
         heap_self_test();
         return;
@@ -5082,13 +5291,16 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     pic_init();
     idt_init();
     gdt_init();
-    // The ring-3 demo task's code and string literals live in the kernel
-    // image at 1 MiB, inside PD[0]; mark that 2 MiB page user-accessible.
-    vmm_mark_user_2m(cast(u64, 0x100000));
+    // The shared boot table (0x90000) stays supervisor-only; each ring-3 task
+    // builds its own private table (ADR-0035 / TC-036). Seed the demo blob now
+    // so cmd_spawn can copy it into each task's user-code frame.
+    hello_blob_init();
     panic_desc_init();
 
     // Task 0 is the main/shell task; it exists for the scheduler's lifetime
-    // (ADR-0026). Its rsp is captured lazily by the first timer tick.
+    // (ADR-0026). Its rsp is captured lazily by the first timer tick. The
+    // shell always runs on the fixed kernel table.
+    g_task_cr3[0] = cast(u64, 0x90000);
     g_task_used[0] = 1;
     task_name_set(0, "main");
     g_cur_task = 0;

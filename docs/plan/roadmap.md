@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.38
+version: 0.39
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 category: plan
 source_of_truth: true
 ---
@@ -217,7 +217,37 @@ P19.1 is implemented per ADR-0030 (TC-030): on Tab, when the current name compon
 
 Exit criteria for P19: FR-27, the design documents, ADR-0030, the extended `shell_tab_complete` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged).
 
-## 20. Sequencing rules
+## 20. Phase P20 — Kernel heap allocator (done)
+
+P20.1 is implemented per ADR-0033 (TC-033). Out of P20 scope and still deferred: locking (single-core, no allocation from interrupt context) and fragmentation measurement.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P20.1 | General-purpose kernel heap (TC-033 / ADR-0033) — `heap_init`/`kmalloc`/`kfree` with a first-fit boundary-tag free list, 16-byte alignment, immediate forward/backward coalescing, 4 KiB PMM-backed arena growth, and a deterministic `heap` self-test command; a double free trips the guard panic `PANIC code=144 desc=kfree: double free` | L2 | The boot smoke test drives `heap` and asserts the deterministic transcript plus the double-free panic; the `heap_self_test` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P20: FR-28, the design documents, ADR-0033, the `heap_self_test` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 21. Phase P21 — Ring-3 user-mode privilege infrastructure (done)
+
+P21.1 is implemented per ADR-0034 (TC-035). Out of P21 scope and still deferred: per-process address spaces (Batch B / P22), a runtime loader, fork/exec, a `BLOCKED` state and the `syscall`/`sysret` fast path.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P21.1 | Ring-3 privilege boundary (TC-035 / ADR-0034) — a 104-byte TSS with `RSP0` at a per-task kernel stack, a kernel-owned GDT adding ring-3 code `0x20`/data `0x28` segments and a TSS descriptor, a DPL-3 `int 0x80` syscall gate with a minimal `putstr`/`exit` surface, and the ring-3 `hello` demo task | L2 | `spawn hello` prints `hello from ring 3` through the `int 0x80` `putstr` syscall, then `ps` shows the `hello` task gone after `exit`; the `ring3_hello` check passes and the existing boot checks stay unchanged |
+
+Exit criteria for P21: FR-29, the design documents, ADR-0034, the `ring3_hello` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 22. Phase P22 — Ring-3 per-process address spaces (done)
+
+P22.1 is implemented per ADR-0035 (TC-036). Out of P22 scope and still deferred: a runtime loader, fork/exec, a `BLOCKED` state and the `syscall`/`sysret` fast path (Batch C).
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P22.1 | Per-process address spaces (TC-036 / ADR-0035) — per-task page tables sharing a supervisor-only kernel mapping under `PML4[0]` and mapping only the task's own `U/S` user code/stack under `PML4[1]`, `vmm_new_table`/`vmm_free_table` allocation, generalized `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` with a `root` CR3 parameter, `CR3` + `TSS.RSP0` switching in the scheduler, and the removal of the temporary 2 MiB `U/S` marking | L2 | The boot smoke test asserts the `per_task_pagetable` self-test (the per-task table maps the kernel supervisor-only and only the owner's code/stack user-accessible); `spawn hello` still prints `hello from ring 3` and `ps` shows the `hello` task gone; the `ring3_hello`/`kernel_multitask` checks pass unchanged |
+
+Exit criteria for P22: FR-30, the design documents, ADR-0035, the `per_task_pagetable` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
+
+## 23. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

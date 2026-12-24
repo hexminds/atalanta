@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.32
+version: 0.33
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -86,7 +86,8 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | VFS | The single `/` mount, absolute/relative path resolution by name (long name preferred, 8.3 fallback) (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of a file plus directory create/enter/remove; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 | Heap allocator | `heap_init`/`kmalloc`/`kfree`: 16-byte-aligned first-fit allocation over a boundary-tag free list (16-byte header + 8-byte footer), immediate forward/backward coalescing, 4 KiB PMM-backed arena growth and a null return on OOM; owns no path or filesystem policy. |
-| Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the per-task kernel stack, a kernel-owned GDT adding ring-3 code `0x20`/data `0x28` plus a TSS descriptor at `0x30`, a DPL-3 `int 0x80` gate whose stub saves the 15 GPRs and `iretq`s back, a `syscall_dispatch` keyed by `rax` (`putstr`/`exit`), ring-3 task seeding (`cs=0x23`, `ss=0x2B`, `rflags=0x202`) with per-task kernel + user stacks, and the temporary 2 MiB `U/S` marking of user code/stack pages; owns no security boundary (per-process address spaces are Batch B). |
+| Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the per-task kernel stack, a kernel-owned GDT adding ring-3 code `0x20`/data `0x28` plus a TSS descriptor at `0x30`, a DPL-3 `int 0x80` gate whose stub saves the 15 GPRs and `iretq`s back, a `syscall_dispatch` keyed by `rax` (`putstr`/`exit`), and ring-3 task seeding (`cs=0x23`, `ss=0x2B`, `rflags=0x202`) with per-task kernel + user stacks; owns no security boundary (per-process address spaces are the VMM's duty, §31). |
+| VMM / per-process address spaces | Per-process page tables and CR3 switching: `vmm_new_table`/`vmm_free_table` allocate/release a private 4-level table per ring-3 task (`PML4[0] = 0x91003` shares the supervisor-only kernel identity map and heap arena, `PML4[1]` maps only that task's own `U/S` user code/stack as 4 KiB pages), `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` take a `root` CR3 and stop hardcoding `0x90000`, and the scheduler loads the incoming task's `CR3` and `TSS.RSP0` on every switch; owns the ring-3 isolation boundary (ADR-0035). |
 
 ## 7. Host build (Windows-first)
 
@@ -309,3 +310,14 @@ The full decision is in [`adr/0033-kernel-heap-allocator.md`](adr/0033-kernel-he
 - Non-goals (deferred to ADR-0034 §5): per-process address spaces / CR3 switching, a runtime loader, fork/exec, a `BLOCKED` state and the `syscall`/`sysret` fast path.
 
 The full decision is in [`adr/0034-user-mode-ring3-privilege-infrastructure.md`](adr/0034-user-mode-ring3-privilege-infrastructure.md).
+
+## 31. Decided by ADR-0035
+
+- Shared kernel mapping, private user mapping: the loader's boot table (`CR3 = 0x90000`) stays the single kernel page table; its `PML4[0]` (`0x91003`) covers the 0..16 MiB identity map and the heap arena, all supervisor-only. Every ring-3 task gets a fresh 4 KiB `PML4` whose `PML4[0] = 0x91003` shares those kernel tables by reference, so the kernel mapping is byte-identical across tasks and later heap growth through `vmm_map_page` is visible in every table.
+- Per-task user subtree: each ring-3 task's `PML4[1]` points to a fresh `PDPT` -> `PD` -> `PT` subtree with the `U/S` bit set at every level, mapping only the task's own user code and user stack as 4 KiB pages. Kernel tasks never get a `PML4[1]`.
+- User virtual layout: user code lives at a fixed address under `PML4[1]` (`0x8000000000`) and the user stack at the following 4 KiB (`0x8000001000`); the ring-3 demo is a small built-in machine-code blob (the `putstr`/`exit` `int 0x80` sequence with its message embedded) that `cmd_spawn` copies into the user-code frame, a compiled-in demo and not a runtime loader (Batch C).
+- VMM generalization: `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` take a `root` (CR3) parameter and stop hardcoding `0x90000`; `vmm_new_table()` allocates and wires a per-task `PML4`/`PDPT`/`PD`/`PT` (`PML4[0] = 0x91003`, `PML4[1]` -> private `U/S` subtree) and `vmm_free_table()` releases the four frames. `vmm_mark_user_2m` is removed and the `U/S` bits it set are cleared, so the shared kernel tables are supervisor-only again.
+- CR3 + TSS.RSP0 switching: `g_task_cr3[8]` stores each slot's `PML4` base (kernel tasks store `0x90000`); `timer_irq_handler` loads `CR3 = g_task_cr3[next]` through the new `load_cr3` assembly helper and, for a ring-3 next task, writes `TSS.RSP0 = g_task_stack[next] + 4096`; `syscall_dispatch`'s `exit` path loads `CR3 = 0x90000`.
+- Non-goals (deferred to ADR-0035 §2): no runtime loader, `fork` or `exec` (Batch C); no `BLOCKED` state; no `syscall`/`sysret` fast path; only ring-3 tasks get private tables.
+
+The full decision is in [`adr/0035-ring3-batch-b-per-process-address-spaces.md`](adr/0035-ring3-batch-b-per-process-address-spaces.md).

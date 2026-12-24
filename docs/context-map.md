@@ -47,10 +47,10 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P21 complete — ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 5.3 |
-| `## Status highlights` | 22 | 4.5 |
-| `## Next steps (recommended order)` | 31 | 0.7 |
-| `## Open items and known issues` | 38 | 3.3 |
+| `## Current phase: P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 5.8 |
+| `## Status highlights` | 22 | 4.7 |
+| `## Next steps (recommended order)` | 31 | 0.6 |
+| `## Open items and known issues` | 38 | 3.2 |
 | `## Key numbers (measured 2026-12-24)` | 52 | 0.6 |
 | `## Document map and maintenance` | 64 | 0.3 |
 
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 61 | 0.3 |
 | `## 4. Rules` | 69 | 0.4 |
 
-### `docs/high-level-design.md` — 41 KB / 312 lines
+### `docs/high-level-design.md` — 44 KB / 324 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -85,44 +85,45 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Kernel contract (INV-07)` | 41 | 1.3 |
 | `## 4. Console driver` | 52 | 0.3 |
 | `## 5. Build pipeline` | 60 | 1.1 |
-| `## 6. Module duties` | 76 | 2.2 |
-| `## 7. Host build (Windows-first)` | 91 | 0.3 |
-| `## 8. Decided by ADR-0002` | 95 | 0.5 |
-| `## 9. Decided by ADR-0006` | 103 | 0.7 |
-| `## 10. Decided by ADR-0008` | 114 | 0.9 |
-| `## 11. Decided by ADR-0009` | 123 | 1.0 |
-| `## 12. Decided by ADR-0010` | 132 | 1.1 |
-| `## 13. Decided by ADR-0012` | 140 | 1.3 |
-| `## 14. Decided by ADR-0011` | 148 | 1.6 |
-| `## 15. Decided by ADR-0013` | 158 | 1.6 |
-| `## 16. Decided by ADR-0014` | 167 | 1.6 |
-| `## 17. Decided by ADR-0015` | 176 | 2.3 |
-| `## 18. Decided by ADR-0016` | 185 | 1.7 |
-| `## 19. Decided by ADR-0017` | 195 | 2.0 |
-| `## 20. Decided by ADR-0018` | 207 | 1.4 |
-| `## 21. Decided by ADR-0019` | 217 | 1.4 |
-| `## 22. Decided by ADR-0020` | 227 | 1.2 |
-| `## 23. Decided by ADR-0021` | 237 | 1.6 |
-| `## 24. Decided by ADR-0022` | 246 | 2.2 |
-| `## 25. Decided by ADR-0026` | 256 | 1.9 |
-| `## 26. Decided by ADR-0027` | 266 | 1.3 |
-| `## 27. Decided by ADR-0029` | 275 | 1.4 |
-| `## 28. Decided by ADR-0030` | 284 | 1.5 |
-| `## 29. Decided by ADR-0033` | 293 | 0.9 |
-| `## 30. Decided by ADR-0034` | 302 | 1.4 |
+| `## 6. Module duties` | 76 | 2.7 |
+| `## 7. Host build (Windows-first)` | 92 | 0.3 |
+| `## 8. Decided by ADR-0002` | 96 | 0.5 |
+| `## 9. Decided by ADR-0006` | 104 | 0.7 |
+| `## 10. Decided by ADR-0008` | 115 | 0.9 |
+| `## 11. Decided by ADR-0009` | 124 | 1.0 |
+| `## 12. Decided by ADR-0010` | 133 | 1.1 |
+| `## 13. Decided by ADR-0012` | 141 | 1.3 |
+| `## 14. Decided by ADR-0011` | 149 | 1.6 |
+| `## 15. Decided by ADR-0013` | 159 | 1.6 |
+| `## 16. Decided by ADR-0014` | 168 | 1.6 |
+| `## 17. Decided by ADR-0015` | 177 | 2.3 |
+| `## 18. Decided by ADR-0016` | 186 | 1.7 |
+| `## 19. Decided by ADR-0017` | 196 | 2.0 |
+| `## 20. Decided by ADR-0018` | 208 | 1.4 |
+| `## 21. Decided by ADR-0019` | 218 | 1.4 |
+| `## 22. Decided by ADR-0020` | 228 | 1.2 |
+| `## 23. Decided by ADR-0021` | 238 | 1.6 |
+| `## 24. Decided by ADR-0022` | 247 | 2.2 |
+| `## 25. Decided by ADR-0026` | 257 | 1.9 |
+| `## 26. Decided by ADR-0027` | 267 | 1.3 |
+| `## 27. Decided by ADR-0029` | 276 | 1.4 |
+| `## 28. Decided by ADR-0030` | 285 | 1.5 |
+| `## 29. Decided by ADR-0033` | 294 | 0.9 |
+| `## 30. Decided by ADR-0034` | 303 | 1.4 |
+| `## 31. Decided by ADR-0035` | 314 | 2.1 |
 
-### `docs/testing.md` — 15 KB / 91 lines
+### `docs/testing.md` — 16 KB / 92 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 11.6 |
-| `## 4. External dependencies` | 69 | 0.3 |
-| `## 5. Golden policy` | 73 | 0.4 |
-| `## 6. Test data` | 77 | 0.1 |
-| `## 7. Forbidden practices` | 81 | 0.2 |
-| `## 8. Reporting` | 88 | 0.2 |
+| `## 3. Tests` | 47 | 12.1 |
+| `## 4. External dependencies` | 70 | 0.3 |
+| `## 5. Golden policy` | 74 | 0.4 |
+| `## 6. Test data` | 78 | 0.1 |
+| `## 7. Forbidden practices` | 82 | 0.2 |
+| `## 8. Reporting` | 89 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -145,11 +146,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 14 KB / 57 lines
+### `docs/traceability.md` — 15 KB / 57 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 54 | 5.2 |
+| `## Gaps` | 54 | 5.7 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
@@ -175,7 +176,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 29 KB / 227 lines
+### `docs/plan/roadmap.md` — 32 KB / 257 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -198,7 +199,10 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 17. Phase P17 — Kernel multitasking (done)` | 190 | 1.4 |
 | `## 18. Phase P18 — Shell Tab completion (done)` | 200 | 1.8 |
 | `## 19. Phase P19 — Shell variable-name Tab completion (done)` | 210 | 1.7 |
-| `## 20. Sequencing rules` | 220 | 0.5 |
+| `## 20. Phase P20 — Kernel heap allocator (done)` | 220 | 1.1 |
+| `## 21. Phase P21 — Ring-3 user-mode privilege infrastructure (done)` | 230 | 1.1 |
+| `## 22. Phase P22 — Ring-3 per-process address spaces (done)` | 240 | 1.3 |
+| `## 23. Sequencing rules` | 250 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

@@ -1,10 +1,10 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.27
+version: 0.28
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 category: overview
 source_of_truth: true
 ---
@@ -66,10 +66,11 @@ source_of_truth: true
 | **prompt** | The shell's per-line prefix `root@hermes: <path> #` that shows the current path (`root@hermes: /home/root #` at the default working directory, `root@hermes: /SUB #` after `cd /SUB`) and is printed before each input line (ADR-0022, ADR-0023, ADR-0024) | "PS1", "command prompt" |
 | **Shell variable** | A PowerShell-style `$name` binding set with `$name = "value"`, `$name = 1` or `$name = $other` (silent; an undefined reference prints `var: not found`, anything else prints `set: expected quoted value`), stored in a fixed 16-entry user table and expanded by `shell_preprocess()` into `g_cmd2` before dispatch; `$PWD` is a read-only built-in that expands to the current path, assigning to it prints `set: read-only`, and a 17th distinct variable prints `var: table full` (ADR-0022, ADR-0028) | "user variable" (when naming the whole mechanism), "export" |
 | **Environment variable** | A read-only `$env:NAME` entry resolved by name from the kernel's own boot identity — exactly `OS` (`Matum x64 OS`), `ARCH` (`x64`) and `SHELL` (`Hermes`) — expanded by `shell_preprocess()`; there is no mutable environment, no inheritance and no `$env:PATH`/`$env:HOME` (ADR-0022) | "process environment", "PATH variable" |
-| **task** | An independently scheduled kernel execution context in ring 0 with its own 4 KiB stack and saved `rsp`, all sharing the identity-mapped address space; task 0 is the permanent main/shell task, extra tasks are built-in functions created by `spawn` and removed by `kill` (ADR-0026) | "process", "thread" (there is no user mode or per-task address space) |
+| **task** | An independently scheduled kernel execution context with its own 4 KiB kernel stack and saved `rsp`; kernel tasks run in ring 0 and all share the identity-mapped address space, while a ring-3 task owns a private per-task address space (its own `PML4` sharing the supervisor-only kernel mapping under `PML4[0]` and mapping only its own user code/stack under `PML4[1]`); task 0 is the permanent main/shell task, extra tasks are built-in functions created by `spawn` and removed by `kill` (ADR-0026, ADR-0035) | "process", "thread" (there is no runtime loader or fork/exec) |
 | **task table** | The fixed 8-slot table of tasks — each slot holding a used flag, a name, a saved `rsp` and a stack page — over which the scheduler advances its round-robin cursor (ADR-0026) | "process table", "task list" |
 | **scheduler** | The timer-driven dispatcher that, on each tick, stores the current task's `rsp`, sends EOI, advances the cursor over `RUNNABLE` slots and returns the next task's `rsp` in `rax` for the ISR stub to swap in (ADR-0026) | "dispatcher", "task manager" |
-| **context switch** | The save/restore of the 15 GPRs plus the full 64-bit `iretq` frame (`rip`/`cs`/`rflags`/`rsp`/`ss`) around a swap of `rsp`; `iretq` always pops five qwords in 64-bit mode even at the same privilege level, so a fresh task stack pre-seeds all five (ADR-0026) | "task switch", "process switch" |
+| **context switch** | The save/restore of the 15 GPRs plus the full 64-bit `iretq` frame (`rip`/`cs`/`rflags`/`rsp`/`ss`) around a swap of `rsp`, plus — when the incoming task is ring 3 — a `mov cr3` to that task's private page table and a `TSS.RSP0` write to its kernel-stack top; `iretq` always pops five qwords in 64-bit mode even at the same privilege level, so a fresh task stack pre-seeds all five (ADR-0026, ADR-0035) | "task switch", "process switch" |
+| **per-task address space** | A ring-3 task's private 4-level page table: a fresh 4 KiB `PML4` whose `PML4[0]` points at the shared supervisor-only kernel mapping (`0x91003`) and whose `PML4[1]` points at a private `U/S`-marked `PDPT`/`PD` subtree mapping only that task's user code (`0x8000000000`) and user stack (`0x8000001000`); kernel tasks keep the boot table (`CR3 = 0x90000`) and never get a `PML4[1]` (ADR-0035) | "page-table copy", "process address space" (the kernel mapping is shared by reference, not replicated) |
 | **PIT** | The 8253 programmable interval timer, programmed on channel 0 in mode 3 with divisor 11932 (~100 Hz) and unmasked on IRQ0 to drive preemption through IDT vector 0x20 (ADR-0026) | "APIC timer", "system clock" (it is a tick source, not a wall clock) |
 | **preemption** | A running task being interrupted by the timer tick, its state saved on its stack, and resumed when the round-robin cursor reaches it again; this is what keeps a CPU-bound task from stalling the shell (ADR-0026) | "timeslice", "yield" (tasks are preempted, not cooperative) |
 | **worker** | The built-in demo task that prints `worker 0`..`worker 4` (each line emitted atomically between `cli`/`sti`) and then idles in a `hlt` loop until killed (ADR-0026) | "demo task" (when naming the concrete task) |
