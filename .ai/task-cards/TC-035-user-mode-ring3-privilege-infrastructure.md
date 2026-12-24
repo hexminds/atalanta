@@ -2,7 +2,7 @@
 card_id: TC-035
 title: User mode (ring 3) privilege-level infrastructure (TSS, user GDT segments, syscall entry)
 level: L2
-status: Draft
+status: Confirmed
 owner: funnyddq
 created: 2026-12-24
 related_adr: [ADR-0034]
@@ -71,4 +71,4 @@ L2. A new kernel capability that introduces a user-visible behavior (`spawn hell
 
 ## Actual Changes / Deviations (fill in when done)
 
-Not started - this card is `Draft`; implementation begins only after ADR-0034 is `Accepted` and this card is `Confirmed`.
+Not started - card `Confirmed` (ADR-0034 `Accepted`); implementation may begin.

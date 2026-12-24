@@ -2,7 +2,7 @@
 title: "User mode (ring 3) — privilege-level infrastructure: TSS, user GDT segments and a syscall entry"
 adr_id: ADR-0034
 version: 0.1
-status: Proposed
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
 deciders: funnyddq
