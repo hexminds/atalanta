@@ -43,15 +43,15 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 17 KB / 69 lines
+### `docs/development-status.md` — 18 KB / 69 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.4 |
+| `## Current phase: P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.5 |
 | `## Status highlights` | 22 | 5.0 |
-| `## Next steps (recommended order)` | 31 | 0.7 |
+| `## Next steps (recommended order)` | 31 | 0.9 |
 | `## Open items and known issues` | 38 | 3.5 |
-| `## Key numbers (measured 2026-12-24)` | 52 | 0.7 |
+| `## Key numbers (measured 2026-12-25)` | 52 | 0.7 |
 | `## Document map and maintenance` | 64 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
@@ -113,18 +113,18 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 31. Decided by ADR-0035` | 315 | 2.1 |
 | `## 32. Decided by ADR-0036` | 326 | 2.1 |
 
-### `docs/testing.md` — 16 KB / 93 lines
+### `docs/testing.md` — 17 KB / 94 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 12.7 |
-| `## 4. External dependencies` | 71 | 0.3 |
-| `## 5. Golden policy` | 75 | 0.4 |
-| `## 6. Test data` | 79 | 0.1 |
-| `## 7. Forbidden practices` | 83 | 0.2 |
-| `## 8. Reporting` | 90 | 0.2 |
+| `## 3. Tests` | 47 | 13.0 |
+| `## 4. External dependencies` | 72 | 0.3 |
+| `## 5. Golden policy` | 76 | 0.4 |
+| `## 6. Test data` | 80 | 0.1 |
+| `## 7. Forbidden practices` | 84 | 0.2 |
+| `## 8. Reporting` | 91 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 

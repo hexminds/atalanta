@@ -1251,6 +1251,15 @@ def main() -> int:
               "process/thread: OK" in serial_proc,
               f"serial={serial_proc[:800]!r}")
 
+        # Validate the KEX load view against independently specified headers.
+        os_kex = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_kex.img")
+        serial_kex, _, _ = boot_and_drive(tmp, os_kex, root_img, [
+            (b"kextest\n", "kex validation: OK", 3.0),
+        ])
+        check("kex_validation",
+              "kex validation: OK" in serial_kex,
+              f"serial={serial_kex[:800]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 

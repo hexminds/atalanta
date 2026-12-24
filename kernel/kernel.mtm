@@ -194,6 +194,10 @@ let g_panic_desc: pointer(u8)[32];
 let g_proc_used: i32[4];
 let g_proc_cr3: u64[4];
 let g_proc_code: u64[4];
+// KEX processes own all their mapped frames, including the initial user stack.
+let g_proc_page_count: i32[4];
+let g_proc_pages: u64[1024]; // 256 frames per process
+let g_proc_initial_rsp: u64[4];
 let g_proc_cwd: u32[4];
 let g_proc_name: u8[64];    // 16 bytes per slot, NUL-terminated
 
@@ -220,6 +224,8 @@ let g_tss: u64[16];
 // its message embedded; copied into each ring-3 task's user-code frame.
 let g_hello_blob: u8[64];
 let g_hello_blob_len: i32 = 0;
+// Synthetic KEX header and tables used only by the validation self-test.
+let g_kex_test: u8[196];
 
 // IRQ0 saved-context frame. Layout matches isr_irq0_stub: the stub pushes
 // rax first and r15 last, and because each push decrements RSP the frame base
@@ -1181,6 +1187,295 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
     return cast(u64, frame);
 }
 
+// Read little-endian KEX fields without assuming the input is aligned.
+unsafe function kex_read(image: pointer(u8), offset: u64, width: i32): u64 {
+    let value: u64 = cast(u64, 0);
+    let i: i32 = 0;
+    while (i < width) {
+        value = value | (cast(u64, dereference(image + cast(i64, offset) + i)) << cast(u64, i * 8));
+        i = i + 1;
+    }
+    return value;
+}
+
+// CRC-32/IEEE over the 72-byte header, treating the checksum field as zero.
+unsafe function kex_header_crc(image: pointer(u8)): u32 {
+    let crc: u32 = cast(u32, 0xFFFFFFFF);
+    let i: i32 = 0;
+    while (i < 72) {
+        if (i < 68) { crc = crc ^ cast(u32, dereference(image + i)); }
+        let bit: i32 = 0;
+        while (bit < 8) {
+            if ((crc & cast(u32, 1)) != cast(u32, 0)) {
+                crc = (crc >> cast(u32, 1)) ^ cast(u32, 0xEDB88320);
+            } else {
+                crc = crc >> cast(u32, 1);
+            }
+            bit = bit + 1;
+        }
+        i = i + 1;
+    }
+    return crc ^ cast(u32, 0xFFFFFFFF);
+}
+
+// Validate the complete static load view before allocating or mapping pages.
+// Results: 0 valid, 1 header, 2 tables, 3 segment, 4 directory, 5 entry.
+unsafe function kex_validate(image: pointer(u8), size: u64): i32 {
+    if (size < cast(u64, 72)) { return 1; }
+    if (kex_read(image, cast(u64, 0), 4) != cast(u64, 0x58454B7F) ||
+        kex_read(image, cast(u64, 4), 2) != cast(u64, 2) ||
+        kex_read(image, cast(u64, 8), 2) != cast(u64, 1) ||
+        kex_read(image, cast(u64, 10), 2) != cast(u64, 1) ||
+        kex_read(image, cast(u64, 64), 4) != cast(u64, 12) ||
+        kex_read(image, cast(u64, 68), 4) != cast(u64, kex_header_crc(image))) { return 1; }
+    // STATIC, NO_EXEC_STACK and ABI_CUSTOM are required. PIE and SIGNED
+    // require facilities outside the static loader's scope.
+    let flags: u64 = kex_read(image, cast(u64, 12), 4);
+    if ((flags & cast(u64, 0x32)) != cast(u64, 0x32) ||
+        (flags & cast(u64, 0xFFFFFFC5)) != cast(u64, 0)) { return 1; }
+    let seg: u64 = kex_read(image, cast(u64, 24), 8);
+    let count: u64 = kex_read(image, cast(u64, 32), 4);
+    let stride: u64 = kex_read(image, cast(u64, 36), 4);
+    let dir: u64 = kex_read(image, cast(u64, 40), 8);
+    let dirs: u64 = kex_read(image, cast(u64, 48), 4);
+    let dstride: u64 = kex_read(image, cast(u64, 52), 4);
+    if (seg < cast(u64, 72) || seg > size || stride < cast(u64, 48) ||
+        count == cast(u64, 0)) { return 2; }
+    if (count > (size - seg) / stride) { return 2; }
+    if (dir < cast(u64, 72) || dir > size || dstride < cast(u64, 24)) { return 2; }
+    if (dirs > (size - dir) / dstride) { return 2; }
+    let entry: u64 = kex_read(image, cast(u64, 16), 8);
+    let base: u64 = kex_read(image, cast(u64, 56), 8);
+    let low: u64 = cast(u64, 0x8000000000);
+    let high: u64 = cast(u64, 0x8040000000);
+    if (base < low || base >= high || (base & cast(u64, 4095)) != cast(u64, 0)) { return 1; }
+    let entry_ok: i32 = 0;
+    let stack_seen: i32 = 0;
+    let i: u64 = cast(u64, 0);
+    while (i < count) {
+        let at: u64 = seg + i * stride;
+        let kind: u64 = kex_read(image, at, 4);
+        if (kind == cast(u64, 3)) {
+            if (stack_seen != 0 || kex_read(image, at + cast(u64, 32), 8) == cast(u64, 0)) { return 3; }
+            stack_seen = 1;
+        } elseif (kind == cast(u64, 1)) {
+            let perm: u64 = kex_read(image, at + cast(u64, 4), 4);
+            let off: u64 = kex_read(image, at + cast(u64, 8), 8);
+            let va: u64 = kex_read(image, at + cast(u64, 16), 8);
+            let file: u64 = kex_read(image, at + cast(u64, 24), 8);
+            let mem: u64 = kex_read(image, at + cast(u64, 32), 8);
+            let align: u64 = kex_read(image, at + cast(u64, 40), 8);
+            if ((perm & cast(u64, 0xFFFFFFF8)) != cast(u64, 0) ||
+                (perm & cast(u64, 1)) == cast(u64, 0) ||
+                (perm & cast(u64, 6)) == cast(u64, 6)) { return 3; }
+            if (off > size || file > mem || mem == cast(u64, 0)) { return 3; }
+            if (file > size - off) { return 3; }
+            if (align < cast(u64, 4096) || (align & (align - cast(u64, 1))) != cast(u64, 0) ||
+                (va & (align - cast(u64, 1))) != cast(u64, 0)) { return 3; }
+            if (va < base || va >= high || mem > high - va) { return 3; }
+            let end: u64 = ((va + mem + cast(u64, 4095)) / cast(u64, 4096)) * cast(u64, 4096);
+            let j: u64 = cast(u64, 0);
+            while (j < i) {
+                let prev: u64 = seg + j * stride;
+                if (kex_read(image, prev, 4) == cast(u64, 1)) {
+                    let pva: u64 = kex_read(image, prev + cast(u64, 16), 8);
+                    let pmem: u64 = kex_read(image, prev + cast(u64, 32), 8);
+                    let pend: u64 = ((pva + pmem + cast(u64, 4095)) / cast(u64, 4096)) * cast(u64, 4096);
+                    if (va < pend && pva < end) { return 3; }
+                }
+                j = j + cast(u64, 1);
+            }
+            if ((perm & cast(u64, 4)) != cast(u64, 0) && entry >= va && entry < va + file) { entry_ok = 1; }
+        } elseif (kind != cast(u64, 0)) {
+            return 3;
+        }
+        i = i + cast(u64, 1);
+    }
+    i = cast(u64, 0);
+    while (i < dirs) {
+        let at: u64 = dir + i * dstride;
+        let dflags: u64 = kex_read(image, at + cast(u64, 4), 4);
+        let off: u64 = kex_read(image, at + cast(u64, 8), 8);
+        let len: u64 = kex_read(image, at + cast(u64, 16), 8);
+        if ((dflags & cast(u64, 1)) != cast(u64, 0) || off > size) { return 4; }
+        if (len > size - off) { return 4; }
+        i = i + cast(u64, 1);
+    }
+    if (entry_ok == 0) { return 5; }
+    return 0;
+}
+
+// Write a field in the synthetic validation fixture.
+unsafe function kex_test_write(offset: i32, width: i32, value: u64): void {
+    let i: i32 = 0;
+    while (i < width) {
+        g_kex_test[offset + i] = cast(u8, value >> cast(u64, i * 8));
+        i = i + 1;
+    }
+}
+
+unsafe function kex_map_owned(pid: i32, va: u64, flags: u64): u64 {
+    if (g_proc_page_count[pid] >= 256 ||
+        vmm_lookup_pte(g_proc_cr3[pid], va) != cast(u64, 0)) { return cast(u64, 0); }
+    let page: u64 = pmm_alloc_page();
+    if (page == cast(u64, 0)) { return cast(u64, 0); }
+    let words: pointer(u64) = cast(pointer(u64), page);
+    let i: i32 = 0;
+    while (i < 512) { dereference(words + i) = cast(u64, 0); i = i + 1; }
+    if (vmm_map_page(g_proc_cr3[pid], va, page, flags) == 0) {
+        pmm_free_page(page);
+        return cast(u64, 0);
+    }
+    g_proc_pages[pid * 256 + g_proc_page_count[pid]] = page;
+    g_proc_page_count[pid] = g_proc_page_count[pid] + 1;
+    return page;
+}
+
+// Create an address space from a validated static image. All mapped frames
+// belong to the process and are released together on failure or teardown.
+unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64): i32 {
+    if (pid < 1 || pid >= 4 || g_proc_used[pid] != 0) { return 0; }
+    if (kex_validate(image, size) != 0) { return 0; }
+    let root: u64 = vmm_new_table();
+    if (root == cast(u64, 0)) { return 0; }
+    g_proc_cr3[pid] = root;
+    g_proc_code[pid] = cast(u64, 0);
+    g_proc_page_count[pid] = 0;
+    let seg: u64 = kex_read(image, cast(u64, 24), 8);
+    let count: u64 = kex_read(image, cast(u64, 32), 4);
+    let stride: u64 = kex_read(image, cast(u64, 36), 4);
+    let stack_size: u64 = cast(u64, 4096);
+    let nx: u64 = cast(u64, 1) << cast(u64, 63);
+    let i: u64 = cast(u64, 0);
+    while (i < count) {
+        let at: u64 = seg + i * stride;
+        let kind: u64 = kex_read(image, at, 4);
+        if (kind == cast(u64, 3)) {
+            stack_size = kex_read(image, at + cast(u64, 32), 8);
+        } elseif (kind == cast(u64, 1)) {
+            let perm: u64 = kex_read(image, at + cast(u64, 4), 4);
+            let off: u64 = kex_read(image, at + cast(u64, 8), 8);
+            let va: u64 = kex_read(image, at + cast(u64, 16), 8);
+            let file: u64 = kex_read(image, at + cast(u64, 24), 8);
+            let mem: u64 = kex_read(image, at + cast(u64, 32), 8);
+            let flags: u64 = cast(u64, 0x5);
+            if ((perm & cast(u64, 4)) == cast(u64, 0)) { flags = flags | nx; }
+            if ((perm & cast(u64, 2)) != cast(u64, 0)) { flags = flags | cast(u64, 2); }
+            let pos: u64 = cast(u64, 0);
+            while (pos < mem) {
+                let page: u64 = kex_map_owned(pid, va + pos, flags);
+                if (page == cast(u64, 0)) { proc_teardown(pid); return 0; }
+                let dst: pointer(u8) = cast(pointer(u8), page);
+                let n: u64 = cast(u64, 0);
+                while (n < cast(u64, 4096) && pos + n < file) {
+                    dereference(dst + cast(i64, n)) = dereference(image + cast(i64, off + pos + n));
+                    n = n + cast(u64, 1);
+                }
+                pos = pos + cast(u64, 4096);
+            }
+        }
+        i = i + cast(u64, 1);
+    }
+    if (stack_size > cast(u64, 1048576)) { proc_teardown(pid); return 0; }
+    let pages: u64 = (stack_size + cast(u64, 4095)) / cast(u64, 4096);
+    let top: u64 = cast(u64, 0x8040000000);
+    let stack_page: u64 = cast(u64, 0);
+    i = cast(u64, 0);
+    while (i < pages) {
+        let va: u64 = top - (i + cast(u64, 1)) * cast(u64, 4096);
+        let page: u64 = kex_map_owned(pid, va, cast(u64, 0x7) | nx);
+        if (page == cast(u64, 0)) { proc_teardown(pid); return 0; }
+        if (i == cast(u64, 0)) { stack_page = page; }
+        i = i + cast(u64, 1);
+    }
+    // argc=0, empty argv/envp, then auxv pairs and the terminating pair.
+    let words: pointer(u64) = cast(pointer(u64), stack_page + cast(u64, 4096 - 128));
+    dereference(words + 3) = cast(u64, 1);
+    dereference(words + 4) = kex_read(image, cast(u64, 56), 8);
+    dereference(words + 5) = cast(u64, 2);
+    dereference(words + 6) = kex_read(image, cast(u64, 16), 8);
+    dereference(words + 7) = cast(u64, 3);
+    dereference(words + 8) = cast(u64, 4096);
+    dereference(words + 9) = cast(u64, 4);
+    dereference(words + 11) = cast(u64, 5);
+    g_proc_initial_rsp[pid] = top - cast(u64, 128);
+    g_proc_used[pid] = 1;
+    return 1;
+}
+
+unsafe function kex_validation_self_test(): void {
+    let i: i32 = 0;
+    while (i < 196) { g_kex_test[i] = cast(u8, 0); i = i + 1; }
+    let image: pointer(u8) = cast(pointer(u8), address(g_kex_test[0]));
+    kex_test_write(0, 4, cast(u64, 0x58454B7F));
+    kex_test_write(4, 2, cast(u64, 2));
+    kex_test_write(8, 2, cast(u64, 1));
+    kex_test_write(10, 2, cast(u64, 1));
+    kex_test_write(12, 4, cast(u64, 0x32));
+    kex_test_write(16, 8, cast(u64, 0x8000000000));
+    kex_test_write(24, 8, cast(u64, 72));
+    kex_test_write(32, 4, cast(u64, 2));
+    kex_test_write(36, 4, cast(u64, 48));
+    kex_test_write(40, 8, cast(u64, 168));
+    kex_test_write(48, 4, cast(u64, 1));
+    kex_test_write(52, 4, cast(u64, 24));
+    kex_test_write(56, 8, cast(u64, 0x8000000000));
+    kex_test_write(64, 4, cast(u64, 12));
+    // CRC independently derived with Python zlib.crc32 over the specified header.
+    kex_test_write(68, 4, cast(u64, 0xD3630073));
+    kex_test_write(72, 4, cast(u64, 1));
+    kex_test_write(76, 4, cast(u64, 5));
+    kex_test_write(80, 8, cast(u64, 192));
+    kex_test_write(88, 8, cast(u64, 0x8000000000));
+    kex_test_write(96, 8, cast(u64, 4));
+    kex_test_write(104, 8, cast(u64, 4096));
+    kex_test_write(112, 8, cast(u64, 4096));
+    kex_test_write(120, 4, cast(u64, 3));
+    kex_test_write(152, 8, cast(u64, 4096));
+    kex_test_write(160, 8, cast(u64, 4096));
+    kex_test_write(168, 4, cast(u64, 0x80000000));
+    let ok: i32 = 1;
+    if (kex_header_crc(image) != cast(u32, 0xD3630073)) { ok = 0; }
+    if (kex_validate(image, cast(u64, 196)) != 0) { ok = 0; }
+    if (kex_validate(image, cast(u64, 71)) != 1) { ok = 0; }
+    g_kex_test[68] = g_kex_test[68] ^ cast(u8, 1);
+    if (kex_validate(image, cast(u64, 196)) != 1) { ok = 0; }
+    g_kex_test[68] = g_kex_test[68] ^ cast(u8, 1);
+    g_kex_test[76] = cast(u8, 7);
+    if (kex_validate(image, cast(u64, 196)) != 3) { ok = 0; }
+    g_kex_test[76] = cast(u8, 5);
+    g_kex_test[80] = cast(u8, 255);
+    if (kex_validate(image, cast(u64, 196)) != 3) { ok = 0; }
+    g_kex_test[80] = cast(u8, 192);
+    g_kex_test[172] = cast(u8, 1);
+    if (kex_validate(image, cast(u64, 196)) != 4) { ok = 0; }
+    g_kex_test[172] = cast(u8, 0);
+    g_kex_test[192] = cast(u8, 0xA5);
+    cpu_cli();
+    let pid: i32 = 1;
+    while (pid < 4 && g_proc_used[pid] != 0) { pid = pid + 1; }
+    if (pid >= 4) { ok = 0; }
+    elseif (kex_load_process(pid, image, cast(u64, 196)) == 0) { ok = 0; }
+    else {
+        let root: u64 = g_proc_cr3[pid];
+        let code_pte: u64 = vmm_lookup_pte(root, cast(u64, 0x8000000000));
+        let stack_pte: u64 = vmm_lookup_pte(root, cast(u64, 0x8040000000) - cast(u64, 4096));
+        let nx: u64 = cast(u64, 1) << cast(u64, 63);
+        if ((code_pte & cast(u64, 7)) != cast(u64, 5) || (code_pte & nx) != cast(u64, 0)) { ok = 0; }
+        if ((stack_pte & cast(u64, 7)) != cast(u64, 7) || (stack_pte & nx) == cast(u64, 0)) { ok = 0; }
+        let code: pointer(u8) = cast(pointer(u8), code_pte & cast(u64, 0xFFFFF000));
+        if (dereference(code) != cast(u8, 0xA5) || dereference(code + 4) != cast(u8, 0)) { ok = 0; }
+        let stack: pointer(u64) = cast(pointer(u64), (stack_pte & cast(u64, 0xFFFFF000)) + cast(u64, 3968));
+        if (dereference(stack) != cast(u64, 0) ||
+            dereference(stack + 4) != cast(u64, 0x8000000000) ||
+            dereference(stack + 8) != cast(u64, 4096)) { ok = 0; }
+        proc_teardown(pid);
+    }
+    cpu_sti();
+    if (ok != 0) { kputs("kex validation: OK\n"); }
+    else { kputs("kex validation: FAIL\n"); }
+}
+
 // Count live threads belonging to process `proc` (ADR-0036 §2.1).
 unsafe function proc_thread_count(proc: i32): i32 {
     let n: i32 = 0;
@@ -1207,6 +1502,13 @@ unsafe function proc_teardown(proc: i32): void {
     if (code != cast(u64, 0)) {
         pmm_free_page(code);
     }
+    let i: i32 = 0;
+    while (i < g_proc_page_count[proc]) {
+        pmm_free_page(g_proc_pages[proc * 256 + i]);
+        i = i + 1;
+    }
+    g_proc_page_count[proc] = 0;
+    g_proc_initial_rsp[proc] = cast(u64, 0);
     if (cr3 != cast(u64, 0) && cr3 != cast(u64, 0x90000)) {
         vmm_free_table(cr3);
     }
@@ -1441,11 +1743,11 @@ unsafe function vmm_map_page(root: u64, virt: u64, phys: u64, flags: u64): i32 {
         if (pt_phys == cast(u64, 0)) { return 0; }
         let z: i32 = 0;
         let zpt: pointer(u64) = cast(pointer(u64), pt_phys);
-        while (z < 256) {
+        while (z < 512) {
             dereference(zpt + z) = cast(u64, 0);
             z = z + 1;
         }
-        dereference(pd + pd_idx) = pt_phys | cast(u64, 0x3);
+        dereference(pd + pd_idx) = pt_phys | cast(u64, 0x3) | (flags & cast(u64, 0x4));
         pt = zpt;
     } else {
         if ((pde & cast(u64, 0x80)) != cast(u64, 0)) { return 0; }
@@ -1561,9 +1863,14 @@ unsafe function vmm_free_table(pml4: u64): void {
         let pd: u64 = dereference(zpdpt) & cast(u64, 0xFFFFF000);
         if (pd != cast(u64, 0)) {
             let zpd: pointer(u64) = cast(pointer(u64), pd);
-            let pt: u64 = dereference(zpd) & cast(u64, 0xFFFFF000);
-            if (pt != cast(u64, 0)) {
-                pmm_free_page(pt);
+            let i: i32 = 0;
+            while (i < 512) {
+                let pde: u64 = dereference(zpd + i);
+                let pt: u64 = pde & cast(u64, 0xFFFFF000);
+                if ((pde & cast(u64, 1)) != cast(u64, 0) && pt != cast(u64, 0)) {
+                    pmm_free_page(pt);
+                }
+                i = i + 1;
             }
             pmm_free_page(pd);
         }
@@ -5175,6 +5482,10 @@ unsafe function shell_exec_body(): void {
     }
     if (cmd_eq("proctest")) {
         proctest_self_test();
+        return;
+    }
+    if (cmd_eq("kextest")) {
+        kex_validation_self_test();
         return;
     }
     if (cmd_eq("heap")) {

@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.47
+version: 0.48
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 category: overview
 source_of_truth: true
 ---
@@ -629,3 +629,9 @@ Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93
 **TDD evidence**: the Boot 21 `process_thread` step was added first (red: the `proctest` command does not exist before the process/thread tables are implemented) and passed after implementation (green), matching the card's red/green plan.
 
 **Verification**: `python tools/build_os.py` → 35 checks passed (0 failed) including `process_thread`, `ring3_hello`, `kernel_multitask` and `per_task_pagetable`; `python tools/build_os.py --check-golden` after regenerating the floppy golden image; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.
+
+## 2026-12-25 — KEX validation and address-space loading (TC-038, in progress)
+
+The owner approved the 72-byte header and a dedicated ABI flag. KEX-FORMAT now specifies bit 5, CRC-32/IEEE and the static entry ABI. The kernel validates the load view and maps synthetic images with owned frames, W^X/NX, zero-fill and an initial stack. The existing hello remains in use until Tatum emits KEX and the syscall fast path is integrated.
+
+The new `kex_validation` check failed before implementation (35 passed, 1 failed) and passed afterward (36 passed, 0 failed). The floppy hash was regenerated from the built image; the root hash is unchanged.

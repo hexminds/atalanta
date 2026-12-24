@@ -1,17 +1,17 @@
 ---
 title: KEX v2 Executable Format Specification and Atalanta Design
 doc_id: KEX-FORMAT
-version: 0.1
-status: Draft
+version: 0.2
+status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 category: design
 source_of_truth: false
 ---
 
 # KEX v2 Executable Format Specification and Atalanta Design
 
-> **Status note.** This document is a `Draft` controlled document. It records the KEX v2 format specification (Section 1–8) and, separately, the Atalanta scope decisions taken in [ADR-0036](adr/0036-ring3-batch-c-process-thread-kex-loader.md) (Section 9). The decision authority for *what Atalanta implements* is ADR-0036; this file is the format-level reference the Batch C loader will be written against. Once ADR-0036 is `Accepted`, this file is promoted to `Accepted` and becomes the single source of truth for the on-disk format.
+> **Status note.** This accepted document defines the KEX v2 disk format. ADR-0036 defines the Atalanta implementation scope. The owner approved the 72-byte header and a dedicated ABI flag on 2026-12-25.
 
 KEX (Kernel Executable) is an executable-file format designed for a modern self-hosted OS kernel, with no historical baggage. It absorbs the useful parts of ELF, PE and Mach-O into a three-layer layout — **fixed header + load segment table + extensible directory table** — to balance loader simplicity, runtime security and future backward compatibility.
 
@@ -27,8 +27,8 @@ Little-endian throughout. All core structures are naturally aligned to 8 bytes t
 
 ```text
 +--------------------------------------------------+  Offset: 0x0000
-|             KEX File Header (64B)                |  Fixed: magic, arch, directory entry
-+--------------------------------------------------+  Offset: 0x0040
+|             KEX File Header (72B)                |  Fixed: magic, arch, directory entry
++--------------------------------------------------+  Offset: 0x0048
 |            Segment Table (N * 48B)               |  Load view: how the kernel mmaps pages
 +--------------------------------------------------+
 |           Directory Table (M * 24B)              |  Ext view: dynamic link, reloc, signature, metadata
@@ -77,6 +77,7 @@ let KEX_FLAG_STATIC: u32 = 0x00000002;         // 1u << 1: fully static, no user
 let KEX_FLAG_SIGNED: u32 = 0x00000004;         // 1u << 2: carries a signature directory, kernel must verify
 let KEX_FLAG_HAS_DEBUG: u32 = 0x00000008;      // 1u << 3: carries debug info
 let KEX_FLAG_NO_EXEC_STACK: u32 = 0x00000010;  // 1u << 4: force a non-executable stack (NX stack)
+let KEX_FLAG_ABI_CUSTOM: u32 = 0x00000020;     // 1u << 5: KEX_ABI_CUSTOM; clear means KEX_ABI_SYSV
 
 struct KexHeader {
     magic: u32;              // 0x00, must equal KEX_MAGIC
@@ -98,8 +99,10 @@ struct KexHeader {
     page_size_shift: u32;    // 0x40, minimum page alignment (12 = 4KB, 14 = 16KB, 16 = 64KB)
     header_crc32: u32;       // 0x44, header checksum (this field is zeroed while computing)
 }
-// field sum = 0x48 (72 bytes); see Section 10 open item about the stated "64 bytes"
+// field sum = 0x48 (72 bytes)
 ```
+
+The header is exactly 72 bytes. The ABI is encoded in bit 5 of `flags`, with zero selecting `KEX_ABI_SYSV` and one selecting `KEX_ABI_CUSTOM`. Atalanta accepts only the custom ABI. Compute `header_crc32` over all 72 header bytes with bytes 0x44–0x47 zeroed, using the standard reflected CRC-32/IEEE polynomial 0xEDB88320, initial value 0xFFFFFFFF and final XOR 0xFFFFFFFF.
 
 > **Backward-compatibility key.** Because `seg_entry_size` and `dir_entry_size` are stored explicitly, a future version that appends fields to these structures lets an older loader keep walking entries with `ptr += header.seg_entry_size` and ignore the new bytes instead of crashing.
 
@@ -246,6 +249,12 @@ struct KexCapability {
 4. **Auxiliary vector (auxv).**
    - Push `argc`, `argv`, `envp` and a compact `KexAuxv` array on the user stack, passing the program's `base_addr`, `entry_vaddr`, `page_size`, `tls_template` and a random seed (`AT_RANDOM`) to the user runtime (CRT) or dynamic loader.
 
+### 4.1 Atalanta static entry ABI
+
+The initial RSP is 16-byte aligned. Eight-byte words contain argc, the argv pointers and a zero terminator, the envp pointers and a zero terminator, then auxiliary type/value pairs terminated by a zero pair. The auxiliary types are 1 for base address, 2 for entry address, 3 for page size, 4 for the TLS template and 5 for the random seed address. Types 4 and 5 have value zero in this increment. The crt0 stub calls main(argc, argv, envp) with Win64 stack alignment and 32 bytes of shadow space, then calls exit with the return value.
+
+The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9. Syscall 0 prints a NUL-terminated string and syscall 1 exits. RCX and R11 are clobbered by the instruction.
+
 ## 5. Toolchain guidance
 
 > **Original specification guidance (preserved for reference; overridden for Atalanta by Section 9.3 / ADR-0036).**
@@ -314,7 +323,6 @@ The `int 0x80` path is replaced with `syscall`/`sysret`: configure `IA32_LSTAR`,
 
 No dynamic linking / shared libraries, no TLS / TCB allocation, no `SIGNATURE`/`CAPABILITY` directories, no ASLR/PIE, no per-process handle table, no `BLOCKED` state.
 
-## 8. Open items to resolve before implementation
+## 8. Resolved format decisions
 
-1. **Header size.** The specification states the header is "64 bytes" (Section 1 diagram and the `KexHeader` comment), but the field sum in Section 2.1 is 72 bytes (`0x48`). Pick one before the loader and Tatum backend are written, and update `seg_table_off`/`dir_table_off` callers accordingly.
-2. **`KexAbi` has no header field.** The `KEX_ABI_SYSV`/`KEX_ABI_CUSTOM` enum is defined but `KexHeader` contains no `abi` member, yet ADR-0036 requires recording `KEX_ABI_CUSTOM`. Assign an encoding (a reserved/flags bit, or a new field via a minor-version bump) before implementation.
+The 72-byte header includes `page_size_shift` and `header_crc32` at offsets 0x40 and 0x44. The ABI flag and checksum algorithm are defined in §2.1. These decisions were approved by the owner on 2026-12-25.
