@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.33
+version: 0.34
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -88,6 +88,7 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | Heap allocator | `heap_init`/`kmalloc`/`kfree`: 16-byte-aligned first-fit allocation over a boundary-tag free list (16-byte header + 8-byte footer), immediate forward/backward coalescing, 4 KiB PMM-backed arena growth and a null return on OOM; owns no path or filesystem policy. |
 | Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the per-task kernel stack, a kernel-owned GDT adding ring-3 code `0x20`/data `0x28` plus a TSS descriptor at `0x30`, a DPL-3 `int 0x80` gate whose stub saves the 15 GPRs and `iretq`s back, a `syscall_dispatch` keyed by `rax` (`putstr`/`exit`), and ring-3 task seeding (`cs=0x23`, `ss=0x2B`, `rflags=0x202`) with per-task kernel + user stacks; owns no security boundary (per-process address spaces are the VMM's duty, §31). |
 | VMM / per-process address spaces | Per-process page tables and CR3 switching: `vmm_new_table`/`vmm_free_table` allocate/release a private 4-level table per ring-3 task (`PML4[0] = 0x91003` shares the supervisor-only kernel identity map and heap arena, `PML4[1]` maps only that task's own `U/S` user code/stack as 4 KiB pages), `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` take a `root` CR3 and stop hardcoding `0x90000`, and the scheduler loads the incoming task's `CR3` and `TSS.RSP0` on every switch; owns the ring-3 isolation boundary (ADR-0035). |
+| Process/thread model | The Windows NT `CreateProcess`/`CreateThread` split: a fixed 4-slot process table (address space `CR3`, ring-3 code image, working directory) and a fixed 8-slot thread table (saved-context frame, kernel + user stacks); the scheduler round-robins threads, reloads `CR3` only when the next thread belongs to a different process and writes `TSS.RSP0` per thread; the last thread's exit tears down its process (page table + code image); `EFER.NXE` plus the NX PTE bit enforce W^X (code `U/S + R`, data/stack `U/S + R/W + NX`); owns the process/thread ownership and teardown policy (ADR-0036, §32). |
 
 ## 7. Host build (Windows-first)
 
@@ -321,3 +322,13 @@ The full decision is in [`adr/0034-user-mode-ring3-privilege-infrastructure.md`]
 - Non-goals (deferred to ADR-0035 §2): no runtime loader, `fork` or `exec` (Batch C); no `BLOCKED` state; no `syscall`/`sysret` fast path; only ring-3 tasks get private tables.
 
 The full decision is in [`adr/0035-ring3-batch-b-per-process-address-spaces.md`](adr/0035-ring3-batch-b-per-process-address-spaces.md).
+
+## 32. Decided by ADR-0036
+
+- Process/thread split: the flat 8-slot `g_task_*` table is replaced by a fixed 4-slot process table (`g_proc_used`/`g_proc_cr3`/`g_proc_code`/`g_proc_cwd`/`g_proc_name`) and a fixed 8-slot thread table (`g_thread_used`/`g_thread_rsp`/`g_thread_stack`/`g_thread_ustack`/`g_thread_proc`/`g_thread_name`). A process owns the address space (`CR3` from ADR-0035), a ring-3 code-image page and the working directory; a thread owns the saved-context frame, a kernel stack and a ring-3 user stack. Threads of one process share the process `CR3` (Windows NT `CreateProcess`/`CreateThread` semantics — no `fork`, no copy-on-write).
+- Kernel threads vs. ring-3 processes: `cmd_spawn busy`/`cmd_spawn worker` create built-in kernel threads in kernel process 0 (no user stack, `CR3 = 0x90000`); `cmd_spawn hello` creates a ring-3 process plus its primary thread with a private page table and a code image (the `putstr`/`exit` blob from ADR-0035 §31). `ps` lists threads; `kill <id>` frees a thread's stacks and, when the thread was the last of a non-kernel process, calls `proc_teardown` to free the process page table and code image.
+- Scheduler: `timer_irq_handler` round-robins the 8-slot thread table; it reloads `CR3` (through `load_cr3`) only when the next thread belongs to a different process than the current one (saving a TLB flush on same-process switches) and always writes `TSS.RSP0` to the next thread's kernel-stack top before returning.
+- W^X / NX: `boot/loader.ttm` enables `EFER.NXE` (bit 11). User code pages are mapped `U/S + R` (NX clear — executable, not writable); user data/stack pages are mapped `U/S + R/W + NX` (NX set — writable, not executable). The `NX` bit is bit 63 of the PTE, built as `1 << 63` because the Matum compiler saturates the signed literal `0x8000000000000000`.
+- Non-goals (deferred to ADR-0036 §2.2/§2.7, TC-038): the KEX v2 static loader (running ELF/COFF binaries from the disk instead of a compiled-in blob) and the `syscall`/`sysret` fast path.
+
+The full decision is in [`adr/0036-ring3-batch-c-process-thread-kex-loader.md`](adr/0036-ring3-batch-c-process-thread-kex-loader.md).

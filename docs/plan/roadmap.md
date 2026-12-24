@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.40
+version: 0.41
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -247,9 +247,11 @@ P22.1 is implemented per ADR-0035 (TC-036). Out of P22 scope and still deferred:
 
 Exit criteria for P22: FR-30, the design documents, ADR-0035, the `per_task_pagetable` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (planned)
+## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (in progress — P23.1 done)
 
-P23 implements ADR-0036 (`Accepted`; TC-037 & TC-038 `Confirmed`). It replaces the `fork`/`exec` half of the ADR-0035 §2.6/§5 Batch C scope with the Windows NT process/thread model, fixes the user-executable format as KEX v2 (the [`../kex-executable-format.md`](../kex-executable-format.md) `Draft` becomes `Accepted`), and lands the `syscall`/`sysret` fast path. The toolchain half — a Tatum KEX backend (`tatum-link --target=kex`) and pure RIP-relative PIC in Matum — is an external prerequisite coordinated with the sibling `matum`/`tatum` repositories (out of Atalanta scope, ADR-0036 §2.3/§2.4).
+P23.1 is implemented per ADR-0036 §2.1/§2.5 (TC-037 `Done`): the flat 8-slot task table is split into a fixed 4-slot process table and a fixed 8-slot thread table, the scheduler round-robins threads with per-process `CR3` / per-thread `TSS.RSP0` switching, and `EFER.NXE` plus the NX PTE bit enforce W^X; the `process_thread` check passes and the floppy golden hash is regenerated. P23.2 — the KEX v2 static loader, the crt0 ABI and the `syscall`/`sysret` fast path — remains planned (TC-038 `Confirmed`).
+
+P23 implements ADR-0036 (`Accepted`; TC-037 `Done`, TC-038 `Confirmed`). It replaces the `fork`/`exec` half of the ADR-0035 §2.6/§5 Batch C scope with the Windows NT process/thread model, fixes the user-executable format as KEX v2 (the [`../kex-executable-format.md`](../kex-executable-format.md) `Draft` becomes `Accepted`), and lands the `syscall`/`sysret` fast path. The toolchain half — a Tatum KEX backend (`tatum-link --target=kex`) and pure RIP-relative PIC in Matum — is an external prerequisite coordinated with the sibling `matum`/`tatum` repositories (out of Atalanta scope, ADR-0036 §2.3/§2.4).
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |

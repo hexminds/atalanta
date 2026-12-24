@@ -181,29 +181,41 @@ let g_stdin_foff: u32 = 0;
 // NUL-terminated string so isr_dispatch can print it without a null check.
 let g_panic_desc: pointer(u8)[32];
 
-// ---- Kernel multitasking (ADR-0026 / FR-24) ----
-// Fixed 8-slot task table as parallel arrays (slot index == task id). Task 0
-// is the main/shell task and always exists; its rsp is captured lazily on the
-// first tick that switches away from it. Spawned tasks run built-in kernel
-// functions on a 4 KiB pmm_alloc_page stack, seeded with a fake IRQ0 frame so
-// the same restore path (pop 15 GPRs + iretq) enters the task function.
-let g_task_used: i32[8];
-let g_task_rsp: u64[8];
-let g_task_stack: u64[8];
-let g_task_name: u8[128];   // 16 bytes per slot, NUL-terminated
-let g_cur_task: i32 = 0;
+// ---- Process / thread model (ADR-0036 / FR-31, Windows NT style) ----
+// The flat 8-slot task table (ADR-0026) is split into a process table and a
+// thread table (ADR-0036 §2.1). A process owns the address space (CR3 + page
+// tables), the code image page (ring-3 only) and the working directory; a
+// thread owns the saved-context frame (g_thread_rsp), a kernel stack and a
+// ring-3 user stack. Threads of one process share the process CR3.
+//
+// Process 0 is the kernel process (shell + built-in kernel threads); it uses
+// the fixed boot table 0x90000 and never has a code image. Thread 0 is the
+// shell thread and belongs to process 0.
+let g_proc_used: i32[4];
+let g_proc_cr3: u64[4];
+let g_proc_code: u64[4];
+let g_proc_cwd: u32[4];
+let g_proc_name: u8[64];    // 16 bytes per slot, NUL-terminated
+
+let g_thread_used: i32[8];
+let g_thread_rsp: u64[8];
+let g_thread_stack: u64[8];
+let g_thread_ustack: u64[8];
+let g_thread_proc: i32[8];
+let g_thread_name: u8[128]; // 16 bytes per slot, NUL-terminated
+let g_cur_thread: i32 = 0;
+// CR3 of the process currently mapped; saved so the scheduler only reloads
+// CR3 (and flushes the TLB) when switching between different processes.
+let g_cur_cr3: u64 = cast(u64, 0x90000);
 
 // Kernel-owned GDT / TSS for ring-3 (ADR-0034). The loader's GDT has 4
 // entries; we build our own (8 entries) to append the ring-3 code/data
 // segments (0x23/0x2B) and the TSS descriptor (0x30). TSS.RSP0 (byte offset 4) is
-// set on every spawn/exit so ring-3 -> ring-0 transitions use the task's own
-// kernel stack. g_task_ustack tracks each slot's second (user) stack.
+// set per thread on every spawn/exit so ring-3 -> ring-0 transitions use the
+// thread's own kernel stack.
 let g_gdt: u64[8];
 let g_gdtr: u8[16];
 let g_tss: u64[16];
-let g_task_ustack: u64[8];
-let g_task_cr3: u64[8];
-let g_task_code: u64[8];
 // Ring-3 demo machine-code blob (ADR-0035): putstr/exit int 0x80 sequence with
 // its message embedded; copied into each ring-3 task's user-code frame.
 let g_hello_blob: u8[64];
@@ -1092,30 +1104,36 @@ export unsafe function kbd_irq_handler(): void {
     outb(cast(u16, 0x20), cast(u8, 0x20));
 }
 
-// PIT tick scheduler: store the interrupted task's saved-context frame, advance
-// the round-robin cursor to the next runnable slot, and return that task's saved
-// rsp so isr_irq0_stub can swap stacks and iretq into it (ADR-0026).
+// PIT tick scheduler (ADR-0036): round-robins threads. Store the interrupted
+// thread's saved-context frame, advance the cursor to the next runnable
+// thread, and return its saved rsp so isr_irq0_stub can swap stacks and iretq
+// into it. CR3 follows the PROCESS (not the thread): it is loaded (and the TLB
+// implicitly flushed) only when the next thread belongs to a different
+// process; TSS.RSP0 is written per thread.
 export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
     outb(cast(u16, 0x20), cast(u8, 0x20)); // EOI to master PIC
 
-    g_task_rsp[g_cur_task] = cast(u64, frame);
+    g_thread_rsp[g_cur_thread] = cast(u64, frame);
 
-    let next: i32 = g_cur_task;
+    let next: i32 = g_cur_thread;
     let tries: i32 = 0;
     while (tries < 8) {
         next = next + 1;
         if (next >= 8) { next = 0; }
-        if (g_task_used[next] != 0) { break; }
+        if (g_thread_used[next] != 0) { break; }
         tries = tries + 1;
     }
-    g_cur_task = next;
-    let next_rsp: u64 = g_task_rsp[g_cur_task];
-    let next_cr3: u64 = g_task_cr3[g_cur_task];
-    load_cr3(next_cr3);
-    if (g_task_ustack[g_cur_task] != cast(u64, 0)) {
+    g_cur_thread = next;
+    let next_rsp: u64 = g_thread_rsp[g_cur_thread];
+    let next_cr3: u64 = g_proc_cr3[g_thread_proc[g_cur_thread]];
+    if (next_cr3 != g_cur_cr3) {
+        load_cr3(next_cr3);
+        g_cur_cr3 = next_cr3;
+    }
+    if (g_thread_ustack[g_cur_thread] != cast(u64, 0)) {
         let rsp0: pointer(u64) = cast(pointer(u64),
             cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
-        dereference(rsp0) = g_task_stack[g_cur_task] + cast(u64, 4096);
+        dereference(rsp0) = g_thread_stack[g_cur_thread] + cast(u64, 4096);
     }
     return next_rsp;
 }
@@ -1123,40 +1141,75 @@ export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
 // int 0x80 syscall dispatcher (ADR-0034). Called from isr_syscall_stub with
 // RCX = frame pointer (15 saved GPRs + iretq frame). RAX selects the syscall:
 //   0 = putstr(RDI) -> print NUL-terminated string, return the same frame
-//   1 = exit        -> free both stacks, unregister the task, and return the
-//                      next runnable task's frame (like a preemptive switch)
+//   1 = exit        -> unregister the thread, reclaim its process when it was
+//                      the last thread, and return the shell's frame
 export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
     let sysno: u64 = frame.rax;
     if (sysno == cast(u64, 0)) {
         kputs(cast(pointer(u8), frame.rdi));
         return cast(u64, frame);
     } elseif (sysno == cast(u64, 1)) {
-        let id: i32 = g_cur_task;
+        let id: i32 = g_cur_thread;
         if (id != 0) {
-            let kstack: u64 = g_task_stack[id];
-            let ustack: u64 = g_task_ustack[id];
-            let code: u64 = g_task_code[id];
-            let cr3: u64 = g_task_cr3[id];
-            g_task_used[id] = 0;
-            g_task_stack[id] = cast(u64, 0);
-            g_task_rsp[id] = cast(u64, 0);
-            g_task_ustack[id] = cast(u64, 0);
-            g_task_code[id] = cast(u64, 0);
-            g_task_cr3[id] = cast(u64, 0);
-            g_cur_task = 0;
-            load_cr3(g_task_cr3[g_cur_task]);
-            vmm_free_table(cr3);
-            pmm_free_page(kstack);
+            let proc: i32 = g_thread_proc[id];
+            let kstack: u64 = g_thread_stack[id];
+            let ustack: u64 = g_thread_ustack[id];
+            // Unregister the thread so the scheduler never resumes it.
+            g_thread_used[id] = 0;
+            g_thread_rsp[id] = cast(u64, 0);
+            g_thread_stack[id] = cast(u64, 0);
+            g_thread_ustack[id] = cast(u64, 0);
+            g_thread_proc[id] = -1;
+            // Return to the shell (process 0); switch to the fixed boot table
+            // BEFORE tearing down the dying process's page tables (which may
+            // be the ones currently loaded).
+            g_cur_thread = 0;
+            load_cr3(cast(u64, 0x90000));
+            g_cur_cr3 = cast(u64, 0x90000);
+            if (proc != 0 && proc_thread_count(proc) == 0) {
+                proc_teardown(proc);
+            }
+            // Free the thread's own kernel stack last: the exit path is still
+            // executing on it until the stub swaps RSP.
             if (ustack != cast(u64, 0)) {
                 pmm_free_page(ustack);
             }
-            if (code != cast(u64, 0)) {
-                pmm_free_page(code);
-            }
+            pmm_free_page(kstack);
         }
-        return g_task_rsp[g_cur_task];
+        return g_thread_rsp[g_cur_thread];
     }
     return cast(u64, frame);
+}
+
+// Count live threads belonging to process `proc` (ADR-0036 §2.1).
+unsafe function proc_thread_count(proc: i32): i32 {
+    let n: i32 = 0;
+    let i: i32 = 0;
+    while (i < 8) {
+        if (g_thread_used[i] != 0 && g_thread_proc[i] == proc) {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    return n;
+}
+
+// Reclaim process `proc`: free its code image page and private page table.
+// Never called for process 0 (the kernel process owns the fixed boot table and
+// has no code image).
+unsafe function proc_teardown(proc: i32): void {
+    let cr3: u64 = g_proc_cr3[proc];
+    let code: u64 = g_proc_code[proc];
+    g_proc_used[proc] = 0;
+    g_proc_cr3[proc] = cast(u64, 0);
+    g_proc_code[proc] = cast(u64, 0);
+    g_proc_cwd[proc] = cast(u32, 0);
+    if (code != cast(u64, 0)) {
+        pmm_free_page(code);
+    }
+    if (cr3 != cast(u64, 0) && cr3 != cast(u64, 0x90000)) {
+        vmm_free_table(cr3);
+    }
 }
 
 unsafe function kgetc(): u8 {
@@ -1572,6 +1625,104 @@ unsafe function per_task_pagetable_self_test(): void {
         kputs("per-task pagetable: OK\n");
     } else {
         kputs("per-task pagetable: FAIL\n");
+    }
+}
+
+// ---- Windows process/thread model self-test (ADR-0036 / TC-037) ----
+// Verifies the fixed process/thread tables, the process/thread ownership
+// relationship, last-thread-exit process teardown, and the W^X/NX mapping of
+// a ring-3 process (code = U/S, NX-clear, non-writable; stack = U/S, R/W,
+// NX-set). Interrupts are disabled for the duration so the temporarily
+// registered thread is never actually scheduled onto an unseeded frame.
+unsafe function proctest_self_test(): void {
+    let ok: i32 = 1;
+    let nx: u64 = cast(u64, 1) << cast(u64, 63);
+    cpu_cli();
+
+    // Baseline: process 0 (kernel) + thread 0 (shell) only, on the fixed table.
+    if (g_proc_used[0] != 1) { ok = 0; }
+    if (g_thread_used[0] != 1) { ok = 0; }
+    if (g_thread_proc[0] != 0) { ok = 0; }
+    if (g_cur_cr3 != cast(u64, 0x90000)) { ok = 0; }
+
+    let pid: i32 = 1;
+    let tid: i32 = 1;
+    let cr3: u64 = vmm_new_table();
+    let code: u64 = pmm_alloc_page();
+    let ustack: u64 = pmm_alloc_page();
+    let kstack: u64 = pmm_alloc_page();
+    let registered: i32 = 0;
+    if (cr3 == cast(u64, 0) || code == cast(u64, 0) ||
+        ustack == cast(u64, 0) || kstack == cast(u64, 0)) { ok = 0; }
+
+    if (ok != 0) {
+        if (vmm_map_page(cr3, cast(u64, 0x8000000000), code, cast(u64, 0x5)) == 0 ||
+            vmm_map_page(cr3, cast(u64, 0x8000001000), ustack, cast(u64, 0x7) | nx) == 0) {
+            ok = 0;
+        }
+    }
+
+    if (ok != 0) {
+        g_proc_used[pid] = 1;
+        g_proc_cr3[pid] = cr3;
+        g_proc_code[pid] = code;
+        g_proc_cwd[pid] = g_cwd_cluster;
+        g_thread_used[tid] = 1;
+        g_thread_rsp[tid] = kstack + cast(u64, 4096);
+        g_thread_stack[tid] = kstack;
+        g_thread_ustack[tid] = ustack;
+        g_thread_proc[tid] = pid;
+        registered = 1;
+    }
+
+    // W^X (ADR-0036 §2.5): code is U/S (bit 2), non-writable (bit 1 clear),
+    // executable (NX clear); stack is U/S, writable, non-executable (NX set).
+    if (ok != 0) {
+        let code_pte: u64 = vmm_lookup_pte(cr3, cast(u64, 0x8000000000));
+        let stk_pte: u64 = vmm_lookup_pte(cr3, cast(u64, 0x8000001000));
+        if ((code_pte & cast(u64, 0x4)) == cast(u64, 0)) { ok = 0; }
+        if ((code_pte & cast(u64, 0x2)) != cast(u64, 0)) { ok = 0; }
+        if ((code_pte & nx) != cast(u64, 0)) { ok = 0; }
+        if ((stk_pte & cast(u64, 0x4)) == cast(u64, 0)) { ok = 0; }
+        if ((stk_pte & cast(u64, 0x2)) == cast(u64, 0)) { ok = 0; }
+        if ((stk_pte & nx) == cast(u64, 0)) { ok = 0; }
+    }
+
+    // Thread ownership + counting.
+    if (ok != 0) {
+        if (g_thread_proc[tid] != pid) { ok = 0; }
+        if (proc_thread_count(pid) != 1) { ok = 0; }
+    }
+
+    // Last thread exits -> the process is torn down (ADR-0036 §2.1). The
+    // cleanup is unconditional so a failed check above never leaks the
+    // temporary thread into the scheduler after interrupts are re-enabled.
+    if (registered != 0) {
+        g_thread_used[tid] = 0;
+        g_thread_rsp[tid] = cast(u64, 0);
+        g_thread_stack[tid] = cast(u64, 0);
+        g_thread_ustack[tid] = cast(u64, 0);
+        g_thread_proc[tid] = -1;
+        if (proc_thread_count(pid) == 0) {
+            proc_teardown(pid);
+        }
+        pmm_free_page(ustack);
+        pmm_free_page(kstack);
+        if (g_proc_used[pid] != 0) { ok = 0; }
+        if (g_proc_cr3[pid] != cast(u64, 0)) { ok = 0; }
+        if (g_proc_code[pid] != cast(u64, 0)) { ok = 0; }
+    } else {
+        if (kstack != cast(u64, 0)) { pmm_free_page(kstack); }
+        if (ustack != cast(u64, 0)) { pmm_free_page(ustack); }
+        if (code != cast(u64, 0)) { pmm_free_page(code); }
+        if (cr3 != cast(u64, 0)) { vmm_free_table(cr3); }
+    }
+
+    cpu_sti();
+    if (ok != 0) {
+        kputs("process/thread: OK\n");
+    } else {
+        kputs("process/thread: FAIL\n");
     }
 }
 
@@ -4414,11 +4565,11 @@ unsafe function hello_blob_init(): void {
     g_hello_blob_len = 37;
 }
 
-// Seed slot `id`'s stack with a fake IRQ0 frame (15 zero GPRs + the 5-qword
-// iretq frame rip/cs/rflags/rsp/ss) so the scheduler's restore path enters
-// `entry` with RSP at the top of the stack (ADR-0026).
-unsafe function task_seed(id: i32, entry: u64): void {
-    let top: u64 = g_task_stack[id] + cast(u64, 4096);
+// Seed thread `id`'s kernel stack with a fake IRQ0 frame (15 zero GPRs + the
+// 5-qword iretq frame rip/cs/rflags/rsp/ss) so the scheduler's restore path
+// enters `entry` with RSP at the top of the stack (ADR-0026).
+unsafe function thread_seed(id: i32, entry: u64): void {
+    let top: u64 = g_thread_stack[id] + cast(u64, 4096);
     let frame_addr: u64 = top - cast(u64, 160);
     let p: pointer(u64) = cast(pointer(u64), frame_addr);
     let i: i32 = 0;
@@ -4432,17 +4583,17 @@ unsafe function task_seed(id: i32, entry: u64): void {
     ctx.rflags = cast(u64, 0x202);
     ctx.rsp = top;
     ctx.ss = cast(u64, 0x10);
-    g_task_rsp[id] = frame_addr;
+    g_thread_rsp[id] = frame_addr;
 }
 
-// Seed slot `id`'s user stack with a ring-3 frame (ADR-0034 / ADR-0035): 15
+// Seed thread `id`'s user stack with a ring-3 frame (ADR-0034 / ADR-0035): 15
 // zero GPRs + the iretq frame with cs=0x23 (DPL3 code), ss=0x2B (DPL3 data),
 // rflags=0x202. `entry`/`ustack_virt` are the ring-3 virtual addresses placed
 // in rip/rsp; `ustack_phys` is where the frame itself is written (identity
-// mapped below 16 MiB, so the scheduler can read it with the task CR3 loaded).
-// The kernel stack (g_task_stack[id]) is reserved for ring-0: TSS.RSP0 points
-// at its top (set by cmd_spawn).
-unsafe function task_seed_user(id: i32, entry: u64, ustack_virt: u64, ustack_phys: u64): void {
+// mapped below 16 MiB, so the scheduler can read it with the process CR3
+// loaded). The kernel stack (g_thread_stack[id]) is reserved for ring-0:
+// TSS.RSP0 points at its top (set by cmd_spawn).
+unsafe function thread_seed_user(id: i32, entry: u64, ustack_virt: u64, ustack_phys: u64): void {
     let top: u64 = ustack_virt + cast(u64, 4096);
     let frame_addr: u64 = ustack_phys + cast(u64, 4096) - cast(u64, 160);
     let p: pointer(u64) = cast(pointer(u64), frame_addr);
@@ -4457,18 +4608,18 @@ unsafe function task_seed_user(id: i32, entry: u64, ustack_virt: u64, ustack_phy
     ctx.rflags = cast(u64, 0x202);
     ctx.rsp = top;
     ctx.ss = cast(u64, 0x2B);
-    g_task_rsp[id] = frame_addr;
+    g_thread_rsp[id] = frame_addr;
 }
 
-// Copy a NUL-terminated literal into slot `id`'s 16-byte name field.
-unsafe function task_name_set(id: i32, lit: pointer(u8)): void {
+// Copy a NUL-terminated literal into thread `id`'s 16-byte name field.
+unsafe function thread_name_set(id: i32, lit: pointer(u8)): void {
     let slen: i64 = str_len_raw(lit);
     let n: i32 = 0;
     while (n < 15 && cast(i64, n) < slen) {
-        g_task_name[id * 16 + n] = dereference(lit + cast(i64, n));
+        g_thread_name[id * 16 + n] = dereference(lit + cast(i64, n));
         n = n + 1;
     }
-    g_task_name[id * 16 + n] = cast(u8, 0);
+    g_thread_name[id * 16 + n] = cast(u8, 0);
 }
 
 // Compare g_cmd[start..g_cmd_len) against a NUL-terminated literal.
@@ -4505,9 +4656,11 @@ unsafe function cmd_spawn(): void {
         return;
     }
 
-    let id: i32 = 1;
-    while (id < 8 && g_task_used[id] != 0) { id = id + 1; }
-    if (id >= 8) {
+    // Threads live in a fixed 8-slot table (thread 0 = shell). Every new
+    // thread gets its own kernel stack.
+    let tid: i32 = 1;
+    while (tid < 8 && g_thread_used[tid] != 0) { tid = tid + 1; }
+    if (tid >= 8) {
         kputs("spawn: table full\n");
         return;
     }
@@ -4517,20 +4670,26 @@ unsafe function cmd_spawn(): void {
         kputs("spawn: no memory\n");
         return;
     }
-    g_task_stack[id] = page;
-    // Kernel tasks share the boot table; ring-3 tasks get a private PML4.
-    g_task_cr3[id] = cast(u64, 0x90000);
+    g_thread_stack[tid] = page;
 
-    // Ring-3 tasks (ADR-0035 / TC-036) get a private page table, a user-code
-    // frame holding the demo blob, and a second 4 KiB user stack mapped at
-    // 0x8000001000; the code runs at 0x8000000000. TSS.RSP0 points at the
-    // kernel-stack top so a CPL=3 -> CPL=0 transition lands there.
+    // A ring-3 program is a PROCESS (private page table + code image) plus its
+    // primary thread; a built-in kernel function (busy/worker) is a THREAD of
+    // the kernel process (pid 0, fixed boot table 0x90000) (ADR-0036 §2.1).
+    let pid: i32 = 0;
     let ustack: u64 = cast(u64, 0);
     if (is_user != 0) {
+        pid = 1;
+        while (pid < 4 && g_proc_used[pid] != 0) { pid = pid + 1; }
+        if (pid >= 4) {
+            pmm_free_page(page);
+            g_thread_stack[tid] = cast(u64, 0);
+            kputs("spawn: process table full\n");
+            return;
+        }
         let cr3: u64 = vmm_new_table();
         if (cr3 == cast(u64, 0)) {
             pmm_free_page(page);
-            g_task_stack[id] = cast(u64, 0);
+            g_thread_stack[tid] = cast(u64, 0);
             kputs("spawn: no memory\n");
             return;
         }
@@ -4538,7 +4697,7 @@ unsafe function cmd_spawn(): void {
         if (code == cast(u64, 0)) {
             vmm_free_table(cr3);
             pmm_free_page(page);
-            g_task_stack[id] = cast(u64, 0);
+            g_thread_stack[tid] = cast(u64, 0);
             kputs("spawn: no memory\n");
             return;
         }
@@ -4547,30 +4706,25 @@ unsafe function cmd_spawn(): void {
             pmm_free_page(code);
             vmm_free_table(cr3);
             pmm_free_page(page);
-            g_task_stack[id] = cast(u64, 0);
+            g_thread_stack[tid] = cast(u64, 0);
             kputs("spawn: no memory\n");
             return;
         }
-        g_task_cr3[id] = cr3;
-        g_task_code[id] = code;
-        g_task_ustack[id] = ustack;
-
         let user_code_va: u64 = cast(u64, 0x8000000000);
         let user_stack_va: u64 = cast(u64, 0x8000001000);
+        // W^X (ADR-0036 §2.5): code = U/S + R (NX clear => executable, not
+        // writable); stack = U/S + R/W + NX (not executable).
+        let nx: u64 = cast(u64, 1) << cast(u64, 63);
         if (vmm_map_page(cr3, user_code_va, code, cast(u64, 0x5)) == 0 ||
-            vmm_map_page(cr3, user_stack_va, ustack, cast(u64, 0x7)) == 0) {
+            vmm_map_page(cr3, user_stack_va, ustack, cast(u64, 0x7) | nx) == 0) {
             vmm_free_table(cr3);
             pmm_free_page(code);
             pmm_free_page(ustack);
             pmm_free_page(page);
-            g_task_cr3[id] = cast(u64, 0);
-            g_task_code[id] = cast(u64, 0);
-            g_task_ustack[id] = cast(u64, 0);
-            g_task_stack[id] = cast(u64, 0);
+            g_thread_stack[tid] = cast(u64, 0);
             kputs("spawn: no memory\n");
             return;
         }
-
         // Copy the demo blob into the user-code frame (identity mapped, so the
         // kernel writes it while its own CR3 still points at 0x90000).
         let dst: pointer(u8) = cast(pointer(u8), code);
@@ -4579,35 +4733,51 @@ unsafe function cmd_spawn(): void {
             dereference(dst + bi) = g_hello_blob[bi];
             bi = bi + 1;
         }
-
-        let rsp0: pointer(u64) = cast(pointer(u64),
-            cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
-        dereference(rsp0) = g_task_stack[id] + cast(u64, 4096);
+        g_proc_used[pid] = 1;
+        g_proc_cr3[pid] = cr3;
+        g_proc_code[pid] = code;
+        g_proc_cwd[pid] = g_cwd_cluster;
+        g_thread_ustack[tid] = ustack;
     }
+    g_thread_proc[tid] = pid;
 
-    // Copy the name token into the slot's 16-byte name field.
+    // Copy the name token into the thread's 16-byte name field (and, for a
+    // ring-3 program, the process's).
     let start: i32 = i;
     let n: i32 = 0;
     while (n < 15 && start + n < g_cmd_len && g_cmd[start + n] != cast(u8, 32)) {
-        g_task_name[id * 16 + n] = g_cmd[start + n];
+        g_thread_name[tid * 16 + n] = g_cmd[start + n];
         n = n + 1;
     }
-    g_task_name[id * 16 + n] = cast(u8, 0);
+    g_thread_name[tid * 16 + n] = cast(u8, 0);
+    if (is_user != 0) {
+        let pn: i32 = 0;
+        while (pn < 15 && start + pn < g_cmd_len && g_cmd[start + pn] != cast(u8, 32)) {
+            g_proc_name[pid * 16 + pn] = g_cmd[start + pn];
+            pn = pn + 1;
+        }
+        g_proc_name[pid * 16 + pn] = cast(u8, 0);
+    }
 
     if (is_user != 0) {
-        task_seed_user(id, entry, cast(u64, 0x8000001000), ustack);
+        thread_seed_user(tid, entry, cast(u64, 0x8000001000), ustack);
+        // TSS.RSP0 is per thread (ADR-0036 §2.1): ring-3 -> ring-0 transitions
+        // land on this thread's kernel stack.
+        let rsp0: pointer(u64) = cast(pointer(u64),
+            cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
+        dereference(rsp0) = g_thread_stack[tid] + cast(u64, 4096);
     } else {
-        task_seed(id, entry);
+        thread_seed(tid, entry);
     }
-    g_task_used[id] = 1;
+    g_thread_used[tid] = 1;
 
-    // The confirmation is atomic (BUG-008): the freshly spawned task is
+    // The confirmation is atomic (BUG-008): the freshly spawned thread is
     // already runnable, so a PIT tick can preempt the shell between the three
     // print calls and interleave the worker's first output mid-line. Match the
     // cpu_cli/cpu_sti idiom already used by task_worker.
     cpu_cli();
     kputs("spawn ok id=");
-    kput_u64(cast(u64, id));
+    kput_u64(cast(u64, tid));
     kputs("\n");
     cpu_sti();
 }
@@ -4615,12 +4785,12 @@ unsafe function cmd_spawn(): void {
 unsafe function cmd_ps(): void {
     let i: i32 = 0;
     while (i < 8) {
-        if (g_task_used[i] != 0) {
+        if (g_thread_used[i] != 0) {
             kput_u64(cast(u64, i));
             kputs(" ");
-            let p: pointer(u8) = cast(pointer(u8), address(g_task_name[0])) + (i * 16);
+            let p: pointer(u8) = cast(pointer(u8), address(g_thread_name[0])) + (i * 16);
             kputs(p);
-            if (i == g_cur_task) {
+            if (i == g_cur_thread) {
                 kputs(" running\n");
             } else {
                 kputs(" runnable\n");
@@ -4653,31 +4823,29 @@ unsafe function cmd_kill(): void {
         return;
     }
     let tid: i32 = cast(i32, id);
-    if (g_task_used[tid] == 0) {
+    if (g_thread_used[tid] == 0) {
         kputs("kill: bad id\n");
         return;
     }
-    // Unregister the slot first so the scheduler never resumes a freed stack,
-    // then release the page(s) and, for ring-3 tasks, the private table.
-    let stack_page: u64 = g_task_stack[tid];
-    let ustack_page: u64 = g_task_ustack[tid];
-    let code_page: u64 = g_task_code[tid];
-    let cr3_page: u64 = g_task_cr3[tid];
-    g_task_used[tid] = 0;
-    g_task_stack[tid] = cast(u64, 0);
-    g_task_rsp[tid] = cast(u64, 0);
-    g_task_ustack[tid] = cast(u64, 0);
-    g_task_code[tid] = cast(u64, 0);
-    g_task_cr3[tid] = cast(u64, 0);
-    pmm_free_page(stack_page);
+    // Unregister the thread first so the scheduler never resumes a freed
+    // stack, then release the thread's stacks and, when it was the last thread
+    // of a non-kernel process, the process's code image + page table.
+    // cmd_kill runs on the shell thread (pid 0), so the target process's CR3
+    // is never the one currently loaded.
+    let proc: i32 = g_thread_proc[tid];
+    let stack_page: u64 = g_thread_stack[tid];
+    let ustack_page: u64 = g_thread_ustack[tid];
+    g_thread_used[tid] = 0;
+    g_thread_rsp[tid] = cast(u64, 0);
+    g_thread_stack[tid] = cast(u64, 0);
+    g_thread_ustack[tid] = cast(u64, 0);
+    g_thread_proc[tid] = -1;
     if (ustack_page != cast(u64, 0)) {
         pmm_free_page(ustack_page);
     }
-    if (code_page != cast(u64, 0)) {
-        pmm_free_page(code_page);
-    }
-    if (cr3_page != cast(u64, 0) && cr3_page != cast(u64, 0x90000)) {
-        vmm_free_table(cr3_page);
+    pmm_free_page(stack_page);
+    if (proc != 0 && proc_thread_count(proc) == 0) {
+        proc_teardown(proc);
     }
     kputs("kill ok\n");
 }
@@ -4686,7 +4854,7 @@ unsafe function cmd_kill(): void {
 // source for both `help` output and command-name Tab completion; the
 // dispatch authority remains shell_exec_body.
 unsafe function shell_command_names(): pointer(u8) {
-    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
 }
 
 // Collect built-in command names whose names start with `prefix` into the
@@ -5005,6 +5173,10 @@ unsafe function shell_exec_body(): void {
         per_task_pagetable_self_test();
         return;
     }
+    if (cmd_eq("proctest")) {
+        proctest_self_test();
+        return;
+    }
     if (cmd_eq("heap")) {
         heap_self_test();
         return;
@@ -5291,19 +5463,22 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     pic_init();
     idt_init();
     gdt_init();
-    // The shared boot table (0x90000) stays supervisor-only; each ring-3 task
-    // builds its own private table (ADR-0035 / TC-036). Seed the demo blob now
-    // so cmd_spawn can copy it into each task's user-code frame.
+    // The shared boot table (0x90000) stays supervisor-only; each ring-3
+    // process builds its own private table (ADR-0036 / TC-037). Seed the demo
+    // blob now so cmd_spawn can copy it into each process's user-code frame.
     hello_blob_init();
     panic_desc_init();
 
-    // Task 0 is the main/shell task; it exists for the scheduler's lifetime
-    // (ADR-0026). Its rsp is captured lazily by the first timer tick. The
-    // shell always runs on the fixed kernel table.
-    g_task_cr3[0] = cast(u64, 0x90000);
-    g_task_used[0] = 1;
-    task_name_set(0, "main");
-    g_cur_task = 0;
+    // Process 0 is the kernel process (fixed boot table, no code image).
+    // Thread 0 is the main/shell thread; it exists for the scheduler's
+    // lifetime (ADR-0026). Its rsp is captured lazily by the first timer tick.
+    g_proc_cr3[0] = cast(u64, 0x90000);
+    g_proc_used[0] = 1;
+    g_thread_proc[0] = 0;
+    g_thread_used[0] = 1;
+    thread_name_set(0, "main");
+    g_cur_thread = 0;
+    g_cur_cr3 = cast(u64, 0x90000);
     pit_init();
 
     cpu_sti();

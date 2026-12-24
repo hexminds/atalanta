@@ -119,10 +119,12 @@ pm32_entry:
     or eax, 0x20
     mov cr4, eax
 
-    // Enable IA32_EFER.LME (bit 8)
+    // Enable IA32_EFER.LME (bit 8) and IA32_EFER.NXE (bit 11). NXE is the
+    // hardware prerequisite for W^X: it makes PTE bit 63 a no-execute bit so
+    // ring-3 data/stack pages can be mapped non-executable (ADR-0036 §2.5).
     mov ecx, 0xC0000080
     rdmsr
-    or eax, 0x100
+    or eax, 0x900
     wrmsr
 
     // Enable CR0.PG (bit 31)

@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.46
+version: 0.47
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -614,3 +614,18 @@ Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93
 **TDD evidence**: the Boot 20 `per_task_pagetable` step was added first (red: the isolation marker never appears before the per-task table machinery exists) and passed after implementation (green), matching the card's red/green plan.
 
 **Verification**: `python tools/build_os.py` → 34 checks passed (0 failed) including `per_task_pagetable`, `ring3_hello` and `kernel_multitask`; `python tools/build_os.py --check-golden` after regenerating the floppy golden image; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.
+
+## 2026-12-24 — Windows-style process/thread model with W^X/NX (ADR-0036 / TC-037)
+
+**Scope**: implement the P23.1 Windows NT process/thread split per ADR-0036 §2.1/§2.5 — replace the flat 8-slot task table with a fixed process table plus a fixed thread table using `CreateProcess`/`CreateThread` semantics (no `fork`, no copy-on-write, no frame reference counting), switch `CR3` per process / `TSS.RSP0` per thread in the scheduler, and enforce W^X/NX (`EFER.NXE` plus the NX PTE bit).
+
+- `kernel/kernel.mtm`: replaced the flat `g_task_*` table with a fixed 4-slot process table (`g_proc_used`/`g_proc_cr3`/`g_proc_code`/`g_proc_cwd`/`g_proc_name`) and a fixed 8-slot thread table (`g_thread_used`/`g_thread_rsp`/`g_thread_stack`/`g_thread_ustack`/`g_thread_proc`/`g_thread_name`) plus `g_cur_cr3`; added `proc_thread_count`/`proc_teardown`; `timer_irq_handler` round-robins threads and loads `CR3` (through `load_cr3`) only when the next thread belongs to a different process, writing `TSS.RSP0` per thread; `cmd_spawn` distinguishes kernel threads (`busy`/`worker`, process 0) from a ring-3 process + primary thread (`hello`, private page table + code image) with a `spawn: process table full` path; `cmd_kill`/`syscall_dispatch` free a thread's stacks and call `proc_teardown` when the thread was the last of its process; `proctest_self_test` maps code `U/S + R` (NX clear) and stack `U/S + R/W + NX` and asserts ownership, thread counting and last-thread teardown. During bring-up, two NX-bit constants written as `cast(u64, 0x8000000000000000)` were saturated by the compiler to `0x7FFFFFFFFFFFFFFF`, causing a `#GP`; they are now `cast(u64, 1) << cast(u64, 63)`, and the self-test frees its partially-registered resources before asserting.
+- `boot/loader.ttm`: enabled `EFER.NXE` (bit 11) alongside `EFER.LME` (bit 8) — the hardware prerequisite for the NX PTE bit.
+- `tools/build_os.py`: added the Boot 21 `process_thread` self-test (`proctest` → `process/thread: OK`).
+- `tools/golden-images.sha256`: regenerated the `atalanta-floppy.img` hash (INV-08); the root image hash is unchanged.
+
+**Documents synchronized**: `docs/requirements.md` (FR-31, version 0.44 → 0.45); `docs/traceability.md` (FR-31 row and tracking note, version 0.44 → 0.45); `docs/high-level-design.md` (§32 ADR-0036 plus the process/thread model component row, version 0.33 → 0.34); `docs/testing.md` (process/thread model test row plus counts, version 0.33 → 0.34); `docs/getting-started.md` (`spawn` process/thread semantics, version 0.15 → 0.16); `docs/glossary.md` (`process`/`thread`/`NX`/`W^X` entries plus updated task/scheduler/context-switch/`spawn`/`ps`/`kill` entries, version 0.28 → 0.29); `docs/plan/roadmap.md` (P23.1 done, P23.2 remains planned, version 0.40 → 0.41); `docs/development-status.md` (P23.1 snapshot, version 0.48 → 0.49); this entry; `TC-037` (`Done`); `SESSION-20261224-03`; and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
+
+**TDD evidence**: the Boot 21 `process_thread` step was added first (red: the `proctest` command does not exist before the process/thread tables are implemented) and passed after implementation (green), matching the card's red/green plan.
+
+**Verification**: `python tools/build_os.py` → 35 checks passed (0 failed) including `process_thread`, `ring3_hello`, `kernel_multitask` and `per_task_pagetable`; `python tools/build_os.py --check-golden` after regenerating the floppy golden image; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.

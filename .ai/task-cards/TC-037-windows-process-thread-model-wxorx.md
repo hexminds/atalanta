@@ -2,7 +2,7 @@
 card_id: TC-037
 title: Kernel process/thread model (Windows NT CreateProcess/CreateThread semantics) with W^X and NX enforcement
 level: L2
-status: Confirmed
+status: Done
 owner: funnyddq
 created: 2026-12-24
 related_adr: [ADR-0036]
@@ -55,22 +55,37 @@ L2. A new process/thread object model (user-visible `spawn`/`ps`/`kill` semantic
 
 ## Acceptance
 
-- [ ] ADR-0036 `Accepted` and this card `Confirmed`
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded; `process_thread` passes; prior checks unchanged
-- [ ] W^X/NX enforced (code `U/S + R`, data/stack `U/S + R/W + NX`)
-- [ ] Floppy golden image regenerated and `--check-golden` passes (INV-08)
-- [ ] Verification row from AGENTS.md §2.2 applied; document gates green
-- [ ] No new compiler warnings
+- [x] ADR-0036 `Accepted` and this card `Confirmed`
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded; `process_thread` passes; prior checks unchanged
+- [x] W^X/NX enforced (code `U/S + R`, data/stack `U/S + R/W + NX`)
+- [x] Floppy golden image regenerated and `--check-golden` passes (INV-08)
+- [x] Verification row from AGENTS.md §2.2 applied; document gates green
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] `docs/requirements.md` (FR-31) + `docs/traceability.md`
-- [ ] `docs/high-level-design.md` (new §32), `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md` (add `process`/`thread`), `docs/plan/roadmap.md`
-- [ ] `docs/adr/0036-*.md` (`Accepted`), `docs/adr/README.md`
-- [ ] `docs/development-status.md`, `docs/development-log.md`
-- [ ] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
+- [x] `docs/requirements.md` (FR-31) + `docs/traceability.md`
+- [x] `docs/high-level-design.md` (new §32), `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md` (add `process`/`thread`), `docs/plan/roadmap.md`
+- [x] `docs/adr/0036-*.md` (`Accepted`), `docs/adr/README.md`
+- [x] `docs/development-status.md`, `docs/development-log.md`
+- [x] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
 
-## Actual Changes / Deviations (fill in when done)
+## Actual Changes / Deviations
 
-Not yet implemented (card `Confirmed`; implementation pending).
+| File | Change | Related |
+| --- | --- | --- |
+| `kernel/kernel.mtm` | Replaced the flat `g_task_*` table with a fixed 4-slot process table (`g_proc_used`/`g_proc_cr3`/`g_proc_code`/`g_proc_cwd`/`g_proc_name`) and a fixed 8-slot thread table (`g_thread_used`/`g_thread_rsp`/`g_thread_stack`/`g_thread_ustack`/`g_thread_proc`/`g_thread_name`) plus `g_cur_cr3`; added `proc_thread_count`/`proc_teardown`; `timer_irq_handler` round-robins threads and loads `CR3` (through `load_cr3`) only when the next thread belongs to a different process, writing `TSS.RSP0` per thread; `cmd_spawn` distinguishes kernel threads (`busy`/`worker`, process 0) from a ring-3 process + primary thread (`hello`, private table + code image) with a `spawn: process table full` path; `cmd_kill`/`syscall_dispatch` free a thread's stacks and call `proc_teardown` when the thread was the last of its process; `proctest_self_test` maps code `U/S + R` (NX clear) and stack `U/S + R/W + NX` and asserts ownership, thread counting and last-thread teardown | ADR-0036 §2.1/§2.5 |
+| `boot/loader.ttm` | Enabled `EFER.NXE` (bit 11) alongside `EFER.LME` (bit 8) — the hardware prerequisite for the NX PTE bit | ADR-0036 §2.5 |
+| `tools/build_os.py` | Added the Boot 21 `process_thread` self-test (`proctest` -> `process/thread: OK`) | TC-037 |
+| `tools/golden-images.sha256` | Regenerated the `atalanta-floppy.img` hash (INV-08); the root image hash is unchanged | INV-08 |
+| `docs/requirements.md` | Added FR-31 (`Not started` -> `Implemented`); version 0.44 -> 0.45 | FR-31 |
+| `docs/traceability.md` | Added the FR-31 row and tracking note; version 0.44 -> 0.45 | FR-31 |
+| `docs/high-level-design.md` | Added the process/thread model component row and section 32 ADR-0036 (process/thread split + W^X/NX); version 0.33 -> 0.34 | ADR-0036 |
+| `docs/testing.md` | Added the process/thread model test row and bumped the build-check counts; version 0.33 -> 0.34 | TC-037 |
+| `docs/getting-started.md` | Updated the `spawn hello` walkthrough to describe the process/thread split; version 0.15 -> 0.16 | TC-037 |
+| `docs/glossary.md` | Added `process`/`thread`/`NX`/`W^X` and updated the `task`/`task table`/`scheduler`/`context switch`/`per-task address space`/`spawn`/`ps`/`kill` entries; version 0.28 -> 0.29 | ADR-0036 |
+| `docs/plan/roadmap.md` | Marked P23.1 done (P23.2 KEX loader remains planned); version 0.40 -> 0.41 | TC-037 |
+| `docs/development-status.md` | P23.1 snapshot; version 0.48 -> 0.49 | TC-037 |
+| `docs/development-log.md` | Appended the TC-037 entry; version 0.46 -> 0.47 | TC-037 |
+| `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md`, `docs/context-map.md` | Regenerated | Generated |

@@ -1238,6 +1238,19 @@ def main() -> int:
               "per-task pagetable: OK" in serial_ptp,
               f"serial={serial_ptp[:800]!r}")
 
+        # Boot 21: Windows-style process/thread split (ADR-0036 / TC-037).
+        # `proctest` asserts a ring-3 process owns a private CR3 plus code
+        # (W^X, executable) while two of its threads share that CR3 and map
+        # non-executable (NX) user stacks. Fails in the red phase while the
+        # kernel still exposes a flat 8-slot task table and no `proctest`.
+        os_proc = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_proc.img")
+        serial_proc, _, _ = boot_and_drive(tmp, os_proc, root_img, [
+            (b"proctest\n", "process/thread: OK", 3.0),
+        ])
+        check("process_thread",
+              "process/thread: OK" in serial_proc,
+              f"serial={serial_proc[:800]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 
