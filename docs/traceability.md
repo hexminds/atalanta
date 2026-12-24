@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.42
+version: 0.43
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -44,6 +44,7 @@ source_of_truth: true
 | FR-27 | [`high-level-design.md`](high-level-design.md) §1, §6, §28 (shell variable-name Tab completion) | ADR-0030 | `kernel/kernel.mtm` (`shell_var_collect`, `shell_tab_complete` `$`-trigger branch), `tools/build_os.py` (Boot 17) | Boot smoke test (`shell_tab_complete`) | Implemented |
 | FR-28 | [`high-level-design.md`](high-level-design.md) §1, §6, §29 (kernel heap allocator) | ADR-0033 | `kernel/kernel.mtm` (`heap_init`, `kmalloc`, `kfree`, `heap_self_test`, `heap` command), `tools/build_os.py` (Boot 18) | Boot smoke test (`heap_self_test`) | Implemented |
 | FR-29 | [`high-level-design.md`](high-level-design.md) §1, §6, §30 (ring-3 privilege boundary) | ADR-0034 | `kernel/kernel.mtm` (TSS `RSP0`, `gdt_init`/`ltr`, `idt_set_gate_user`, `isr_syscall_stub`, `syscall_dispatch`, `task_seed` ring-3 frame, `task_hello`), `tools/build_os.py` (Boot 19) | Boot smoke test (`ring3_hello`) | Implemented |
+| FR-30 | [`high-level-design.md`](high-level-design.md) §1, §6, §31 (per-process address spaces) | ADR-0035 | `kernel/kernel.mtm` (`vmm_new_table`, `vmm_free_table`, `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` with a `root` parameter, `g_task_cr3`, `load_cr3`, per-switch `TSS.RSP0` update), `kernel/isr.ttm` (`load_cr3`), `tools/build_os.py` (Boot 20) | Boot smoke test (`ring3_hello`), VMM self-test (`per_task_pagetable`) | Not started |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |

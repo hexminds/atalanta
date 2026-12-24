@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.46
+version: 0.47
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -72,6 +72,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0032](0032-strong-typed-objects-capability-driven-execution.md) | Strong-typed executable objects and capability-driven execution (North Star) | Proposed |
 | [ADR-0033](0033-kernel-heap-allocator.md) | Kernel heap allocator (kmalloc/kfree) | Accepted |
 | [ADR-0034](0034-user-mode-ring3-privilege-infrastructure.md) | User mode (ring 3) — privilege-level infrastructure: TSS, user GDT segments and a syscall entry | Accepted |
+| [ADR-0035](0035-ring3-batch-b-per-process-address-spaces.md) | Ring 3 — per-process address spaces: per-task page tables, CR3 switching and TSS.RSP0 update | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.
