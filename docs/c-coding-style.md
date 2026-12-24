@@ -1,10 +1,10 @@
 ---
 title: Matum Coding Style
 doc_id: CSTYLE
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-24
 category: design
 source_of_truth: true
 ---
@@ -29,6 +29,8 @@ source_of_truth: true
 | Type | `PascalCase` with a module prefix | `GdtEntry` |
 | Enum constant | upper snake case with prefix | `PANIC_GPF` |
 | Constant | upper snake case | `VGA_WIDTH` |
+
+Naming for the **exported API/ABI boundary** — the `sys_` / `ke_` / `hal_` top-level prefixes, subsystem abbreviations, ownership verb pairs, error convention and ABI versioning — is specified in [`kernel-api-naming.md`](kernel-api-naming.md). That document extends this §2; where they differ, this file (the general Matum style authority) wins.
 
 ## 3. Layout
 
