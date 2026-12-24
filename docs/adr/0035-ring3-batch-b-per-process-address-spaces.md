@@ -2,7 +2,7 @@
 title: "Ring 3 — per-process address spaces: per-task page tables, CR3 switching and TSS.RSP0 update"
 adr_id: ADR-0035
 version: 0.1
-status: Proposed
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
 deciders: funnyddq

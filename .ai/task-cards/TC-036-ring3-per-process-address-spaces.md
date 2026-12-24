@@ -2,7 +2,7 @@
 card_id: TC-036
 title: Ring 3 per-process address spaces (per-task page tables, CR3 and TSS.RSP0 switching)
 level: L2
-status: Draft
+status: Confirmed
 owner: funnyddq
 created: 2026-12-24
 related_adr: [ADR-0035]
@@ -72,4 +72,4 @@ L2. A new kernel capability that introduces per-task address-space isolation (a 
 
 ## Actual Changes / Deviations (fill in when done)
 
-Not started - this card is `Draft`; implementation begins only after ADR-0035 is `Accepted` and this card is `Confirmed`.
+Not started - card `Confirmed` (ADR-0035 `Accepted`); implementation may begin.
