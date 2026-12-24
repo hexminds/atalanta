@@ -2,7 +2,7 @@
 card_id: TC-035
 title: User mode (ring 3) privilege-level infrastructure (TSS, user GDT segments, syscall entry)
 level: L2
-status: Confirmed
+status: Done
 owner: funnyddq
 created: 2026-12-24
 related_adr: [ADR-0034]
@@ -55,20 +55,26 @@ L2. A new kernel capability that introduces a user-visible behavior (`spawn hell
 
 ## Acceptance
 
-- [ ] ADR-0034 `Accepted`
-- [ ] Red-phase test fails first, then passes after implementation
-- [ ] `spawn hello` prints `hello from ring 3`, then `ps` shows the `hello` task gone; prior checks unchanged
-- [ ] Floppy golden image regenerated and `--check-golden` passes (INV-08)
-- [ ] Verification row from AGENTS.md section 2.2 applied; document gates green
+- [x] ADR-0034 `Accepted`
+- [x] Red-phase test fails first, then passes after implementation
+- [x] `spawn hello` prints `hello from ring 3`, then `ps` shows the `hello` task gone; prior checks unchanged
+- [x] Floppy golden image regenerated and `--check-golden` passes (INV-08)
+- [x] Verification row from AGENTS.md section 2.2 applied; document gates green
 
 ## Documents to Sync
 
-- [ ] `docs/requirements.md` (FR-29 to `Implemented`) + `docs/traceability.md`
-- [ ] `docs/high-level-design.md`, `docs/testing.md`, `docs/getting-started.md`
-- [ ] `docs/adr/0034-user-mode-ring3-privilege-infrastructure.md` (`Accepted`), `docs/adr/README.md`
-- [ ] `docs/development-status.md`, `docs/development-log.md`
-- [ ] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
+- [x] `docs/requirements.md` (FR-29 to `Implemented`) + `docs/traceability.md`
+- [x] `docs/high-level-design.md`, `docs/testing.md`, `docs/getting-started.md`
+- [x] `docs/adr/0034-user-mode-ring3-privilege-infrastructure.md` (`Accepted`), `docs/adr/README.md`
+- [x] `docs/development-status.md`, `docs/development-log.md`
+- [x] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
 
 ## Actual Changes / Deviations (fill in when done)
 
-Not started - card `Confirmed` (ADR-0034 `Accepted`); implementation may begin.
+Implemented per the design proposal with no material deviations:
+
+- `kernel/kernel.mtm`: added `g_tss`/`g_task_ustack`, `gdt_init`, `idt_set_gate_user`, `syscall_dispatch`, `vmm_mark_user_2m`, `task_hello` and `task_seed_user`, and extended `cmd_spawn`/`cmd_kill`/`kernel_main`; the TSS is a 128-byte `u64[16]` array with only `RSP0` populated (an implementation detail over the 104-byte TSS, no design change).
+- `kernel/isr.ttm`: added `lgdt_load`/`ltr_load`, `isr_syscall_stub`/`isr_syscall_addr` and the `syscall_putstr`/`syscall_exit` thunks.
+- `tools/build_os.py`: added the Boot 19 `ring3_hello` check; restored the `--frontend=lang` argument on the `mbr`/`loader`/`isr` Tatum calls.
+- `tools/golden-images.sha256`: regenerated the `atalanta-floppy.img` hash (INV-08).
+- Documents and generated artifacts synchronized per the checklist below.

@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.31
+version: 0.32
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 category: design
 source_of_truth: true
 ---
@@ -86,6 +86,7 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | VFS | The single `/` mount, absolute/relative path resolution by name (long name preferred, 8.3 fallback) (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of a file plus directory create/enter/remove; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 | Heap allocator | `heap_init`/`kmalloc`/`kfree`: 16-byte-aligned first-fit allocation over a boundary-tag free list (16-byte header + 8-byte footer), immediate forward/backward coalescing, 4 KiB PMM-backed arena growth and a null return on OOM; owns no path or filesystem policy. |
+| Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the per-task kernel stack, a kernel-owned GDT adding ring-3 code `0x20`/data `0x28` plus a TSS descriptor at `0x30`, a DPL-3 `int 0x80` gate whose stub saves the 15 GPRs and `iretq`s back, a `syscall_dispatch` keyed by `rax` (`putstr`/`exit`), ring-3 task seeding (`cs=0x23`, `ss=0x2B`, `rflags=0x202`) with per-task kernel + user stacks, and the temporary 2 MiB `U/S` marking of user code/stack pages; owns no security boundary (per-process address spaces are Batch B). |
 
 ## 7. Host build (Windows-first)
 
@@ -297,3 +298,14 @@ The full decision is in [`adr/0030-shell-variable-name-completion.md`](adr/0030-
 - Failure: `kfree(NULL)` is a no-op; a double free or a corrupted magic trips a guard panic with a stable code (INV-06). No locking this increment (single-core, no interrupt-context allocation).
 
 The full decision is in [`adr/0033-kernel-heap-allocator.md`](adr/0033-kernel-heap-allocator.md).
+
+## 30. Decided by ADR-0034
+
+- Privilege boundary: a ring-3 task runs at CPL=3 with IOPL=0 and can reach the kernel only through the `int 0x80` system-call gate.
+- TSS: a 104-byte TSS whose only populated field is `RSP0` (the per-task kernel stack); loaded with `ltr 0x30`. On `int 0x80` the CPU switches to `RSP0`, and `iretq` restores the user `ss:rsp` from the interrupt frame.
+- GDT: the kernel owns its own GDT mirroring the loader's first four entries, adding ring-3 code `0x20`/data `0x28` and the TSS descriptor at `0x30`/`0x38`; the loader GDT is untouched (INV-07).
+- Syscall gate: a DPL-3 `int 0x80` IDT gate (`0xEE`); `isr_syscall_stub` saves the 15 GPRs (no error code for software interrupts) and returns via `iretq`; `syscall_dispatch` is keyed by `rax` with `putstr` (kernel `kputs` of a NUL-terminated user string) and `exit` (free the task slot and reclaim the two stacks).
+- User pages: the user code and stack pages are marked `U/S` (`0x87`) across PML4/PDPT/PD/PDE — a temporary 2 MiB-wide convenience, not a security boundary; per-process page tables replace it in Batch B.
+- Non-goals (deferred to ADR-0034 §5): per-process address spaces / CR3 switching, a runtime loader, fork/exec, a `BLOCKED` state and the `syscall`/`sysret` fast path.
+
+The full decision is in [`adr/0034-user-mode-ring3-privilege-infrastructure.md`](adr/0034-user-mode-ring3-privilege-infrastructure.md).

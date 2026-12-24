@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.44
+version: 0.45
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 category: overview
 source_of_truth: true
 ---
@@ -584,3 +584,18 @@ Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93
 - Synchronized `docs/operations.md` (0.8 → 0.9), `docs/index.md` (0.4 → 0.5), `CONTRIBUTING.md`, `tools/README.md`, `docs/development-status.md` (0.44 → 0.45), this entry (0.43 → 0.44), `TC-034` (`Done`), `SESSION-20261223-06`, and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md`, and `docs/context-map.md`.
 
 **Verification**: `python tools/build.py -c both --test` passed 6/6 CTest document gates on both `debug` (`build/debug`) and `release` (`build/release`); negative CLI check (`-c both -d ...`) exited 2; all pre-commit gates (`check_docs.py --selftest`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) passed.
+
+## 2026-12-24 — Ring-3 user-mode privilege infrastructure (ADR-0034 / TC-035)
+
+**Scope**: implement the P21 ring-3 privilege boundary per ADR-0034 — a TSS whose `RSP0` points at a per-task kernel stack, a kernel-owned GDT adding ring-3 code/data segments, a DPL-3 `int 0x80` system-call gate with a minimal `putstr`/`exit` surface, and the built-in ring-3 `hello` demo task.
+
+- `kernel/kernel.mtm`: added `g_tss`/`g_task_ustack`, `gdt_init`, `idt_set_gate_user`, `syscall_dispatch`, `vmm_mark_user_2m`, `task_hello` and `task_seed_user`, and extended `cmd_spawn`/`cmd_kill`/`kernel_main`. `gdt_init` builds a kernel-owned GDT (kernel code/data `0x08`/`0x10`, long-mode code `0x18`, ring-3 code `0x20`/data `0x28`, TSS descriptor `0x30`), loads it with `lgdt` and `ltr 0x30`; `idt_set_gate_user` installs a DPL-3 gate (type `0xEE`) at vector `0x80`; `syscall_dispatch` keys on `rax` (`0` = `putstr(RDI)` via `kputs`, `1` = `exit` freeing the slot plus its kernel + user stacks); `task_seed_user` seeds a ring-3 frame (`cs=0x23`, `ss=0x2B`, `rflags=0x202`, user `rip`/`rsp`); `cmd_spawn` allocates a second 4 KiB user stack and points `TSS.RSP0` at the kernel-stack top for `hello`; `vmm_mark_user_2m` sets the 2 MiB `U/S` PDE bit for the user code/stack pages.
+- `kernel/isr.ttm`: added `lgdt_load`/`ltr_load`, `isr_syscall_stub`/`isr_syscall_addr`, and the `syscall_putstr`/`syscall_exit` ring-3 thunks. `isr_syscall_stub` saves 15 GPRs, passes the frame pointer (RCX) to `syscall_dispatch`, swaps RSP to the returned frame and `iretq`s back; `syscall_putstr`/`syscall_exit` bridge the Win64 RCX-first calling convention to the RDI-first `int 0x80` ABI.
+- `tools/build_os.py`: added the Boot 19 `ring3_hello` check (`spawn hello` → `spawn ok id=1`, reads `hello from ring 3`, `ps` lists only `0 main running`, `halt`); restored the `--frontend=lang` argument on the `mbr`/`loader`/`isr` Tatum calls.
+- `tools/golden-images.sha256`: regenerated the `atalanta-floppy.img` hash (INV-08); the root image hash is unchanged.
+
+**Documents synchronized**: `docs/requirements.md` (FR-29, version 0.41 → 0.42); `docs/traceability.md` (FR-29 row and tracking note, version 0.41 → 0.42); `docs/high-level-design.md` (§30 ADR-0034 plus component rows, version 0.31 → 0.32); `docs/testing.md` (Ring-3 user mode test row plus counts, version 0.31 → 0.32); `docs/getting-started.md` (`spawn hello` command, version 0.13 → 0.14); `docs/development-status.md` (P21 snapshot, version 0.45 → 0.46); this entry; `TC-035` (`Done`); `SESSION-20261224-01`; and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
+
+**TDD evidence**: the Boot 19 `ring3_hello` step was added first (red: `spawn hello` never prints `hello from ring 3`) and passed after implementation (green), matching the card's red/green plan.
+
+**Verification**: `spawn hello` prints `hello from ring 3` through the `int 0x80` `putstr` syscall, then `ps` shows the `hello` task gone; the document gates (`check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, `check_context_budget.py`, `check_context_budget.py --boot`, `gen_context_map.py --check`) re-run green.

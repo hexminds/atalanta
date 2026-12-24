@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 141 | 0.8 |
 | `## 5. Maintenance rules` | 165 | 0.6 |
 
-### `docs/development-status.md` — 14 KB / 67 lines
+### `docs/development-status.md` — 16 KB / 69 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P20 complete — Kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 4.6 |
-| `## Status highlights` | 22 | 4.2 |
-| `## Next steps (recommended order)` | 31 | 0.4 |
-| `## Open items and known issues` | 37 | 2.9 |
-| `## Key numbers (measured 2026-12-23)` | 50 | 0.6 |
-| `## Document map and maintenance` | 62 | 0.3 |
+| `## Current phase: P21 complete — ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 5.3 |
+| `## Status highlights` | 22 | 4.5 |
+| `## Next steps (recommended order)` | 31 | 0.7 |
+| `## Open items and known issues` | 38 | 3.3 |
+| `## Key numbers (measured 2026-12-24)` | 52 | 0.6 |
+| `## Document map and maintenance` | 64 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 60 | 0.3 |
 | `## 4. Rules` | 68 | 0.4 |
 
-### `docs/high-level-design.md` — 39 KB / 300 lines
+### `docs/high-level-design.md` — 41 KB / 312 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -85,43 +85,44 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Kernel contract (INV-07)` | 41 | 1.3 |
 | `## 4. Console driver` | 52 | 0.3 |
 | `## 5. Build pipeline` | 60 | 1.1 |
-| `## 6. Module duties` | 76 | 1.6 |
-| `## 7. Host build (Windows-first)` | 90 | 0.3 |
-| `## 8. Decided by ADR-0002` | 94 | 0.5 |
-| `## 9. Decided by ADR-0006` | 102 | 0.7 |
-| `## 10. Decided by ADR-0008` | 113 | 0.9 |
-| `## 11. Decided by ADR-0009` | 122 | 1.0 |
-| `## 12. Decided by ADR-0010` | 131 | 1.1 |
-| `## 13. Decided by ADR-0012` | 139 | 1.3 |
-| `## 14. Decided by ADR-0011` | 147 | 1.6 |
-| `## 15. Decided by ADR-0013` | 157 | 1.6 |
-| `## 16. Decided by ADR-0014` | 166 | 1.6 |
-| `## 17. Decided by ADR-0015` | 175 | 2.3 |
-| `## 18. Decided by ADR-0016` | 184 | 1.7 |
-| `## 19. Decided by ADR-0017` | 194 | 2.0 |
-| `## 20. Decided by ADR-0018` | 206 | 1.4 |
-| `## 21. Decided by ADR-0019` | 216 | 1.4 |
-| `## 22. Decided by ADR-0020` | 226 | 1.2 |
-| `## 23. Decided by ADR-0021` | 236 | 1.6 |
-| `## 24. Decided by ADR-0022` | 245 | 2.2 |
-| `## 25. Decided by ADR-0026` | 255 | 1.9 |
-| `## 26. Decided by ADR-0027` | 265 | 1.3 |
-| `## 27. Decided by ADR-0029` | 274 | 1.4 |
-| `## 28. Decided by ADR-0030` | 283 | 1.5 |
-| `## 29. Decided by ADR-0033` | 292 | 0.9 |
+| `## 6. Module duties` | 76 | 2.2 |
+| `## 7. Host build (Windows-first)` | 91 | 0.3 |
+| `## 8. Decided by ADR-0002` | 95 | 0.5 |
+| `## 9. Decided by ADR-0006` | 103 | 0.7 |
+| `## 10. Decided by ADR-0008` | 114 | 0.9 |
+| `## 11. Decided by ADR-0009` | 123 | 1.0 |
+| `## 12. Decided by ADR-0010` | 132 | 1.1 |
+| `## 13. Decided by ADR-0012` | 140 | 1.3 |
+| `## 14. Decided by ADR-0011` | 148 | 1.6 |
+| `## 15. Decided by ADR-0013` | 158 | 1.6 |
+| `## 16. Decided by ADR-0014` | 167 | 1.6 |
+| `## 17. Decided by ADR-0015` | 176 | 2.3 |
+| `## 18. Decided by ADR-0016` | 185 | 1.7 |
+| `## 19. Decided by ADR-0017` | 195 | 2.0 |
+| `## 20. Decided by ADR-0018` | 207 | 1.4 |
+| `## 21. Decided by ADR-0019` | 217 | 1.4 |
+| `## 22. Decided by ADR-0020` | 227 | 1.2 |
+| `## 23. Decided by ADR-0021` | 237 | 1.6 |
+| `## 24. Decided by ADR-0022` | 246 | 2.2 |
+| `## 25. Decided by ADR-0026` | 256 | 1.9 |
+| `## 26. Decided by ADR-0027` | 266 | 1.3 |
+| `## 27. Decided by ADR-0029` | 275 | 1.4 |
+| `## 28. Decided by ADR-0030` | 284 | 1.5 |
+| `## 29. Decided by ADR-0033` | 293 | 0.9 |
+| `## 30. Decided by ADR-0034` | 302 | 1.4 |
 
-### `docs/testing.md` — 14 KB / 90 lines
+### `docs/testing.md` — 15 KB / 91 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 10.9 |
-| `## 4. External dependencies` | 68 | 0.3 |
-| `## 5. Golden policy` | 72 | 0.4 |
-| `## 6. Test data` | 76 | 0.1 |
-| `## 7. Forbidden practices` | 80 | 0.2 |
-| `## 8. Reporting` | 87 | 0.2 |
+| `## 3. Tests` | 47 | 11.6 |
+| `## 4. External dependencies` | 69 | 0.3 |
+| `## 5. Golden policy` | 73 | 0.4 |
+| `## 6. Test data` | 77 | 0.1 |
+| `## 7. Forbidden practices` | 81 | 0.2 |
+| `## 8. Reporting` | 88 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -144,11 +145,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 13 KB / 56 lines
+### `docs/traceability.md` — 14 KB / 56 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 53 | 4.7 |
+| `## Gaps` | 53 | 5.2 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 

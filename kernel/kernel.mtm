@@ -17,6 +17,11 @@ extern function read_cr2(): u64;
 extern function trigger_ud(): void;
 extern function trigger_int3(): void;
 extern function invlpg_addr(addr: u64): void;
+extern function lgdt_load(gdtr: pointer(byte)): void;
+extern function ltr_load(selector: u16): void;
+extern function isr_syscall_addr(): u64;
+extern function syscall_putstr(s: pointer(u8)): void;
+extern function syscall_exit(): void;
 
 // ---- Global State ----
 let g_vga_row: i32 = 0;
@@ -187,10 +192,21 @@ let g_task_stack: u64[8];
 let g_task_name: u8[128];   // 16 bytes per slot, NUL-terminated
 let g_cur_task: i32 = 0;
 
-// IRQ0 saved-context frame. Layout matches isr_irq0_stub: 15 GPRs then the
-// CPU-pushed iretq frame. In 64-bit mode the CPU always pushes a 5-qword
-// frame (rip/cs/rflags/rsp/ss), so iretq always pops those five fields.
-#[layout(C)]
+// Kernel-owned GDT / TSS for ring-3 (ADR-0034). The loader's GDT has 4
+// entries; we build our own (8 entries) to append the ring-3 code/data
+// segments (0x23/0x2B) and the TSS descriptor (0x30). TSS.RSP0 (byte offset 4) is
+// set on every spawn/exit so ring-3 -> ring-0 transitions use the task's own
+// kernel stack. g_task_ustack tracks each slot's second (user) stack.
+let g_gdt: u64[8];
+let g_gdtr: u8[16];
+let g_tss: u64[16];
+let g_task_ustack: u64[8];
+
+// IRQ0 saved-context frame. Layout matches isr_irq0_stub: the stub pushes
+// rax first and r15 last, and because each push decrements RSP the frame base
+// points at r15 (offset 0) with rax at offset 112 -- the GPR block is stored
+// in reverse push order. The CPU-pushed iretq frame (rip/cs/rflags/rsp/ss)
+// follows at offsets 120..159; iretq pops those five fields.
 struct IrqContext {
     r15: u64;
     r14: u64;
@@ -396,10 +412,11 @@ unsafe function kput_hex(v: u64): void {
 }
 
 // ---- InterruptFrame & exception dispatch ----
-// Layout must match isr_common_stub in isr.ttm: after pushing the 15 GPRs
-// (rax first), offsets 0..119 hold r15..rax in reverse order, then vec(120),
-// err(128), rip(136), cs(144), rflags(152). Long-mode same-privilege exceptions
-// do not push SS/RSP.
+// Layout must match isr_common_stub in isr.ttm: the stub pushes rax first and
+// r15 last, so (push decrements RSP) the frame base points at r15 and the GPR
+// block is stored in reverse push order at offsets 0..119. Then vec(120),
+// err(128), rip(136), cs(144), rflags(152). Long-mode same-privilege
+// exceptions do not push SS/RSP.
 #[layout(C)]
 struct InterruptFrame {
     r15: u64;
@@ -938,6 +955,19 @@ unsafe function idt_set_gate(vec: i32, handler: u64): void {
     g_idt[vec * 2 + 1] = hi;
 }
 
+// DPL-3 interrupt gate (ADR-0034): identical to idt_set_gate but the gate
+// type is 0xEE00 (DPL=3) so a ring-3 task may raise int 0x80 to enter the
+// kernel. Only the int 0x80 vector uses this; every other gate stays DPL=0.
+unsafe function idt_set_gate_user(vec: i32, handler: u64): void {
+    let lo: u64 = (handler & cast(u64, 0xFFFF)) |
+                  (cast(u64, 0x18) << cast(u64, 16)) |
+                  (cast(u64, 0xEE00) << cast(u64, 32)) |
+                  (((handler >> cast(u64, 16)) & cast(u64, 0xFFFF)) << cast(u64, 48));
+    let hi: u64 = (handler >> cast(u64, 32)) & cast(u64, 0xFFFFFFFF);
+    g_idt[vec * 2] = lo;
+    g_idt[vec * 2 + 1] = hi;
+}
+
 unsafe function pic_init(): void {
     // ICW1
     outb(cast(u16, 0x20), cast(u8, 0x11));
@@ -974,6 +1004,7 @@ unsafe function idt_init(): void {
     }
     idt_set_gate(0x20, irq0_addr);
     idt_set_gate(0x21, irq1_addr);
+    idt_set_gate_user(0x80, isr_syscall_addr());
 
     let exc_table: pointer(u64) = cast(pointer(u64), isr_exc_stub_table_addr());
     let j: i32 = 0;
@@ -988,6 +1019,38 @@ unsafe function idt_init(): void {
     dereference(base_ptr) = cast(u64, address(g_idt[0]));
     lidt_load(address(g_idtr[0]));
 }
+
+// Build and load the kernel-owned GDT (ADR-0034). Entries 0..3 are byte-
+// identical to the loader's, so the running kernel keeps its selectors.
+// 0x20/0x28 are the DPL-3 code/data segments (selectors 0x23/0x2B) and 0x30
+// is the TSS system descriptor (type 0x9, limit 103). `lgdt` + `ltr 0x30`
+// activate the ring-3 segments and TSS (TSS.RSP0 (byte offset 4) is set per task by spawn).
+unsafe function gdt_init(): void {
+    g_gdt[0] = cast(u64, 0x0000000000000000);
+    g_gdt[1] = cast(u64, 0x00CF9A000000FFFF);
+    g_gdt[2] = cast(u64, 0x00CF92000000FFFF);
+    g_gdt[3] = cast(u64, 0x00209A0000000000);
+    g_gdt[4] = cast(u64, 0x0020FA0000000000);
+    g_gdt[5] = cast(u64, 0x00CFF2000000FFFF);
+
+    // TSS descriptor spans g_gdt[6] (low 8 bytes) and g_gdt[7] (high).
+    let tss_base: u64 = cast(u64, cast(pointer(u8), address(g_tss[0])));
+    g_gdt[6] = ((tss_base & cast(u64, 0xFFFF)) << cast(u64, 16)) |
+               cast(u64, 0x67) |
+               (((tss_base >> cast(u64, 16)) & cast(u64, 0xFF)) << cast(u64, 32)) |
+               (cast(u64, 0x89) << cast(u64, 40)) |
+               (((tss_base >> cast(u64, 24)) & cast(u64, 0xFF)) << cast(u64, 56));
+    g_gdt[7] = (tss_base >> cast(u64, 32)) & cast(u64, 0xFFFFFFFF);
+
+    // GDTR: 8 entries * 8 bytes - 1 = 63, base = &g_gdt[0].
+    let limit_ptr: pointer(u16) = cast(pointer(u16), address(g_gdtr[0]));
+    dereference(limit_ptr) = cast(u16, 63);
+    let base_ptr: pointer(u64) = cast(pointer(u64), address(g_gdtr[2]));
+    dereference(base_ptr) = cast(u64, address(g_gdt[0]));
+    lgdt_load(address(g_gdtr[0]));
+    ltr_load(cast(u16, 0x30));
+}
+
 
 // ---- PS/2 Keyboard Scancode Set 1 ----
 unsafe function scancode_to_ascii(sc: i32, shift: i32): u8 {
@@ -1040,6 +1103,36 @@ export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
     }
     g_cur_task = next;
     return g_task_rsp[g_cur_task];
+}
+
+// int 0x80 syscall dispatcher (ADR-0034). Called from isr_syscall_stub with
+// RCX = frame pointer (15 saved GPRs + iretq frame). RAX selects the syscall:
+//   0 = putstr(RDI) -> print NUL-terminated string, return the same frame
+//   1 = exit        -> free both stacks, unregister the task, and return the
+//                      next runnable task's frame (like a preemptive switch)
+export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
+    let sysno: u64 = frame.rax;
+    if (sysno == cast(u64, 0)) {
+        kputs(cast(pointer(u8), frame.rdi));
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 1)) {
+        let id: i32 = g_cur_task;
+        if (id != 0) {
+            let kstack: u64 = g_task_stack[id];
+            let ustack: u64 = g_task_ustack[id];
+            g_task_used[id] = 0;
+            g_task_stack[id] = cast(u64, 0);
+            g_task_rsp[id] = cast(u64, 0);
+            g_task_ustack[id] = cast(u64, 0);
+            pmm_free_page(kstack);
+            if (ustack != cast(u64, 0)) {
+                pmm_free_page(ustack);
+            }
+            g_cur_task = 0;
+        }
+        return g_task_rsp[g_cur_task];
+    }
+    return cast(u64, frame);
 }
 
 unsafe function kgetc(): u8 {
@@ -1327,6 +1420,24 @@ unsafe function vmm_lookup_pte(virt: u64): u64 {
     if ((pde & cast(u64, 0x80)) != cast(u64, 0)) { return cast(u64, 0); }
     let pt: pointer(u64) = cast(pointer(u64), pde & cast(u64, 0xFFFFF000));
     return dereference(pt + pt_idx);
+}
+
+// Mark the 2 MiB identity page containing `addr` user-accessible by setting
+// the U/S bit (bit 2) in the matching PDE (ADR-0034). The loader built
+// PD[0..7] as 8x2MiB identity pages (flags 0x83, PS bit set) at 0x92000.
+unsafe function vmm_mark_user_2m(addr: u64): void {
+    let idx: i32 = cast(i32, (addr >> cast(u64, 21)) & cast(u64, 0x1FF));
+    // A user-mode page walk requires U/S set at every level (ADR-0034). The
+    // loader's identity map leaves PML4[0] and PDPT[0] supervisor-only
+    // (0x1003); set bit 2 on both so the PDE marked below is reachable from
+    // ring 3. Only the PDEs we mark here actually become user-accessible.
+    let pml4: pointer(u64) = cast(pointer(u64), 0x90000);
+    let pdpt: pointer(u64) = cast(pointer(u64), 0x91000);
+    dereference(pml4) = dereference(pml4) | cast(u64, 0x4);
+    dereference(pdpt) = dereference(pdpt) | cast(u64, 0x4);
+    let pd: pointer(u64) = cast(pointer(u64), 0x92000);
+    dereference(pd + idx) = dereference(pd + idx) | cast(u64, 0x4);
+    invlpg_addr(addr);
 }
 
 unsafe function vmm_self_test(): void {
@@ -4151,6 +4262,14 @@ unsafe function task_busy(): void {
     while (1) { cpu_hlt(); }
 }
 
+// Built-in ring-3 demo task (ADR-0034 / FR-29). Runs on its user stack in
+// ring 3, prints "hello from ring 3" through the int 0x80 putstr syscall,
+// then exits (syscall 1) which reclaims both stacks and returns to the shell.
+unsafe function task_hello(): void {
+    syscall_putstr("hello from ring 3\n");
+    syscall_exit();
+}
+
 // Seed slot `id`'s stack with a fake IRQ0 frame (15 zero GPRs + the 5-qword
 // iretq frame rip/cs/rflags/rsp/ss) so the scheduler's restore path enters
 // `entry` with RSP at the top of the stack (ADR-0026).
@@ -4169,6 +4288,28 @@ unsafe function task_seed(id: i32, entry: u64): void {
     ctx.rflags = cast(u64, 0x202);
     ctx.rsp = top;
     ctx.ss = cast(u64, 0x10);
+    g_task_rsp[id] = frame_addr;
+}
+
+// Seed slot `id`'s stacks with a ring-3 frame (ADR-0034): 15 zero GPRs + the
+// iretq frame with cs=0x23 (DPL3 code), ss=0x2B (DPL3 data), rflags=0x202,
+// and rsp = top of the user stack. The kernel stack (g_task_stack[id]) is
+// reserved for ring-0: TSS.RSP0 points at its top (set by cmd_spawn).
+unsafe function task_seed_user(id: i32, entry: u64, ustack: u64): void {
+    let top: u64 = ustack + cast(u64, 4096);
+    let frame_addr: u64 = top - cast(u64, 160);
+    let p: pointer(u64) = cast(pointer(u64), frame_addr);
+    let i: i32 = 0;
+    while (i < 20) {
+        dereference(p + i) = cast(u64, 0);
+        i = i + 1;
+    }
+    let ctx: pointer(IrqContext) = cast(pointer(IrqContext), frame_addr);
+    ctx.rip = entry;
+    ctx.cs = cast(u64, 0x23);
+    ctx.rflags = cast(u64, 0x202);
+    ctx.rsp = top;
+    ctx.ss = cast(u64, 0x2B);
     g_task_rsp[id] = frame_addr;
 }
 
@@ -4204,10 +4345,14 @@ unsafe function cmd_spawn(): void {
         return;
     }
     let entry: u64 = cast(u64, 0);
+    let is_user: i32 = 0;
     if (cmd_tail_eq(i, "busy") != 0) {
         entry = cast(u64, cast(pointer(u8), address(task_busy)));
     } elseif (cmd_tail_eq(i, "worker") != 0) {
         entry = cast(u64, cast(pointer(u8), address(task_worker)));
+    } elseif (cmd_tail_eq(i, "hello") != 0) {
+        entry = cast(u64, cast(pointer(u8), address(task_hello)));
+        is_user = 1;
     } else {
         kputs("spawn: bad name\n");
         return;
@@ -4227,6 +4372,24 @@ unsafe function cmd_spawn(): void {
     }
     g_task_stack[id] = page;
 
+    // Ring-3 tasks get a second 4 KiB user stack and point TSS.RSP0 at the
+    // kernel-stack top so a CPL=3 -> CPL=0 transition lands there (ADR-0034).
+    let ustack: u64 = cast(u64, 0);
+    if (is_user != 0) {
+        ustack = pmm_alloc_page();
+        if (ustack == cast(u64, 0)) {
+            pmm_free_page(page);
+            g_task_stack[id] = cast(u64, 0);
+            kputs("spawn: no memory\n");
+            return;
+        }
+        g_task_ustack[id] = ustack;
+        vmm_mark_user_2m(ustack);
+        let rsp0: pointer(u64) = cast(pointer(u64),
+            cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
+        dereference(rsp0) = g_task_stack[id] + cast(u64, 4096);
+    }
+
     // Copy the name token into the slot's 16-byte name field.
     let start: i32 = i;
     let n: i32 = 0;
@@ -4236,7 +4399,11 @@ unsafe function cmd_spawn(): void {
     }
     g_task_name[id * 16 + n] = cast(u8, 0);
 
-    task_seed(id, entry);
+    if (is_user != 0) {
+        task_seed_user(id, entry, ustack);
+    } else {
+        task_seed(id, entry);
+    }
     g_task_used[id] = 1;
 
     // The confirmation is atomic (BUG-008): the freshly spawned task is
@@ -4298,10 +4465,15 @@ unsafe function cmd_kill(): void {
     // Unregister the slot first so the scheduler never resumes a freed stack,
     // then release the page.
     let stack_page: u64 = g_task_stack[tid];
+    let ustack_page: u64 = g_task_ustack[tid];
     g_task_used[tid] = 0;
     g_task_stack[tid] = cast(u64, 0);
     g_task_rsp[tid] = cast(u64, 0);
+    g_task_ustack[tid] = cast(u64, 0);
     pmm_free_page(stack_page);
+    if (ustack_page != cast(u64, 0)) {
+        pmm_free_page(ustack_page);
+    }
     kputs("kill ok\n");
 }
 
@@ -4909,6 +5081,10 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     vga_clear();
     pic_init();
     idt_init();
+    gdt_init();
+    // The ring-3 demo task's code and string literals live in the kernel
+    // image at 1 MiB, inside PD[0]; mark that 2 MiB page user-accessible.
+    vmm_mark_user_2m(cast(u64, 0x100000));
     panic_desc_init();
 
     // Task 0 is the main/shell task; it exists for the scheduler's lifetime

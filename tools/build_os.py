@@ -1209,6 +1209,23 @@ def main() -> int:
               and "PANIC code=144 desc=kfree: double free" in serial_heap,
               f"serial={serial_heap[:500]!r}")
 
+        # Boot 19: ring-3 user mode (ADR-0034 / FR-29). `spawn hello` runs the
+        # built-in ring-3 entry task_hello, which prints "hello from ring 3"
+        # through an int 0x80 putstr syscall and then exits back to the shell,
+        # reclaiming its kernel + user stacks so `ps` lists only task 0 again.
+        os_ring3 = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_ring3.img")
+        serial_ring3, _, _ = boot_and_drive(tmp, os_ring3, root_img, [
+            (b"spawn hello\n", "spawn ok id=1", 3.0),
+            (b"", "hello from ring 3", 6.0),
+            (b"ps\n", "0 main running", 3.0),
+            (b"halt\n", "System halted.", 3.0),
+        ])
+        check("ring3_hello",
+              "spawn ok id=1" in serial_ring3
+              and "hello from ring 3" in serial_ring3
+              and "System halted." in serial_ring3,
+              f"serial={serial_ring3[:800]!r}")
+
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 
