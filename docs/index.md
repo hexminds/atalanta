@@ -1,7 +1,7 @@
 ---
 title: Atalanta Documentation Index
 doc_id: INDEX
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-24
@@ -35,6 +35,7 @@ Every file directly under `docs/` must be registered in §1. `docs/adr/` is regi
 | [`testing.md`](testing.md) | Test strategy, verification matrix, gates, Golden policy | Accepted | **Yes (test strategy)** |
 | [`c-coding-style.md`](c-coding-style.md) | Matum style, naming, memory and function design | Accepted | **Yes (code style)** |
 | [`kex-executable-format.md`](kex-executable-format.md) | KEX v2 user-executable format specification (Matum data structures) and Batch C scope | Draft | No (draft) |
+| [`kernel-api-naming.md`](kernel-api-naming.md) | Kernel exported API/ABI naming convention (boundary prefixes, ownership verbs, error convention, ABI versioning) | Draft | No (draft) |
 
 ### 1.2 Status and history
 
