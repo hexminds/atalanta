@@ -1,10 +1,10 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.40
+version: 0.41
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 category: quality
 source_of_truth: true
 ---
@@ -43,6 +43,7 @@ source_of_truth: true
 | FR-26 | [`high-level-design.md`](high-level-design.md) §1, §6, §27 (shell command-name Tab completion) | ADR-0029 | `kernel/kernel.mtm` (`shell_command_names`, `shell_command_collect`, `shell_tab_complete` command-position branch, `help` shared string), `tools/build_os.py` (Boot 17) | Boot smoke test (`shell_tab_complete`) | Implemented |
 | FR-27 | [`high-level-design.md`](high-level-design.md) §1, §6, §28 (shell variable-name Tab completion) | ADR-0030 | `kernel/kernel.mtm` (`shell_var_collect`, `shell_tab_complete` `$`-trigger branch), `tools/build_os.py` (Boot 17) | Boot smoke test (`shell_tab_complete`) | Implemented |
 | FR-28 | [`high-level-design.md`](high-level-design.md) §1, §6, §29 (kernel heap allocator) | ADR-0033 | `kernel/kernel.mtm` (`heap_init`, `kmalloc`, `kfree`, `heap_self_test`, `heap` command), `tools/build_os.py` (Boot 18) | Boot smoke test (`heap_self_test`) | Implemented |
+| FR-29 | — | ADR-0034 | — | — | Not started |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |

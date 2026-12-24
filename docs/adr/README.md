@@ -1,10 +1,10 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.44
+version: 0.45
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-24
 category: adr
 source_of_truth: false
 ---
@@ -71,6 +71,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0031](0031-cross-host-byte-identity-masm-tatum-win64.md) | Cross-host byte-identity: unify on the MASM backend and Tatum win64 | Proposed |
 | [ADR-0032](0032-strong-typed-objects-capability-driven-execution.md) | Strong-typed executable objects and capability-driven execution (North Star) | Proposed |
 | [ADR-0033](0033-kernel-heap-allocator.md) | Kernel heap allocator (kmalloc/kfree) | Accepted |
+| [ADR-0034](0034-user-mode-ring3-privilege-infrastructure.md) | User mode (ring 3) — privilege-level infrastructure: TSS, user GDT segments and a syscall entry | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

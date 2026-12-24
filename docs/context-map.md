@@ -67,14 +67,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 22 KB / 73 lines
+### `docs/requirements.md` — 23 KB / 74 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 19.5 |
-| `## 2. Non-functional requirements` | 49 | 1.2 |
-| `## 3. Users` | 59 | 0.3 |
-| `## 4. Rules` | 67 | 0.4 |
+| `## 1. Functional requirements` | 16 | 20.3 |
+| `## 2. Non-functional requirements` | 50 | 1.2 |
+| `## 3. Users` | 60 | 0.3 |
+| `## 4. Rules` | 68 | 0.4 |
 
 ### `docs/high-level-design.md` — 39 KB / 300 lines
 
@@ -144,11 +144,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 13 KB / 55 lines
+### `docs/traceability.md` — 13 KB / 56 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 52 | 4.7 |
+| `## Gaps` | 53 | 4.7 |
 
 ### `docs/c-coding-style.md` — 3 KB / 87 lines
 
