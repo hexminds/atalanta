@@ -1,0 +1,320 @@
+---
+title: KEX v2 Executable Format Specification and Atalanta Design
+doc_id: KEX-FORMAT
+version: 0.1
+status: Draft
+owner: funnyddq
+last_reviewed: 2026-12-24
+category: design
+source_of_truth: false
+---
+
+# KEX v2 Executable Format Specification and Atalanta Design
+
+> **Status note.** This document is a `Draft` controlled document. It records the KEX v2 format specification (Section 1–8) and, separately, the Atalanta scope decisions taken in [ADR-0036](adr/0036-ring3-batch-c-process-thread-kex-loader.md) (Section 9). The decision authority for *what Atalanta implements* is ADR-0036; this file is the format-level reference the Batch C loader will be written against. Once ADR-0036 is `Accepted`, this file is promoted to `Accepted` and becomes the single source of truth for the on-disk format.
+
+KEX (Kernel Executable) is an executable-file format designed for a modern self-hosted OS kernel, with no historical baggage. It absorbs the useful parts of ELF, PE and Mach-O into a three-layer layout — **fixed header + load segment table + extensible directory table** — to balance loader simplicity, runtime security and future backward compatibility.
+
+## Core design philosophy
+
+1. **Extensible directory table.** Extension features are not hard-coded into the header; they are attached through a PE-`DataDirectory`-style directory table. When compression, signing, debug or sandbox features are added later, an older kernel can safely skip unknown optional entries — giving **backward compatibility**.
+2. **Load view vs. link/metadata view.** The load view (Segments) is strictly separated from the metadata/tool view (Directory / Extended Tables). The kernel loader parses only the former; the dynamic linker, debugger and packaging tools parse the latter.
+3. **Native security and modern features.** W^X memory protection, PIE/ASLR, TLS (thread-local storage), dynamic linking/relocation, and digital signatures / capability manifests are first-class citizens.
+
+## 1. File layout
+
+Little-endian throughout. All core structures are naturally aligned to 8 bytes to avoid unaligned accesses.
+
+```text
++--------------------------------------------------+  Offset: 0x0000
+|             KEX File Header (64B)                |  Fixed: magic, arch, directory entry
++--------------------------------------------------+  Offset: 0x0040
+|            Segment Table (N * 48B)               |  Load view: how the kernel mmaps pages
++--------------------------------------------------+
+|           Directory Table (M * 24B)              |  Ext view: dynamic link, reloc, signature, metadata
++--------------------------------------------------+  (advised to align to page_size, e.g. 4KB)
+|                                                  |
+|        Loadable Raw Data (Code / Data)           |  .text, .rodata, .data binary contents
+|                                                  |
++--------------------------------------------------+  (optional, 8B/16B aligned)
+|    Extended Tables (DynSym, StrTab, Reloc, etc.) |  dynamic symbol, string, relocation tables
++--------------------------------------------------+
+|    Optional Metadata (Debug, Signature, Cap)     |  debug info, signature, capability manifest
++--------------------------------------------------+
+```
+
+## 2. Core data structures (Matum)
+
+The reference specification is written in C11/`stdint.h`; Atalanta expresses every structure as a Matum `struct` and every named constant as a Matum `let` binding (see [c-coding-style.md](c-coding-style.md) §2 for the naming rules). Field types map `uint8_t` → `u8`, `uint16_t` → `u16`, `uint32_t` → `u32`, `uint64_t` → `u64`, `int64_t` → `i64`.
+
+### 2.1 File header (`KexHeader`)
+
+```matum
+let KEX_MAGIC: u32 = 0x58454B7F;   // little-endian bytes 7F 4B 45 58 = "\x7FKEX" (like ELF's \x7FELF)
+let KEX_MAJOR_VER: u16 = 2;        // major version: bumped on incompatible change; old kernels refuse to load
+let KEX_MINOR_VER: u16 = 0;        // minor version: bumped on backward-compatible additions
+
+// KexArch — target ISA (stored as u16)
+let KEX_ARCH_NONE: u16 = 0;
+let KEX_ARCH_X86_64: u16 = 1;
+let KEX_ARCH_AARCH64: u16 = 2;
+let KEX_ARCH_RISCV64: u16 = 3;
+let KEX_ARCH_LOONGARCH64: u16 = 4;
+
+// KexAbi — ABI, endianness and word size
+let KEX_ABI_SYSV: u16 = 0;
+let KEX_ABI_CUSTOM: u16 = 1;
+
+// KexType — file type
+let KEX_TYPE_EXEC: u16 = 1;        // static/dynamic executable
+let KEX_TYPE_DYN: u16 = 2;         // shared library (.kso) or fully position-independent executable (PIE)
+let KEX_TYPE_REL: u16 = 3;         // relocatable object (.ko / kernel module)
+let KEX_TYPE_CORE: u16 = 4;        // core dump
+
+// global flags (u32)
+let KEX_FLAG_PIE: u32 = 0x00000001;            // 1u << 0: position independent, kernel may enable ASLR
+let KEX_FLAG_STATIC: u32 = 0x00000002;         // 1u << 1: fully static, no userland dynamic loader
+let KEX_FLAG_SIGNED: u32 = 0x00000004;         // 1u << 2: carries a signature directory, kernel must verify
+let KEX_FLAG_HAS_DEBUG: u32 = 0x00000008;      // 1u << 3: carries debug info
+let KEX_FLAG_NO_EXEC_STACK: u32 = 0x00000010;  // 1u << 4: force a non-executable stack (NX stack)
+
+struct KexHeader {
+    magic: u32;              // 0x00, must equal KEX_MAGIC
+    major_ver: u16;          // 0x04
+    minor_ver: u16;          // 0x06
+    arch: u16;               // 0x08, enum KexArch
+    type: u16;               // 0x0A, enum KexType
+    flags: u32;              // 0x0C, KEX_FLAG_*
+    entry_vaddr: u64;        // 0x10, entry virtual address (relative to base when PIE)
+    seg_table_off: u64;      // 0x18, segment table file offset
+    seg_count: u32;          // 0x20, segment count
+    seg_entry_size: u32;     // 0x24, sizeof(KexSegment) = 48
+                             //       [upgrade key] when future segments grow, older kernels
+                             //       stride by seg_entry_size and skip the extra bytes
+    dir_table_off: u64;      // 0x28, directory table file offset
+    dir_count: u32;          // 0x30, directory entry count
+    dir_entry_size: u32;     // 0x34, sizeof(KexDirEntry) = 24
+    preferred_base: u64;     // 0x38, preferred load base (must load here when not PIE)
+    page_size_shift: u32;    // 0x40, minimum page alignment (12 = 4KB, 14 = 16KB, 16 = 64KB)
+    header_crc32: u32;       // 0x44, header checksum (this field is zeroed while computing)
+}
+// field sum = 0x48 (72 bytes); see Section 10 open item about the stated "64 bytes"
+```
+
+> **Backward-compatibility key.** Because `seg_entry_size` and `dir_entry_size` are stored explicitly, a future version that appends fields to these structures lets an older loader keep walking entries with `ptr += header.seg_entry_size` and ignore the new bytes instead of crashing.
+
+### 2.2 Segment table entry (`KexSegment`, 48 bytes)
+
+A segment maps directly onto the kernel's virtual-memory paging unit.
+
+```matum
+// KexSegType (u32)
+let KEX_SEG_NULL: u32 = 0;            // empty segment, ignore
+let KEX_SEG_LOAD: u32 = 1;            // loadable segment (code/data/BSS)
+let KEX_SEG_TLS: u32 = 2;             // TLS template (.tdata + .tbss)
+let KEX_SEG_STACK: u32 = 3;           // stack hint (mem_size = suggested initial stack size)
+let KEX_SEG_INTERP: u32 = 4;          // dynamic loader path (e.g. "/lib/kld.kso")
+let KEX_SEG_RO_AFTER_RELOC: u32 = 5;  // made read-only after relocation (GNU_RELRO analogue)
+
+// permission and attribute flags (u32)
+let KEX_PERM_R: u32 = 0x00000001;          // 1u << 0: readable
+let KEX_PERM_W: u32 = 0x00000002;          // 1u << 1: writable
+let KEX_PERM_X: u32 = 0x00000004;          // 1u << 2: executable
+let KEX_SEG_COMPRESSED: u32 = 0x00000100;  // 1u << 8: file data compressed (e.g. LZ4/Zstd)
+let KEX_SEG_SHARED: u32 = 0x00000200;      // 1u << 9: allow cross-process sharing of read-only pages
+let KEX_SEG_HUGEPAGE: u32 = 0x00000400;    // 1u << 10: prefer huge pages (2MB/1GB)
+
+struct KexSegment {
+    type: u32;             // 0x00, enum KexSegType
+    flags: u32;            // 0x04, KEX_PERM_* | KEX_SEG_*
+    file_offset: u64;      // 0x08, data file offset (may be 0 for pure ZERO/BSS)
+    vaddr: u64;            // 0x10, target virtual address (relative when PIE)
+    file_size: u64;        // 0x18, bytes occupied in the file
+    mem_size: u64;         // 0x20, bytes occupied in memory (mem_size >= file_size, excess zeroed)
+    align: u64;            // 0x28, alignment (power of two, usually >= 1 << page_size_shift)
+}
+// field sum = 0x30 (48 bytes)
+```
+
+### 2.3 Directory entry (`KexDirEntry`, 24 bytes)
+
+Every feature beyond "basic memory loading" is attached through the directory table.
+
+```matum
+// KexDirType (u32)
+let KEX_DIR_NONE: u32 = 0;
+let KEX_DIR_DYNAMIC: u32 = 1;         // dynamic-link config (dependency list, INIT/FINI hooks)
+let KEX_DIR_DYNSYM: u32 = 2;          // dynamic symbol table (exported/imported functions, variables)
+let KEX_DIR_STRTAB: u32 = 3;          // string table (for symbols and dependency names)
+let KEX_DIR_RELOC: u32 = 4;           // relocation table (supports ASLR and dynamic libs)
+let KEX_DIR_HASH: u32 = 5;            // symbol hash table (speeds up dynamic linking)
+let KEX_DIR_SIGNATURE: u32 = 6;       // digital signature and certificate chain (e.g. Ed25519 + SHA-256)
+let KEX_DIR_CAPABILITY: u32 = 7;      // sandbox capability manifest (syscalls / hardware / network)
+let KEX_DIR_DEBUG_INFO: u32 = 8;      // debug info (DWARF or a minimal custom line table)
+let KEX_DIR_RESOURCES: u32 = 9;       // embedded resources (icons, config, localisation text)
+let KEX_DIR_METADATA: u32 = 10;       // program metadata (version, author, package name, key/value)
+
+// 0x80000000 and above are reserved for vendor/third-party extensions
+let KEX_DIR_VENDOR_BASE: u32 = 0x80000000;
+
+// directory flags (u32)
+let KEX_DIR_FLAG_REQUIRED: u32 = 0x00000001;  // 1u << 0: refuse to load if the type is unknown
+
+struct KexDirEntry {
+    type: u32;             // 0x00, enum KexDirType
+    flags: u32;            // 0x04, KEX_DIR_FLAG_REQUIRED
+    file_offset: u64;      // 0x08, file offset of this table
+    size: u64;             // 0x10, total bytes of this table
+}
+// field sum = 0x18 (24 bytes)
+```
+
+## 3. Extended sub-tables (enabled on demand)
+
+### 3.1 Dynamic linking and relocation (`KEX_DIR_DYNSYM` / `KEX_DIR_RELOC`)
+
+Relocations use explicit-addend (`RELA`) style, uniformly supporting PIE/ASLR and shared libraries (`.kso`).
+
+```matum
+// dynamic symbol entry (24 bytes)
+struct KexSymbol {
+    name_off: u32;         // 0x00, symbol name offset into KEX_DIR_STRTAB
+    type: u8;              // 0x04, 0: undefined(import), 1: function, 2: data object, 3: TLS
+    bind: u8;              // 0x05, 0: local, 1: global, 2: weak
+    section_idx: u16;      // 0x06, owning segment index
+    value: u64;            // 0x08, virtual address or offset
+    size: u64;             // 0x10, symbol size
+}
+
+// KexRelocType (u32)
+let KEX_RELOC_NONE: u32 = 0;
+let KEX_RELOC_RELATIVE: u32 = 1;   // *(base + offset) = base + addend  (ASLR core, fastest)
+let KEX_RELOC_ABS64: u32 = 2;      // *(base + offset) = sym_addr + addend
+let KEX_RELOC_JUMP_SLOT: u32 = 3;  // lazy-binding function slot (PLT/GOT)
+let KEX_RELOC_GLOB_DAT: u32 = 4;   // global data pointer (GOT)
+
+// relocation entry (24 bytes)
+struct KexReloc {
+    offset: u64;           // 0x00, target virtual address to patch (relative to base)
+    type: u32;             // 0x08, enum KexRelocType
+    sym_idx: u32;          // 0x0C, index into KEX_DIR_DYNSYM (0 for RELATIVE)
+    addend: i64;           // 0x10, explicit addend
+}
+```
+
+### 3.2 Digital signature and integrity (`KEX_DIR_SIGNATURE`)
+
+Used for secure boot, user-program integrity checking and kernel-module admission control.
+
+```matum
+struct KexSignatureHeader {
+    hash_algo: u32;        // 0x00, 1: SHA-256, 2: BLAKE3
+    sig_algo: u32;         // 0x04, 1: Ed25519, 2: ECDSA-P256
+    file_digest: u8[32];   // 0x08, hash of the whole file excluding the Signature directory itself
+    sig_len: u32;          // 0x28, signature byte count (e.g. 64 for Ed25519)
+    cert_len: u32;         // 0x2C, embedded public key / certificate chain length
+}
+// followed by u8 signature[sig_len] and u8 cert[cert_len]
+```
+
+### 3.3 Sandbox capability manifest (`KEX_DIR_CAPABILITY`)
+
+For microkernel or sandbox permission management, letting an executable declare its minimum privilege set at load time.
+
+```matum
+struct KexCapability {
+    requested_caps: u64;   // 0x00, bitmask: allow network, allow specific devices, allow fork, ...
+    max_memory_bytes: u64; // 0x08, maximum memory the process may allocate (0 = unlimited)
+    max_threads: u32;      // 0x10, maximum thread count
+    reserved: u32;         // 0x14
+}
+```
+
+## 4. Loader contract
+
+1. **Strict validation (zero-trust).**
+   - Validate `magic`, `major_ver == 2`, `arch`, `header_crc32`.
+   - Validate `seg_table_off + seg_count * seg_entry_size` does not overflow and stays below the file size (same for the directory table).
+   - Validate every `KEX_SEG_LOAD` segment: `vaddr + mem_size` does not overflow, does not overlap, and never intrudes into the kernel's high-half address space.
+   - Enforce **W^X**: refuse to load a segment that carries both `KEX_PERM_W` and `KEX_PERM_X`.
+2. **Directory-table scan.**
+   - Walk `KexDirEntry`. If an unknown `type` carries `KEX_DIR_FLAG_REQUIRED`, **reject immediately**; otherwise skip silently.
+   - If `KEX_FLAG_SIGNED` is set, verify `KEX_DIR_SIGNATURE` before mapping.
+3. **Memory mapping and relocation.**
+   - If a `KEX_SEG_INTERP` (dynamic loader) is present, the kernel maps both the program and the `interp` (e.g. `/lib/kld.kso`) and hands control to `interp`, which parses `DYNAMIC`/`DYNSYM`/`RELOC`; for a fully static link (`KEX_FLAG_STATIC`), start directly at `entry_vaddr`.
+   - Record the `KEX_SEG_TLS` template address and size so the main thread, and later child threads, can allocate a thread control block (TCB).
+4. **Auxiliary vector (auxv).**
+   - Push `argc`, `argv`, `envp` and a compact `KexAuxv` array on the user stack, passing the program's `base_addr`, `entry_vaddr`, `page_size`, `tls_template` and a random seed (`AT_RANDOM`) to the user runtime (CRT) or dynamic loader.
+
+## 5. Toolchain guidance
+
+> **Original specification guidance (preserved for reference; overridden for Atalanta by Section 9.3 / ADR-0036).**
+
+The original spec recommends not writing a compiler or linker from scratch in the early days, and instead reusing GCC/Clang + LLD:
+
+1. Use a custom linker script `linker.ld` to compile user programs into a standard ELF (keeping segments 4 KB-aligned and code/data separated).
+2. Write a conversion script (e.g. `elf2kex.py`) that parses the ELF `PT_LOAD`/`PT_TLS`/`PT_INTERP` segments and dynamic entries, packages them into a conforming `.kex` and computes `header_crc32`.
+
+Atalanta rejects this path: the project is Matum/Tatum-only with no external toolchain (see Section 9.3).
+
+## 6. Evolution and compatibility matrix
+
+| Future need | How to upgrade (no `major_ver` change) | Older-kernel behaviour |
+| :--- | :--- | :--- |
+| Add an attribute to `KexSegment` | Append a field, raise `seg_entry_size`, `minor_ver++` | Stride by `seg_entry_size`, ignore the new field |
+| Add binary compression or encryption | Set a `flags` bit, add a new `KexDirType` | Reject safely if `REQUIRED`, else ignore |
+| Support a new CPU architecture | Allocate a new `KexArch` value | `arch` mismatch returns `ENOEXEC` |
+| Support plugins / kernel modules (`.ko`) | `type = KEX_TYPE_REL` + `KEX_DIR_DYNSYM` + `KEX_DIR_RELOC` | Parsed by a separate module loader, same data structures |
+| Support multi-arch fat binaries | Wrap in a minimal `KEXF` container header listing each `arch` sub-file offset and size | Jump to the matching `arch` sub-file offset |
+
+## 7. Atalanta scope for Batch C
+
+This section records the decisions from [ADR-0036](adr/0036-ring3-batch-c-process-thread-kex-loader.md). It is the format-level statement of what the Batch C loader will and will not implement; ADR-0036 remains the decision authority.
+
+### 7.1 Process/thread model (Windows NT style, no `fork`/`exec`)
+
+Atalanta adopts `CreateProcess` / `CreateThread` semantics. A **process** owns the address space (per-process `CR3` from [ADR-0035](adr/0035-ring3-batch-b-per-process-address-spaces.md)), the loaded KEX image and the working directory; a **thread** owns an execution context (saved GPRs, kernel stack, user stack, TCB). There is no `fork`, hence no copy-on-write and no physical-frame reference counting. The loader creates a process from a KEX image and a first thread from its `entry_vaddr`.
+
+### 7.2 Static subset (what Batch C accepts)
+
+- Header: `type == KEX_TYPE_EXEC`, `flags` includes `KEX_FLAG_STATIC` (and, for user programs, `KEX_FLAG_NO_EXEC_STACK`).
+- Segments: `KEX_SEG_LOAD` (with `file_size <= mem_size`, tail zero-filled as BSS) and `KEX_SEG_STACK` as the initial-stack hint.
+- Directory: scan-only compatibility. Unknown `type` without `KEX_DIR_FLAG_REQUIRED` is skipped; a `REQUIRED` unknown type rejects the load.
+- Deferred (rejected if `REQUIRED`, ignored otherwise): `KEX_TYPE_DYN`/`KEX_TYPE_REL`, `KEX_SEG_TLS`/`KEX_SEG_INTERP`/`KEX_SEG_RO_AFTER_RELOC`, and directories `DYNAMIC`/`DYNSYM`/`STRTAB`/`RELOC`/`HASH`/`SIGNATURE`/`CAPABILITY`/`DEBUG_INFO`/`RESOURCES`/`METADATA`.
+
+### 7.3 Matum is the only userland source language
+
+User programs are Matum, encoded as `KEX_ABI_CUSTOM`. Tatum gains a KEX backend (`tatum-link --target=kex`) that emits the header, segment table and raw code/data and computes `header_crc32`. The Section 5 GCC/Clang + `elf2kex.py` path is not used. See also [technology-selection.md](technology-selection.md).
+
+### 7.4 Position-independent Matum code (no loader relocation in this batch)
+
+Matum emits pure `rip`-relative PIC (like the current ring-3 demo blob's `lea rdi,[rip+disp]`), so the loader performs **no relocation** in Batch C. A `KEX_DIR_RELOC` directory marked `REQUIRED` is refused. `KEX_FLAG_PIE` is not set: processes load at `preferred_base`, which is safe because each process has its own address space (ADR-0035).
+
+### 7.5 W^X and NX are prerequisites
+
+To honour KEX's W^X and `KEX_FLAG_NO_EXEC_STACK`, Batch C includes two required changes before any load:
+
+1. Enable `EFER.NXE` in `boot/loader.ttm` (today only `EFER.LME` is set).
+2. Extend `vmm_map_page`'s `flags` handling with the NX bit (PTE bit 63).
+
+User mappings become: code `U/S + R` (executable, not writable), data and stack `U/S + R/W + NX` (not executable). The loader rejects any `KEX_SEG_LOAD` carrying both `KEX_PERM_W` and `KEX_PERM_X` (Section 4.1).
+
+### 7.6 Runtime stub (`crt0`) and the kernel/user ABI
+
+Every KEX links a small Matum + assembly `_start` stub that the kernel enters at `entry_vaddr`. The stub reads the initial user stack, calls the user `main`, and calls `exit` when `main` returns. Two contracts are fixed:
+
+1. **Initial user stack layout** — the kernel pushes `argc`, the `argv`/`envp` pointer arrays and an auxv array (`base_addr` = `preferred_base`, `entry_vaddr`, `page_size` = `1 << page_size_shift`, `tls_template` deferred) before entering the stub.
+2. **Syscall ABI** — the register convention for the syscall number, arguments and return value, aligned with Matum's calling convention and exposed through thin wrappers (`sys_putstr`, `sys_exit`, …).
+
+### 7.7 `syscall`/`sysret` fast path
+
+The `int 0x80` path is replaced with `syscall`/`sysret`: configure `IA32_LSTAR`, `IA32_STAR`, `IA32_SFMASK` and enable `EFER.SCE`; the kernel saves/restores user registers itself. The existing `syscall_dispatch` surface (`putstr`/`exit`) is reused.
+
+### 7.8 Non-goals (this increment)
+
+No dynamic linking / shared libraries, no TLS / TCB allocation, no `SIGNATURE`/`CAPABILITY` directories, no ASLR/PIE, no per-process handle table, no `BLOCKED` state.
+
+## 8. Open items to resolve before implementation
+
+1. **Header size.** The specification states the header is "64 bytes" (Section 1 diagram and the `KexHeader` comment), but the field sum in Section 2.1 is 72 bytes (`0x48`). Pick one before the loader and Tatum backend are written, and update `seg_table_off`/`dir_table_off` callers accordingly.
+2. **`KexAbi` has no header field.** The `KEX_ABI_SYSV`/`KEX_ABI_CUSTOM` enum is defined but `KexHeader` contains no `abi` member, yet ADR-0036 requires recording `KEX_ABI_CUSTOM`. Assign an encoding (a reserved/flags bit, or a new field via a minor-version bump) before implementation.
