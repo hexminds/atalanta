@@ -67,6 +67,36 @@ export function main(): i32 {
 }
 '''
 
+# Second disk KEX fixture (ADR-0038): prints argc and every argv string received
+# through the crt0 initial stack, proving real argument delivery.
+ARGS_SOURCE = '''export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+    let digits: u8[4];
+    let d: i64 = argc;
+    let p: i64 = 3;
+    digits[3] = cast(u8, 0);
+    if (d == 0) {
+        p = 2;
+        digits[p] = cast(u8, 48);
+    }
+    while (d > 0) {
+        p = p - 1;
+        digits[p] = cast(u8, 48 + d - (d / 10) * 10);
+        d = d / 10;
+    }
+    sys_putstr("argc=");
+    sys_putstr(cast(pointer(u8), address(digits[0])) + p);
+    sys_putstr(" argv:");
+    let i: i64 = 0;
+    while (i < argc) {
+        sys_putstr(" ");
+        sys_putstr(dereference(argv + i));
+        i = i + 1;
+    }
+    sys_putstr("\\n");
+    return 0;
+}
+'''
+
 
 def check(name: str, ok: bool, detail: str = "") -> None:
     global passed, failed
@@ -182,21 +212,28 @@ def run_tool(args):
     return p.returncode, (p.stdout or "") + (p.stderr or ""), time.time() - t0
 
 
-def build_hello_kex(tmp: Path) -> bool:
-    """Build the user program and embed its bytes in a kernel object."""
+def compile_user_kex(name: str, source_text: str, out_path: Path) -> bool:
+    """Compile a Matum user program into a static KEX v2 fixture on disk."""
     with tempfile.TemporaryDirectory(prefix="atalanta_user_", dir=MATUMC_DIR) as scratch:
         work = Path(scratch)
-        src, asm, image = work / "hello.mtm", work / "hello.asm", work / "hello.kex"
-        src.write_text(HELLO_SOURCE, encoding="utf-8")
+        src, asm, image = work / f"{name}.mtm", work / f"{name}.asm", work / f"{name}.kex"
+        src.write_text(source_text, encoding="utf-8")
         rc, out, _ = run_tool([
             MATUMC, "--target=x64-freestanding", "--format=kex", "--static",
             "--pie=no", "--no-relocations", "--entry=_start",
             "-c", str(asm), "-o", str(image), str(src),
         ])
         if rc != 0 or not image.is_file():
-            print(f"  [build] hello KEX failed (rc={rc})\n{out}")
+            print(f"  [build] {name} KEX failed (rc={rc})\n{out}")
             return False
         data = image.read_bytes()
+    out_path.write_bytes(data)
+    print(f"  [build] {name} KEX -> disk fixture ok ({len(data)} bytes)")
+    return True
+
+
+def build_hello_kex(tmp: Path, data: bytes) -> bool:
+    """Embed the compiled hello KEX bytes in a kernel object (spawn hello)."""
     source = tmp / "hello_kex.ttm"
     lines = [
         "bits 64", "section .text", "global kex_hello_data", "global kex_hello_size",
@@ -257,7 +294,11 @@ def build(tmp: Path) -> bool:
             print(f"  [build] kernel.obj -> workspace failed ({exc})")
 
     if ok:
-        ok = build_hello_kex(tmp)
+        ok = compile_user_kex("hello", HELLO_SOURCE, tmp / "hello.kex")
+    if ok:
+        ok = compile_user_kex("args", ARGS_SOURCE, tmp / "args.kex")
+    if ok:
+        ok = build_hello_kex(tmp, (tmp / "hello.kex").read_bytes())
 
     # Link the kernel object with the ISR stubs into a PE64 executable.
     if ok:
@@ -690,7 +731,10 @@ def main() -> int:
         print(f"[image] {os_img.name} sha256={sha}")
 
         root_img = tmp / "atalanta-root.img"
-        root_img.write_bytes(fat32_format.format_fat32())
+        root_img.write_bytes(fat32_format.format_fat32([
+            ("hello.kex", (tmp / "hello.kex").read_bytes()),
+            ("args.kex", (tmp / "args.kex").read_bytes()),
+        ]))
         root_sha = hashlib.sha256(root_img.read_bytes()).hexdigest()
         print(f"[image] {root_img.name} sha256={root_sha}")
 
@@ -1021,7 +1065,7 @@ def main() -> int:
             (b"echo hello world | wc\n", "1 2 12", 3.0),
             (b"echo hello | head\n", "hello\n", 3.0),
             (b"echo hello | tail\n", "hello\n", 3.0),
-            (b"ls / | wc\n", "5 5 44", 3.0),
+            (b"ls / | wc\n", "6 6 48", 3.0),
             (b"wc\n", "wc: missing input", 3.0),
             (b"head\n", "head: missing input", 3.0),
             (b"tail\n", "tail: missing input", 3.0),
@@ -1033,7 +1077,7 @@ def main() -> int:
               and "0 1 5000" in serial_stdin
               and "Hello Atalanta FAT32!" in serial_stdin
               and "1 2 12" in serial_stdin
-              and "5 5 44" in serial_stdin
+              and "6 6 48" in serial_stdin
               and "wc: missing input" in serial_stdin
               and "head: missing input" in serial_stdin
               and "tail: missing input" in serial_stdin
@@ -1325,6 +1369,48 @@ def main() -> int:
               and "kex syscalls: 2" in serial_run
               and "hello runnable" not in serial_run,
               f"serial={serial_run[:800]!r}")
+
+        # Boot 22: disk KEX loading and Hermes `start` (ADR-0038 / TC-040).
+        # The root disk carries /bin/hello.kex and /bin/args.kex built at build
+        # time; `start` loads them through the bounded heap-backed VFS reader,
+        # fills the crt0 initial stack with real argc/argv and runs them in a
+        # new ring-3 process. Every error path reports a stable `start: ...`
+        # message; the heap self-test still passes, so the load buffers were
+        # freed on every path.
+        os_disk = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_kex_disk.img")
+        serial_disk, _, _ = boot_and_drive(tmp, os_disk, root_img, [
+            (b"start /bin/hello.kex\n", "start ok id=1", 5.0),
+            (b"", "hello from ring 3", 5.0),
+            (b"ps\n", "0 main running", 3.0),
+            (b"start /bin/args.kex alpha beta\n", "start ok id=1", 5.0),
+            (b"", "argc=3 argv: /bin/args.kex alpha beta", 5.0),
+            (b"ps\n", "0 main running", 3.0),
+            (b"start\n", "start: missing path", 3.0),
+            (b"start /bin/missing.kex\n", "start: file not found", 3.0),
+            (b"start /bin\n", "start: not a file", 3.0),
+            (b"start /bin/TOOLARGE.BIN\n", "start: file too large", 3.0),
+            (b"start /HELLO.TXT\n", "start: invalid image", 3.0),
+            (b"start /BIG.TXT\n", "start: invalid image", 3.0),
+            (b"start /bin/args.kex a b c d e f g h i j k l m n o p\n",
+             "start: too many arguments", 3.0),
+            (b"heap\n", "Heap self-test: OK", 8.0),
+            (b"", "PANIC code=144 desc=kfree: double free", 8.0),
+        ])
+        check("kex_disk_exec",
+              serial_disk.count("start ok id=1") == 2
+              and "hello from ring 3" in serial_disk
+              and "argc=3 argv: /bin/args.kex alpha beta" in serial_disk
+              and serial_disk.count("0 main running") == 2
+              and " runnable" not in serial_disk
+              and "start: missing path" in serial_disk
+              and "start: file not found" in serial_disk
+              and "start: not a file" in serial_disk
+              and "start: file too large" in serial_disk
+              and serial_disk.count("start: invalid image") == 2
+              and "start: too many arguments" in serial_disk
+              and "Heap self-test: OK" in serial_disk
+              and "PANIC code=144 desc=kfree: double free" in serial_disk,
+              f"serial={serial_disk[:1600]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

@@ -66,6 +66,18 @@ HOME_NAME = b"HOME       "            # 8.3 alias of "home"
 HOME_CLUSTER = 9
 HOME_ROOT_NAME = b"ROOT       "       # 8.3 alias of "root"
 HOME_ROOT_CLUSTER = 10
+# P24 disk KEX fixtures (ADR-0038): /bin holds the build-seeded executables
+# hello.kex and args.kex (payloads supplied by build_os.py) plus a deterministic
+# oversized file just above the 256 KiB loader cap so the `start: file too large`
+# branch has a real FAT32 file to reject.
+BIN_NAME = b"BIN        "              # 8.3 alias of "bin"
+BIN_CLUSTER = 11
+FIRST_FREE_CLUSTER = 12
+TOOLARGE_FILE_NAME = "TOOLARGE.BIN"    # valid 8.3 name, no LFN entries needed
+TOOLARGE_NAME = b"TOOLARGEBIN"         # 8.3 encoding of "TOOLARGE.BIN"
+TOOLARGE_SIZE = 262145                 # 256 KiB + 1 byte: over the start cap
+TOOLARGE_CHAIN_START = 12              # unused when KEX files are supplied
+
 # Bochs ata0-master flat geometry (256 * 16 * 32 == 131072 sectors) is mirrored
 # in the BPB so the CHS fields agree with the LBA geometry.
 SECTORS_PER_TRACK = 32
@@ -160,8 +172,39 @@ def _lfn_entries(name: str, short11: bytes) -> bytes:
         out += _lfn_entry(seq | (0x40 if seq == n_entries else 0), chunk, checksum)
     return bytes(out)
 
-def format_fat32() -> bytes:
-    """Return the full 64 MiB FAT32 volume as bytes."""
+def _short_alias(name: str) -> bytes:
+    """Derive the deterministic uppercase 8.3 alias of a simple fixture name."""
+    base, _, ext = name.upper().partition(".")
+    return (base[:8].ljust(8) + ext[:3].ljust(3)).encode("ascii")
+
+
+def format_fat32(kex_files=None) -> bytes:
+    """Return the full 64 MiB FAT32 volume as bytes.
+
+    `kex_files` is an ordered sequence of (name, payload bytes) pairs seeded
+    under /bin as VFAT names with deterministic 8.3 aliases. Allocation is a
+    fixed sequential walk from BIN_CLUSTER so identical inputs always produce
+    identical bytes (INV-08).
+    """
+    kex_files = list(kex_files) if kex_files is not None else []
+    cluster_bytes = SECTORS_PER_CLUSTER * SECTOR
+
+    # Sequential deterministic cluster assignment: /bin directory at cluster 11,
+    # then every KEX payload chain, then the oversized fixture.
+    next_cluster = FIRST_FREE_CLUSTER
+    chains = []
+    for name, content in kex_files:
+        if not content:
+            raise ValueError(f"KEX fixture {name!r} is empty")
+        n_clusters = (len(content) + cluster_bytes - 1) // cluster_bytes
+        chain = list(range(next_cluster, next_cluster + n_clusters))
+        next_cluster = next_cluster + n_clusters
+        chains.append((name, content, chain))
+    toolarge_clusters = (TOOLARGE_SIZE + cluster_bytes - 1) // cluster_bytes
+    toolarge_chain = list(range(next_cluster, next_cluster + toolarge_clusters))
+    next_cluster = next_cluster + toolarge_clusters
+
+    used_clusters = 10 + sum(len(chain) for _, _, chain in chains) + len(toolarge_chain)
     img = bytearray(TOTAL_SECTORS * SECTOR)
 
     # --- Sector 0: BPB ---
@@ -198,25 +241,39 @@ def format_fat32() -> bytes:
     fsi = bytearray(SECTOR)
     struct.pack_into("<I", fsi, 0, 0x41615252)   # LeadSig
     struct.pack_into("<I", fsi, 484, 0x61417272)  # StructSig
-    free_count = CLUSTER_COUNT - 9               # root + HELLO + two BIG + LFN + etc + ok + home + root
+    free_count = CLUSTER_COUNT - used_clusters
     struct.pack_into("<I", fsi, 488, free_count)
-    struct.pack_into("<I", fsi, 492, HOME_ROOT_CLUSTER + 1)  # NextFree hint
+    struct.pack_into("<I", fsi, 492, next_cluster)  # NextFree hint
     struct.pack_into("<I", fsi, 508, 0xAA550000)  # TrailSig
     img[SECTOR:2 * SECTOR] = fsi
 
     # --- FATs (two identical copies) ---
     fat = bytearray(FAT_SIZE * SECTOR)
-    struct.pack_into("<I", fat, 0 * 4, 0x0FFFFFF8)   # cluster 0: media
-    struct.pack_into("<I", fat, 1 * 4, 0x0FFFFFFF)   # cluster 1: EOC
-    struct.pack_into("<I", fat, 2 * 4, 0x0FFFFFFF)   # root dir: EOC
-    struct.pack_into("<I", fat, 3 * 4, 0x0FFFFFFF)   # file cluster: EOC
-    struct.pack_into("<I", fat, 4 * 4, BIG_SECOND_CLUSTER)  # BIG.TXT: 4 -> 5
-    struct.pack_into("<I", fat, 5 * 4, 0x0FFFFFFF)   # BIG.TXT second cluster: EOC
-    struct.pack_into("<I", fat, 6 * 4, 0x0FFFFFFF)   # LFN file cluster: EOC
-    struct.pack_into("<I", fat, 7 * 4, 0x0FFFFFFF)   # /etc dir: EOC
-    struct.pack_into("<I", fat, 8 * 4, 0x0FFFFFFF)   # /etc/ok.txt: EOC
-    struct.pack_into("<I", fat, 9 * 4, 0x0FFFFFFF)   # /home dir: EOC
-    struct.pack_into("<I", fat, 10 * 4, 0x0FFFFFFF)  # /home/root dir: EOC
+    fat_entries = {
+        0: 0x0FFFFFF8,   # cluster 0: media
+        1: 0x0FFFFFFF,   # cluster 1: EOC
+        2: 0x0FFFFFFF,   # root dir: EOC
+        3: 0x0FFFFFFF,   # HELLO.TXT cluster: EOC
+        4: BIG_SECOND_CLUSTER,  # BIG.TXT: 4 -> 5
+        5: 0x0FFFFFFF,   # BIG.TXT second cluster: EOC
+        6: 0x0FFFFFFF,   # LFN file cluster: EOC
+        7: 0x0FFFFFFF,   # /etc dir: EOC
+        8: 0x0FFFFFFF,   # /etc/ok.txt: EOC
+        9: 0x0FFFFFFF,   # /home dir: EOC
+        10: 0x0FFFFFFF,  # /home/root dir: EOC
+        BIN_CLUSTER: 0x0FFFFFFF,  # /bin dir: EOC
+    }
+
+    def _link_chain(chain: list[int]) -> None:
+        for cur, nxt in zip(chain, chain[1:]):
+            fat_entries[cur] = nxt
+        fat_entries[chain[-1]] = 0x0FFFFFFF
+
+    for _name, _content, chain in chains:
+        _link_chain(chain)
+    _link_chain(toolarge_chain)
+    for cluster, value in fat_entries.items():
+        struct.pack_into("<I", fat, cluster * 4, value)
     for fat_idx in range(NUM_FATS):
         off = (RESERVED_SECTORS + fat_idx * FAT_SIZE) * SECTOR
         img[off:off + len(fat)] = fat
@@ -243,6 +300,11 @@ def format_fat32() -> bytes:
     root[home_off:home_off + len(home_blob)] = home_blob
     home_short_off = home_off + len(home_blob)
     root[home_short_off:home_short_off + 32] = _dir_entry(HOME_NAME, 0x10, HOME_CLUSTER, 0)
+    bin_blob = _lfn_entries("bin", BIN_NAME)
+    bin_off = home_short_off + 32
+    root[bin_off:bin_off + len(bin_blob)] = bin_blob
+    bin_short_off = bin_off + len(bin_blob)
+    root[bin_short_off:bin_short_off + 32] = _dir_entry(BIN_NAME, 0x10, BIN_CLUSTER, 0)
     root_lba = _cluster_to_lba(ROOT_CLUSTER)
     img[root_lba * SECTOR:(root_lba + SECTORS_PER_CLUSTER) * SECTOR] = root
 
@@ -292,6 +354,27 @@ def format_fat32() -> bytes:
     # --- /etc/ok.txt data (cluster 8) ---
     ok_lba = _cluster_to_lba(ETC_OK_CLUSTER)
     img[ok_lba * SECTOR:ok_lba * SECTOR + len(ETC_OK_CONTENT)] = ETC_OK_CONTENT
+
+    # --- /bin directory (cluster 11): "." + ".." + seeded KEX fixtures + TOOLARGE.BIN ---
+    bin_dir = bytearray(cluster_bytes)
+    bin_dir[0:32] = _dir_entry(b".          ", 0x10, BIN_CLUSTER, 0)
+    bin_dir[32:64] = _dir_entry(b"..         ", 0x10, ROOT_CLUSTER, 0)
+    off = 64
+    for name, content, chain in chains:
+        short11 = _short_alias(name)
+        blob = _lfn_entries(name, short11)
+        bin_dir[off:off + len(blob)] = blob
+        off += len(blob)
+        bin_dir[off:off + 32] = _dir_entry(short11, 0x20, chain[0], len(content))
+        off += 32
+    bin_dir[off:off + 32] = _dir_entry(TOOLARGE_NAME, 0x20, toolarge_chain[0], TOOLARGE_SIZE)
+    bin_lba = _cluster_to_lba(BIN_CLUSTER)
+    img[bin_lba * SECTOR:(bin_lba + SECTORS_PER_CLUSTER) * SECTOR] = bin_dir
+
+    # --- /bin fixture data (contiguous chains assigned above) ---
+    for _name, content, chain in chains:
+        base = _cluster_to_lba(chain[0]) * SECTOR
+        img[base:base + len(content)] = content
 
     return bytes(img)
 

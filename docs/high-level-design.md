@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.36
+version: 0.37
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -89,7 +89,7 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the thread's kernel stack, a GDT ordered for SYSRET, and the `syscall`/`sysret` entry and return. The dispatcher handles `putstr`/`exit` keyed by RAX; the DPL-3 interrupt gate remains available during transition (§33). |
 | VMM / per-process address spaces | Per-process page tables and CR3 switching: `vmm_new_table`/`vmm_free_table` allocate/release a private 4-level table per ring-3 task (`PML4[0] = 0x91003` shares the supervisor-only kernel identity map and heap arena, `PML4[1]` maps only that task's own `U/S` user code/stack as 4 KiB pages), `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` take a `root` CR3 and stop hardcoding `0x90000`, and the scheduler loads the incoming task's `CR3` and `TSS.RSP0` on every switch; owns the ring-3 isolation boundary (ADR-0035). |
 | Process/thread model | The Windows NT `CreateProcess`/`CreateThread` split: a fixed 4-slot process table (address space `CR3`, image frames, working directory) and a fixed 8-slot thread table (saved-context frame, kernel stack and user context); the scheduler round-robins threads, reloads `CR3` only when the next thread belongs to a different process and writes `TSS.RSP0` per thread; the last thread's exit tears down its process (page table + image frames); `EFER.NXE` plus the NX PTE bit enforce W^X (code `U/S + R`, data/stack `U/S + R/W + NX`); owns the process/thread ownership and teardown policy (ADR-0036, §32). |
-| Static KEX loader | Validates KEX v2 load views, maps process-owned frames and builds the initial crt0 stack. The embedded hello image is built by Matum and Tatum (§33). |
+| Static KEX loader | Validates KEX v2 load views, maps process-owned frames and builds the initial crt0 stack with real `argc`/`argv`; loads the embedded `hello` image (`spawn`) or a bounded (≤ 256 KiB) FAT32 `/bin/*.kex` file read through `vfs_read_file_alloc` (`start`). Built by Matum and Tatum (§33). |
 
 ## 7. Host build (Windows-first)
 
@@ -338,10 +338,12 @@ The full decision is in [`adr/0036-ring3-batch-c-process-thread-kex-loader.md`](
 
 - `kex_validate` checks the 72-byte header, CRC-32/IEEE, static custom ABI, table bounds, load ranges, alignment, overlap, W^X and required directories. The loader accepts 4 KiB pages in the first 1 GiB of the private user subtree and at most 256 owned pages.
 - `kex_load_process` creates a private page table, copies load segments into zeroed frames, maps code RX and data RW/NX, and maps the stack NX. Read-only data is NX. The process owns these frames and releases them on failure or teardown.
-- The initial stack is 16-byte aligned and contains argc, terminated argv and envp arrays, and auxv pairs as specified in [KEX-FORMAT](kex-executable-format.md) §4.1. The current demo has empty argv and envp. TLS and random seed addresses are zero.
-- The build compiles the Matum hello program with Tatum KEX output and embeds the resulting bytes in a kernel object. `spawn hello` loads that image and seeds the primary thread at the header's entry address. The crt0 stub calls main and exits.
+- `vfs_read_file_alloc` reads a disk KEX into a temporary `kmalloc` buffer: it resolves the path through the VFS, requires a regular file with size 1..262144 bytes, walks the FAT32 cluster chain into the buffer, and reports stable status codes for not found, not a file, too large, no memory and an empty file; `cmd_start` frees the buffer on every path.
+- `kex_load_process(pid, image, size, argv_buf, argc)` copies up to 16 NUL-terminated argument strings (total strings plus pointer table within the 4096-byte stack page) into the top user stack page, aligns the pointer table to 16 bytes below them, and writes `[argc, argv[0..argc-1], 0, 0 (envp), auxv..., 0, 0]` as specified in [KEX-FORMAT](kex-executable-format.md) §4.1 with the image base, entry, page size 4096 and zero TLS/random addresses; `g_proc_initial_rsp` points at the aligned `argc` word. With zero arguments the layout matches the earlier empty-argv frame.
+- The build compiles the Matum/Tatum `hello` KEX once for the embedded `spawn hello` fixture and compiles it plus the `args` program again as disk fixtures under `/bin/hello.kex` and `/bin/args.kex` in `atalanta-root.img` (with a 262145-byte `/bin/TOOLARGE.BIN` rejection fixture). `spawn hello` loads the embedded image; `start <path> [args...]` loads a file image and seeds the primary thread. The crt0 stub calls main with the real `argc`/`argv`/`envp` and exits.
+- Hermes `start <path> [args...]` parses the path and up to 15 following arguments into a packed NUL-separated buffer, validates the image, allocates a free thread slot, a free process slot and the user stack page, loads and seeds the task, and emits `start ok id=<tid>` atomically under `cpu_cli`/`cpu_sti`. Rejections print `start: missing path`, `start: too many arguments` (more than 16 argument words including argv[0]), `start: file not found`, `start: not a file`, `start: file too large`, `start: invalid image`, `start: table full`, `start: process table full` or `start: no memory`; the child runs asynchronously and its slot is reclaimed on exit.
 - The GDT orders kernel code/data and user data/code for `syscall`/`sysret`. The kernel sets IA32_STAR, IA32_LSTAR and IA32_SFMASK, and enables EFER.SCE at boot. The scheduler updates the syscall kernel-stack pointer and TSS.RSP0 for the incoming user thread. The fast entry constructs the dispatcher frame on that stack; a returning call uses SYSRET, while exit restores a saved scheduler frame with IRET. The DPL-3 interrupt gate remains available during transition.
-- Dynamic linking, relocation, TLS, filesystem executable discovery and blocking remain outside this increment (ADR-0036).
+- Dynamic linking, relocation, TLS, PATH-style executable discovery and blocking remain outside this increment (ADR-0036, ADR-0038); `start` takes an explicit path.
 
 ## 34. User string validation
 

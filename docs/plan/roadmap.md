@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.43
+version: 0.44
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -260,15 +260,15 @@ P23 implements ADR-0036 (`Accepted`; TC-037 `Done`, TC-038 `Done`). It replaces 
 
 Exit criteria for P23: the new Batch C functional requirement (added at implementation), the design documents, [`../kex-executable-format.md`](../kex-executable-format.md) (`Accepted`), ADR-0036 (`Accepted`), the `process_thread`/`kex_load` checks and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged).
 
-## 24. Phase P24 — Disk KEX loading and Hermes `exec` (planned)
+## 24. Phase P24 — Disk KEX loading and Hermes `start` (complete)
 
-P24 upgrades the KEX v2 static loader from the embedded `hello` demo to loading real userland KEX executables from the FAT32 root disk (`/bin/...`), passing real `argc`/`argv` through the `crt0` initial stack, and running them from Hermes via `exec <path> [args...]`. Recorded by ADR-0038 (`Proposed`) and TC-040 (`Draft`); implementation starts only after the owner accepts ADR-0038 and confirms TC-040.
+P24 upgrades the KEX v2 static loader from the embedded `hello` demo to loading real userland KEX executables from the FAT32 root disk (`/bin/...`), passing real `argc`/`argv` through the `crt0` initial stack, and running them from Hermes via `start <path> [args...]`. Recorded by ADR-0038 (`Accepted`) and TC-040 (`Done`). The shell verb is `start` (not `exec`), matching ADR-0036's Windows NT `CreateProcess` model; the transition `int 0x80` gate stays in place until P25.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P24.1 | Build-time KEX seeding into `atalanta-root.img` (`/bin/hello.kex`, `/bin/args.kex`), unbounded-length VFS file read into a heap-allocated KEX buffer, `exec <path> [args...]` shell command populating `argc`/`argv` on the initial user stack, and retirement of the transition `int 0x80` gate (TC-040 / ADR-0038) | L2 | `exec /bin/hello.kex` prints `hello from ring 3` through `syscall`/`sysret` and exits; `exec /bin/args.kex foo bar` prints its arguments from the `crt0` stack; missing files, corrupt KEX headers and W+X segments are rejected with stable `exec: ...` messages (`kex_disk_exec` check); existing 38 boot checks and `--check-golden` pass |
+| P24.1 | Build-time KEX seeding into `atalanta-root.img` (`/bin/hello.kex`, `/bin/args.kex`), bounded (≤ 256 KiB) VFS file read into a heap-allocated KEX buffer, `start <path> [args...]` shell command populating `argc`/`argv` on the initial user stack (TC-040 / ADR-0038) | L2 | `start /bin/hello.kex` prints `hello from ring 3` through `syscall`/`sysret` and exits; `start /bin/args.kex alpha beta` prints its arguments from the `crt0` stack; missing paths, non-files, oversized files, more than 16 arguments, corrupt KEX headers and W+X segments are rejected with stable `start: ...` messages (`kex_disk_exec` check); existing boot checks and `--check-golden` pass |
 
-Exit criteria for P24: the new P24 functional requirement (added at implementation), the design documents, ADR-0038 (`Accepted`), TC-040 (`Done`), the `kex_disk_exec` check and the documentation are updated in the same batch; both golden hashes are regenerated because the kernel and the FAT32 root fixtures change.
+Exit criteria for P24: the new P24 functional requirement (added at implementation), the design documents, ADR-0038 (`Accepted`), TC-040 (`Done`), the `kex_disk_exec` check and the documentation are updated in the same batch; both golden hashes are regenerated because the kernel and the FAT32 root fixtures change. All are met.
 
 ## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (planned)
 

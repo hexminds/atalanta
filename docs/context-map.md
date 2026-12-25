@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 18 KB / 69 lines
+### `docs/development-status.md` — 15 KB / 70 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: user pointer validation complete (ADR-0037 `Accepted` / TC-039 `Done`); P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.9 |
-| `## Status highlights` | 22 | 5.1 |
+| `## Current phase: P24 complete — disk KEX loading and Hermes `start` (ADR-0038 `Accepted` / TC-040 `Done`); P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 4.2 |
+| `## Status highlights` | 22 | 3.8 |
 | `## Next steps (recommended order)` | 31 | 0.5 |
-| `## Open items and known issues` | 37 | 3.8 |
-| `## Key numbers (measured 2026-12-25)` | 52 | 0.7 |
-| `## Document map and maintenance` | 64 | 0.3 |
+| `## Open items and known issues` | 37 | 4.3 |
+| `## Key numbers (measured 2026-12-25)` | 53 | 0.6 |
+| `## Document map and maintenance` | 65 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,16 +67,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 26 KB / 79 lines
+### `docs/requirements.md` — 28 KB / 80 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 24.1 |
-| `## 2. Non-functional requirements` | 55 | 1.2 |
-| `## 3. Users` | 65 | 0.3 |
-| `## 4. Rules` | 73 | 0.4 |
+| `## 1. Functional requirements` | 16 | 25.5 |
+| `## 2. Non-functional requirements` | 56 | 1.2 |
+| `## 3. Users` | 66 | 0.3 |
+| `## 4. Rules` | 74 | 0.4 |
 
-### `docs/high-level-design.md` — 49 KB / 351 lines
+### `docs/high-level-design.md` — 50 KB / 353 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Kernel contract (INV-07)` | 41 | 1.3 |
 | `## 4. Console driver` | 52 | 0.3 |
 | `## 5. Build pipeline` | 60 | 1.1 |
-| `## 6. Module duties` | 76 | 3.3 |
+| `## 6. Module duties` | 76 | 3.4 |
 | `## 7. Host build (Windows-first)` | 94 | 0.3 |
 | `## 8. Decided by ADR-0002` | 98 | 0.5 |
 | `## 9. Decided by ADR-0006` | 106 | 0.7 |
@@ -112,21 +112,21 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 30. Decided by ADR-0034` | 305 | 1.4 |
 | `## 31. Decided by ADR-0035` | 316 | 2.1 |
 | `## 32. Decided by ADR-0036` | 327 | 2.0 |
-| `## 33. Static KEX loading and syscall entry` | 337 | 1.6 |
-| `## 34. User string validation` | 346 | 0.6 |
+| `## 33. Static KEX loading and syscall entry` | 337 | 3.2 |
+| `## 34. User string validation` | 348 | 0.6 |
 
-### `docs/testing.md` — 17 KB / 96 lines
+### `docs/testing.md` — 18 KB / 97 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 13.5 |
-| `## 4. External dependencies` | 74 | 0.3 |
-| `## 5. Golden policy` | 78 | 0.4 |
-| `## 6. Test data` | 82 | 0.1 |
-| `## 7. Forbidden practices` | 86 | 0.2 |
-| `## 8. Reporting` | 93 | 0.2 |
+| `## 3. Tests` | 47 | 14.4 |
+| `## 4. External dependencies` | 75 | 0.3 |
+| `## 5. Golden policy` | 79 | 0.4 |
+| `## 6. Test data` | 83 | 0.1 |
+| `## 7. Forbidden practices` | 87 | 0.2 |
+| `## 8. Reporting` | 94 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -149,11 +149,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 45 | 0.2 |
 | `## 5. Known gaps` | 49 | 0.6 |
 
-### `docs/traceability.md` — 17 KB / 60 lines
+### `docs/traceability.md` — 18 KB / 61 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 57 | 6.4 |
+| `## Gaps` | 58 | 6.7 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 
@@ -206,7 +206,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 21. Phase P21 — Ring-3 user-mode privilege infrastructure (done)` | 230 | 1.1 |
 | `## 22. Phase P22 — Ring-3 per-process address spaces (done)` | 240 | 1.3 |
 | `## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (complete)` | 250 | 3.2 |
-| `## 24. Phase P24 — Disk KEX loading and Hermes `exec` (planned)` | 263 | 1.5 |
+| `## 24. Phase P24 — Disk KEX loading and Hermes `start` (complete)` | 263 | 1.6 |
 | `## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (planned)` | 273 | 1.1 |
 | `## 26. Engineering health slot — Kernel modularization and legacy cleanup (planned, between P24 and P25)` | 283 | 0.9 |
 | `## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)` | 291 | 0.7 |

@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.50
+version: 0.51
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -653,3 +653,15 @@ The security document still states that the kernel has no privilege boundary, in
 The owner accepted ADR-0037 and confirmed TC-039. The kernel checks user permissions at every paging level and copies at most 4096 bytes before output. Invalid addresses return -14 and missing terminators return -36 without output. FR-33 and the security boundary description are synchronized.
 
 The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Golden run passed 39 checks, and Debug and Release each passed 6 CTest cases. The floppy Golden was regenerated. See SESSION-20261225-06.
+
+## 2026-12-25 — P24: Disk KEX loading and Hermes `start` (ADR-0038 / TC-040)
+
+**Scope**: implement ADR-0038 / TC-040 — seed static KEX v2 executables into `atalanta-root.img`, load them through a bounded heap-backed VFS read, populate real `argc`/`argv` on the `crt0` initial stack, and expose the Windows-style asynchronous `start <path> [args...]` command in Hermes while keeping `int 0x80`.
+
+- `tools/fat32_format.py`: added a deterministic `/bin` directory (cluster 11) seeded with `/bin/hello.kex`, `/bin/args.kex` and the 262145-byte rejection fixture `/bin/TOOLARGE.BIN`; the formatter now accepts ordered `(name, payload)` pairs and assigns cluster chains from cluster 12 with matching FAT entries, FSInfo counts and root entry.
+- `tools/build_os.py`: compiles `hello` and a new `args` Matum program to static KEX v2 (`compile_user_kex`) and seeds them into the root image; added Boot 22 `kex_disk_exec` asserting `start /bin/hello.kex`, `start /bin/args.kex alpha beta` (`argc=3 argv: /bin/args.kex alpha beta`), the `start: missing path`/`file not found`/`not a file`/`file too large`/`invalid image`/`too many arguments` rejection paths, and `ps` reclamation; updated the Boot 11 `ls / | wc` expectation from `5 5 44` to `6 6 48` because `/bin` is now in the root.
+- `kernel/kernel.mtm`: added `vfs_read_file_alloc` (regular file 1..262144 bytes, `kmalloc` buffer, cluster-chain read, stable status), extended `kex_load_process` with NUL-terminated argument strings and a 16-byte-aligned `[argc, argv..., 0, 0, auxv..., 0, 0]` initial stack on the top user stack page, and added `cmd_start` plus the `start` command name (packed `g_start_args[128]`, up to 16 argument words, `start ok id=<tid>` emitted atomically under `cpu_cli`/`cpu_sti`).
+- `tools/golden-images.sha256`: updated both hashes (`d6b6d2a8…` floppy, `3bc53712…` root). Deviation: `tools/build_os.py` has no `--update-golden` flag; the measured hashes were written to the manifest and verified with `--check-golden`.
+- Synced `docs/adr/0038-disk-kex-loading-and-hermes-exec.md` (renamed from `exec` to `start`, `Accepted`), `docs/adr/README.md`, `docs/plan/roadmap.md` (§24 aligned to ADR-0038 and marked complete), `docs/requirements.md` (FR-34), `docs/traceability.md`, `docs/high-level-design.md` §33, `docs/testing.md`, `docs/development-status.md`, `TC-040` (`Done`) and this log.
+
+**Verification**: TDD red phase — with the new `kex_disk_exec` check and pre-change kernel, `python tools/build_os.py` reported `38 passed, 1 failed` (`[FAIL] kex_disk_exec`; `Unknown command: start ...`). Green phase — `python tools/build_os.py --check-golden` reported `40 passed, 0 failed` (default `39 passed, 0 failed`: 1 build + 1 `persist_disk` + 37 boot), including `kex_disk_exec` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: repeated builds reproduce `d6b6d2a8afec99d08d95d51a798c2477bf26ab13cfa7e3a3700f5f3ce8b88d00` (floppy) and `3bc5371202cefe1833af0813301e3a3c995db698b7340b7966a4e9a9991e0b5b` (root). Document gates re-run green.

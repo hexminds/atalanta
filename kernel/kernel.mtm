@@ -130,6 +130,12 @@ let g_cwd_cluster: u32 = 0;
 // Path resolution status (ADR-0016): 0 ok, 1 missing component, 2 component
 // not a directory, 3 no final component (bare "/" or trailing slashes only).
 let g_path_status: i32 = 0;
+// Bounded VFS regular-file read status (ADR-0038): 0 ok, 1 not found,
+// 2 not a file, 3 over the 256 KiB cap, 4 no memory, 5 empty/invalid image.
+let g_vfs_read_status: i32 = 0;
+// Packed NUL-separated argv buffer for `start` (ADR-0038): up to 16 arguments
+// including argv[0], bounded by the 120-byte command buffer and g_cmd_len.
+let g_start_args: u8[128];
 
 // ---- Shell variables and working-directory path (ADR-0022 / FR-23) ----
 // g_cwd_path mirrors g_cwd_cluster as a "/"-prefixed string; `cd` is the only
@@ -1390,7 +1396,9 @@ unsafe function kex_map_owned(pid: i32, va: u64, flags: u64): u64 {
 
 // Create an address space from a validated static image. All mapped frames
 // belong to the process and are released together on failure or teardown.
-unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64): i32 {
+// `argv_buf` holds `argc` packed NUL-terminated argument strings; argc == 0
+// keeps the original layout with table start top - 128 (ADR-0038).
+unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64, argv_buf: pointer(u8), argc: i32): i32 {
     if (pid < 1 || pid >= 4 || g_proc_used[pid] != 0) { return 0; }
     if (kex_validate(image, size) != 0) { return 0; }
     let root: u64 = vmm_new_table();
@@ -1445,17 +1453,66 @@ unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64): i32 {
         if (i == cast(u64, 0)) { stack_page = page; }
         i = i + cast(u64, 1);
     }
-    // argc=0, empty argv/envp, then auxv pairs and the terminating pair.
-    let words: pointer(u64) = cast(pointer(u64), stack_page + cast(u64, 4096 - 128));
-    dereference(words + 3) = cast(u64, 1);
-    dereference(words + 4) = kex_read(image, cast(u64, 56), 8);
-    dereference(words + 5) = cast(u64, 2);
-    dereference(words + 6) = kex_read(image, cast(u64, 16), 8);
-    dereference(words + 7) = cast(u64, 3);
-    dereference(words + 8) = cast(u64, 4096);
-    dereference(words + 9) = cast(u64, 4);
-    dereference(words + 11) = cast(u64, 5);
-    g_proc_initial_rsp[pid] = top - cast(u64, 128);
+    // Initial crt0 stack (ADR-0036 §2.6, ADR-0038 §2.3): argument strings end
+    // at `top`, then the 16-byte-aligned word table starts with argc.
+    if (argc < 0 || argc > 16) { proc_teardown(pid); return 0; }
+    let sbytes: u64 = cast(u64, 0);
+    let si: i32 = 0;
+    while (si < argc) {
+        if (argv_buf == null) { proc_teardown(pid); return 0; }
+        let sl: u64 = cast(u64, 0);
+        while (dereference(argv_buf + cast(i64, sbytes + sl)) != cast(u8, 0)) {
+            sl = sl + 1;
+            if (sbytes + sl > cast(u64, 255)) { proc_teardown(pid); return 0; }
+        }
+        sbytes = sbytes + sl + cast(u64, 1);
+        si = si + 1;
+    }
+    let table_bytes: u64 = cast(u64, 15 + argc) * cast(u64, 8);
+    if (sbytes + table_bytes > cast(u64, 4096)) { proc_teardown(pid); return 0; }
+    let page_base: u64 = top - cast(u64, 4096);
+    let str_base: u64 = top - sbytes;
+    let addrs: u64[16];
+    let src_off: u64 = cast(u64, 0);
+    si = 0;
+    while (si < argc) {
+        addrs[si] = str_base + src_off;
+        let sl2: u64 = cast(u64, 0);
+        while (1) {
+            let b: u8 = dereference(argv_buf + cast(i64, src_off + sl2));
+            dereference(cast(pointer(u8), stack_page) + cast(i64, (str_base - page_base) + src_off + sl2)) = b;
+            if (b == cast(u8, 0)) { break; }
+            sl2 = sl2 + 1;
+        }
+        src_off = src_off + sl2 + cast(u64, 1);
+        si = si + 1;
+    }
+    let rsp: u64 = (str_base - table_bytes) & ~cast(u64, 15);
+    let base_off: u64 = rsp - page_base;
+    let words: pointer(u64) = cast(pointer(u64), stack_page + base_off);
+    dereference(words) = cast(u64, argc);
+    si = 0;
+    while (si < argc) {
+        dereference(words + 1 + si) = addrs[si];
+        si = si + 1;
+    }
+    // argv terminator, empty envp terminator, then the auxv pairs.
+    let aux: i32 = 3 + argc;
+    dereference(words + 1 + argc) = cast(u64, 0);
+    dereference(words + 2 + argc) = cast(u64, 0);
+    dereference(words + aux + 0) = cast(u64, 1);
+    dereference(words + aux + 1) = kex_read(image, cast(u64, 56), 8);
+    dereference(words + aux + 2) = cast(u64, 2);
+    dereference(words + aux + 3) = kex_read(image, cast(u64, 16), 8);
+    dereference(words + aux + 4) = cast(u64, 3);
+    dereference(words + aux + 5) = cast(u64, 4096);
+    dereference(words + aux + 6) = cast(u64, 4);
+    dereference(words + aux + 7) = cast(u64, 0);
+    dereference(words + aux + 8) = cast(u64, 5);
+    dereference(words + aux + 9) = cast(u64, 0);
+    dereference(words + aux + 10) = cast(u64, 0);
+    dereference(words + aux + 11) = cast(u64, 0);
+    g_proc_initial_rsp[pid] = rsp;
     g_proc_used[pid] = 1;
     return 1;
 }
@@ -1512,7 +1569,7 @@ unsafe function kex_validation_self_test(): void {
     let pid: i32 = 1;
     while (pid < 4 && g_proc_used[pid] != 0) { pid = pid + 1; }
     if (pid >= 4) { ok = 0; }
-    elseif (kex_load_process(pid, image, cast(u64, 196)) == 0) { ok = 0; }
+    elseif (kex_load_process(pid, image, cast(u64, 196), cast(pointer(u8), 0), 0) == 0) { ok = 0; }
     else {
         let root: u64 = g_proc_cr3[pid];
         let code_pte: u64 = vmm_lookup_pte(root, cast(u64, 0x8000000000));
@@ -1531,7 +1588,7 @@ unsafe function kex_validation_self_test(): void {
     // Check the actual toolchain image as well as the synthetic rejection cases.
     if (pid < 4) {
         let linked: pointer(u8) = kex_hello_data();
-        if (kex_load_process(pid, linked, kex_hello_size()) == 0) { ok = 0; }
+        if (kex_load_process(pid, linked, kex_hello_size(), cast(pointer(u8), 0), 0) == 0) { ok = 0; }
         else {
             let root: u64 = g_proc_cr3[pid];
             let table: u64 = kex_read(linked, cast(u64, 24), 8);
@@ -3861,6 +3918,55 @@ unsafe function vfs_split_path(path: pointer(u8), n: i32, out11: pointer(u8)): u
     return parent;
 }
 
+// Bounded heap-backed regular-file read (ADR-0038 §2.2). Resolves `path`
+// relative to the cwd, rejects missing paths, directories, empty files and
+// files over 256 KiB (262144 bytes), copies the FAT32 cluster chain into a
+// kmalloc buffer and returns it with *out_size. g_vfs_read_status carries the
+// stable failure class (0 ok, 1 not found, 2 not a file, 3 too large,
+// 4 no memory, 5 empty/invalid image).
+unsafe function vfs_read_file_alloc(path: pointer(u8), n: i32, out_size: pointer(u64)): pointer(u8) {
+    g_vfs_read_status = 0;
+    let parent: u32 = vfs_split_path(path, n, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_path_status != 0) {
+        if (g_path_status == 3) { g_vfs_read_status = 2; }
+        else { g_vfs_read_status = 1; }
+        return null;
+    }
+    let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_fat32_found == 0) { g_vfs_read_status = 1; return null; }
+    if ((cast(i32, g_fat32_found_attr) & 0x10) != 0) { g_vfs_read_status = 2; return null; }
+    let size: u64 = cast(u64, g_fat32_file_size);
+    if (size == cast(u64, 0)) { g_vfs_read_status = 5; return null; }
+    if (size > cast(u64, 262144)) { g_vfs_read_status = 3; return null; }
+    let buf: pointer(u8) = kmalloc(size);
+    if (buf == null) { g_vfs_read_status = 4; return null; }
+    let pos: u64 = cast(u64, 0);
+    while (pos < size) {
+        if (clu < cast(u32, 2) || clu >= cast(u32, 0x0FFFFFF8)) {
+            kfree(buf);
+            panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
+            return null;
+        }
+        let lba: u32 = fat32_cluster_lba(clu);
+        let sec: u32 = cast(u32, 0);
+        while (sec < g_fat32_sectors_per_cluster && pos < size) {
+            ata_read_sector(lba + sec, cast(pointer(u8), address(g_ata_buf[0])));
+            let chunk: u64 = size - pos;
+            if (chunk > cast(u64, 512)) { chunk = cast(u64, 512); }
+            let k: u64 = cast(u64, 0);
+            while (k < chunk) {
+                dereference(buf + cast(i64, pos + k)) = dereference(cast(pointer(u8), address(g_ata_buf[0])) + cast(i64, k));
+                k = k + 1;
+            }
+            pos = pos + chunk;
+            sec = sec + 1;
+        }
+        if (pos < size) { clu = fat32_next_cluster(clu); }
+    }
+    dereference(out_size) = size;
+    return buf;
+}
+
 // Create a directory (ADR-0016). Returns 0 created, 1 already exists,
 // 4 no space. Allocates a single cluster, seeds it with "." and "..", then
 // links a directory entry into `parent`.
@@ -5104,7 +5210,7 @@ unsafe function cmd_spawn(): void {
             return;
         }
         let image: pointer(u8) = kex_hello_data();
-        if (kex_load_process(pid, image, kex_hello_size()) == 0) {
+        if (kex_load_process(pid, image, kex_hello_size(), cast(pointer(u8), 0), 0) == 0) {
             pmm_free_page(page);
             g_thread_stack[tid] = cast(u64, 0);
             kputs("spawn: bad image or no memory\n");
@@ -5154,6 +5260,118 @@ unsafe function cmd_spawn(): void {
     // cpu_cli/cpu_sti idiom already used by task_worker.
     cpu_cli();
     kputs("spawn ok id=");
+    kput_u64(cast(u64, tid));
+    kputs("\n");
+    cpu_sti();
+}
+
+// Hermes `start <path> [args...]` (ADR-0038 §2.4): a Windows-style
+// asynchronous process creation, not a POSIX execve. Reads a bounded KEX
+// image from FAT32, creates a new process (slots 1..3) plus primary thread
+// (slots 1..7), fills the crt0 initial stack with argc/argv, and returns the
+// thread id. Every failure frees the heap image and reports a stable message.
+unsafe function cmd_start(): void {
+    let i: i32 = 5; // skip "start"
+    while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
+    if (i >= g_cmd_len) {
+        kputs("start: missing path\n");
+        return;
+    }
+    let path_start: i32 = i;
+    let path_len: i32 = 0;
+    let argc: i32 = 0;
+    let buf_pos: i32 = 0;
+    // Pack whitespace-delimited tokens into NUL-separated argument strings;
+    // argv[0] is the path token itself.
+    while (i < g_cmd_len) {
+        while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
+        if (i >= g_cmd_len) { break; }
+        let tstart: i32 = i;
+        while (i < g_cmd_len && g_cmd[i] != cast(u8, 32)) { i = i + 1; }
+        let tlen: i32 = i - tstart;
+        if (argc == 0) { path_len = tlen; }
+        if (argc >= 16) {
+            kputs("start: too many arguments\n");
+            return;
+        }
+        let k: i32 = 0;
+        while (k < tlen) {
+            g_start_args[buf_pos] = g_cmd[tstart + k];
+            buf_pos = buf_pos + 1;
+            k = k + 1;
+        }
+        g_start_args[buf_pos] = cast(u8, 0);
+        buf_pos = buf_pos + 1;
+        argc = argc + 1;
+    }
+    let path_ptr: pointer(u8) = cast(pointer(u8), address(g_start_args[0]));
+    let size: u64 = cast(u64, 0);
+    let image: pointer(u8) = vfs_read_file_alloc(path_ptr, path_len, address(size));
+    if (image == null) {
+        if (g_vfs_read_status == 1) { kputs("start: file not found\n"); }
+        elseif (g_vfs_read_status == 2) { kputs("start: not a file\n"); }
+        elseif (g_vfs_read_status == 3) { kputs("start: file too large\n"); }
+        elseif (g_vfs_read_status == 4) { kputs("start: no memory\n"); }
+        else { kputs("start: invalid image\n"); }
+        return;
+    }
+    if (kex_validate(image, size) != 0) {
+        kfree(image);
+        kputs("start: invalid image\n");
+        return;
+    }
+    let tid: i32 = 1;
+    while (tid < 8 && g_thread_used[tid] != 0) { tid = tid + 1; }
+    if (tid >= 8) {
+        kfree(image);
+        kputs("start: table full\n");
+        return;
+    }
+    let pid: i32 = 1;
+    while (pid < 4 && g_proc_used[pid] != 0) { pid = pid + 1; }
+    if (pid >= 4) {
+        kfree(image);
+        kputs("start: process table full\n");
+        return;
+    }
+    let page: u64 = pmm_alloc_page();
+    if (page == cast(u64, 0)) {
+        kfree(image);
+        kputs("start: no memory\n");
+        return;
+    }
+    g_thread_stack[tid] = page;
+    if (kex_load_process(pid, image, size, path_ptr, argc) == 0) {
+        pmm_free_page(page);
+        g_thread_stack[tid] = cast(u64, 0);
+        kfree(image);
+        kputs("start: no memory\n");
+        return;
+    }
+    let entry: u64 = kex_read(image, cast(u64, 16), 8);
+    g_proc_cwd[pid] = g_cwd_cluster;
+    let ustack: u64 = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
+    g_thread_ustack[tid] = ustack;
+    g_thread_proc[tid] = pid;
+    let n: i32 = 0;
+    while (n < 15 && n < path_len) {
+        g_thread_name[tid * 16 + n] = g_cmd[path_start + n];
+        g_proc_name[pid * 16 + n] = g_cmd[path_start + n];
+        n = n + 1;
+    }
+    g_thread_name[tid * 16 + n] = cast(u8, 0);
+    g_proc_name[pid * 16 + n] = cast(u8, 0);
+    kfree(image);
+    thread_seed_user(tid, entry, g_proc_initial_rsp[pid]);
+    // TSS.RSP0 is per thread (ADR-0036 §2.1): ring-3 -> ring-0 transitions
+    // land on this thread's kernel stack.
+    let rsp0: pointer(u64) = cast(pointer(u64),
+        cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
+    dereference(rsp0) = g_thread_stack[tid] + cast(u64, 4096);
+    syscall_set_stack(g_thread_stack[tid] + cast(u64, 4096));
+    g_thread_used[tid] = 1;
+    cpu_cli();
+    kputs("start ok id=");
     kput_u64(cast(u64, tid));
     kputs("\n");
     cpu_sti();
@@ -5231,7 +5449,7 @@ unsafe function cmd_kill(): void {
 // source for both `help` output and command-name Tab completion; the
 // dispatch authority remains shell_exec_body.
 unsafe function shell_command_names(): pointer(u8) {
-    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat putstrtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat putstrtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn start ps kill exit";
 }
 
 // Collect built-in command names whose names start with `prefix` into the
@@ -5373,6 +5591,14 @@ unsafe function shell_exec_body(): void {
     }
     if (cmd_starts_with("spawn ")) {
         cmd_spawn();
+        return;
+    }
+    if (cmd_eq("start")) {
+        kputs("start: missing path\n");
+        return;
+    }
+    if (cmd_starts_with("start ")) {
+        cmd_start();
         return;
     }
     if (cmd_eq("ps")) {
