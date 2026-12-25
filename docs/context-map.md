@@ -47,9 +47,9 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 `Accepted` / TC-043 `Done`); P25 complete — blocking scheduler, exit status, handle I/O syscalls and user runtime (ADR-0039 `Accepted` / TC-042 `Done`); P24 and E1 complete (ADR-0038 / TC-040, TC-041); P22/P23 complete (ADR-0035/0036 / TC-036/TC-038); P21 ring-3 user mode (ADR-0034 `Accepted` / TC-035 `Done`); P20 heap (ADR-0033 `Accepted` / TC-033 `Done`)` | 16 | 2.1 |
+| `## Current phase: VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 `Accepted` / TC-043 `Done`); P25 complete — blocking scheduler, exit status, handle I/O syscalls and user runtime (ADR-0039 `Accepted` / TC-042 `Done`); P24 and E1 complete (ADR-0038 / TC-040, TC-041); P22/P23 complete (ADR-0035/0036 / TC-036/TC-038); P21 ring-3 user mode (ADR-0034 `Accepted` / TC-035 `Done`); P20 heap (ADR-0033 `Accepted` / TC-033 `Done`); P26 capability rights drafted (ADR-0041 `Proposed` / TC-044 `Draft`)` | 16 | 2.3 |
 | `## Status highlights` | 22 | 3.8 |
-| `## Next steps (recommended order)` | 32 | 0.4 |
+| `## Next steps (recommended order)` | 32 | 0.5 |
 | `## Open items and known issues` | 37 | 3.9 |
 | `## Key numbers (measured 2026-12-25)` | 53 | 0.6 |
 | `## Document map and maintenance` | 65 | 0.3 |
@@ -210,7 +210,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 24. Phase P24 — Disk KEX loading and Hermes `start` (complete)` | 263 | 1.6 |
 | `## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (complete)` | 273 | 1.6 |
 | `## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)` | 283 | 1.5 |
-| `## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)` | 291 | 0.7 |
+| `## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)` | 291 | 0.9 |
 | `## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)` | 299 | 0.8 |
 | `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 307 | 0.4 |
 | `## 30. Sequencing rules` | 311 | 0.5 |

@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.47
+version: 0.48
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -290,11 +290,11 @@ Exit criteria for P25: FR-35, ADR-0039 (`Accepted`), TC-042 (`Done`), the `kex_f
 
 ## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)
 
-P26 turns the P25 handle table into a capability-carrying table with explicit `READ`/`WRITE`/`EXEC` rights masks, default-deny process creation (explicit handle inheritance only) and KEX v2 `KEX_DIR_CAPABILITY` parsing so user processes cannot exercise undeclared authority.
+P26 turns the P25 handle table into a capability-carrying table with explicit `READ`/`WRITE`/`EXEC` rights masks, default-deny process creation (explicit handle inheritance only) and KEX v2 `KEX_DIR_CAPABILITY` parsing so user processes cannot exercise undeclared authority. The decision is drafted in ADR-0041 (`Proposed`) and the implementation is planned in TC-044 (`Draft`); the class set, the trust root, the grant profiles and the manifest encoding are fixed there.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P26.1 | Per-process capability rights masks, explicit handle transfer at process creation and `KEX_DIR_CAPABILITY` enforcement (ADR TBD / TC TBD) | L2 | A restricted KEX attempting an unauthorized write or undeclared syscall is refused by the kernel with a documented error code and no side effects |
+| P26.1 | Per-process capability rights masks, default-deny handle installation and `KEX_DIR_CAPABILITY` enforcement (ADR-0041 `Proposed` / TC-044 `Draft`) | L2 | A restricted KEX attempting an unauthorized write or undeclared syscall is refused by the kernel with a documented error code and no side effects |
 
 ## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)
 

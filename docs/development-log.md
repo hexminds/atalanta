@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.55
+version: 0.56
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -729,3 +729,14 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - No kernel, tool, test or generated image code was changed; implementation stays blocked on owner acceptance of ADR-0039 and confirmation of the P25 task card.
 
 **Verification**: `python tests/check_docs.py --selftest` = OK (73 docs, 72 unique ids, 472 links, 1,494 id refs, 39 requirements traced, 39 ADRs, 18 indexed); `python tests/gen_test_docs.py --check` = OK (6 registered cases); `python tests/doc_version.py --check` = OK (3 changed docs bumped); `python tools/gen_ai_index.py --check` and `python tools/gen_context_map.py --check` = OK; `python tools/check_context_budget.py` = OK; `--boot` startup ~9,069 tokens / 20,000 cap; `git diff --check` clean. Drafting feasibility probe (temporary, cleaned): Matum object-mode compile + `tatum -f win64` runtime object + `tatum-link --target=kex --image-base=0x8000000000 -e _start` produced a 4,360-byte KEX v2 with flags `0x32` accepted by the kernel's static loader contract.
+
+## 2026-12-25 — P26 ADR drafted: capability rights masks and default-deny handle inheritance (ADR-0041, Proposed)
+
+**Scope**: draft ADR-0041 (`Proposed`) and TC-044 (`Draft`) for roadmap phase P26 before implementation: a per-process capability mask, default-deny handle installation, KEX v2 `KEX_DIR_CAPABILITY` enforcement and a trust root that issues grants.
+
+- New `docs/adr/0041-capability-rights-and-default-deny-handle-inheritance.md` (`Proposed`): four capability classes (`CAP_FS_READ` `0x1`, `CAP_FS_WRITE` `0x2`, `CAP_CONSOLE` `0x4`, `CAP_SPAWN` `0x8`), the per-process effective mask `g_proc_caps[pid]`, issuance as `profile_mask AND manifest.requested_caps` (a manifest is a restriction, never a grant), the trust root (the Hermes shell process) and three grant profiles (`default` `0x5`, `console` `0x4`, `none` `0x0`), default-deny handle installation (console trio only under `CAP_CONSOLE`, no file-handle inheritance), the syscall-to-class mapping table, the single new error code `-1` (EPERM) that leaves the ADR-0039 error table untouched, manifest parsing and `max_memory_bytes` enforcement, the build-time manifest injector, the `getcaps` syscall (10) and the `caps` shell command, `start [--caps=<profile>] [-w] <path>`, non-goals, consequences, alternatives and review triggers.
+- New `.ai/task-cards/TC-044-p26-capability-rights-and-default-deny-handles.md` (`Draft`): the five-element design proposal, the file whitelist, the forbidden scope, the test plan (the `kex_caps` boot smoke case with the red/green commands), the acceptance checklist and the document-sync list.
+- Registered ADR-0041 in `docs/adr/README.md` (0.56 -> 0.57), updated `docs/plan/roadmap.md` §27 to ADR-0041 `Proposed` / TC-044 `Draft` (0.47 -> 0.48), synced `docs/development-status.md` (0.58 -> 0.59: phase line, planned line, next steps, document counts, key numbers) and this log (0.55 -> 0.56), and regenerated `docs/context-map.md` and the `.ai` indexes.
+- No kernel, tool, test or generated image code was changed; implementation stays blocked on owner acceptance of ADR-0041 and confirmation of TC-044.
+
+**Verification**: `python tools/build_os.py --build-only` = 2 passed, 0 failed with the measured hashes `c8806ef16d9d7434533cfb1fb28f601f2de8d10ad60f52816dcd2cccc2b8de85` (floppy) and `663cecd2b823cdd54256a56b0a53307963435f379c6200d112a360d529e1149f` (root), equal to the committed Golden manifest; `python tests/check_docs.py --selftest` = OK; `python tests/doc_version.py --check` = OK; `python tests/gen_test_docs.py --check` = OK; `python tools/gen_ai_index.py --check` and `python tools/gen_context_map.py --check` = OK; `python tools/check_context_budget.py --boot` = ~7,460 tokens / 20,000 cap. Feasibility probe (temporary, outside the repository): a `matumc`-produced static KEX v2 (flags `0x32`) has an empty directory table at offset 120 and free bytes up to 4096, a `tatum-link`-produced one has its directory table at offset 168, and `zlib.crc32` over the first 72 header bytes with bytes 68..71 cleared reproduces the stored `header_crc32` of both — so a manifest can be appended at build time without a Matum or Tatum change.
