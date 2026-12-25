@@ -141,3 +141,32 @@ TC-039 replaced the unchecked read with a bounded copy after page-permission val
 - **Fix**: in `cmd_start`, call `cpu_cli()` before setting `g_thread_state[tid] = 1` and remove the premature `cpu_sti()` before `kernel_wait_proc(pid)`, so the transition from child activation to thread 0 being `BLOCKED` happens atomically with respect to interrupts; interrupts are re-enabled inside `kernel_wait_proc`'s `sti; hlt; cli` loop (and `kernel_wait_proc` still ends with `cpu_sti()`, matching the existing `wait ok` atomic print that follows).
 - **Verification**: `python tools/build_os.py --check-golden` passed `45 passed, 0 failed` on the final code (including `kex_caps` with four `start -w` runs and `kex_file_io`/`kex_syscall_errors`).
 - **Lesson**: once a new thread is made runnable, interrupts must stay masked continuously until the waiting thread has entered its `BLOCKED` state and registered its wake token; `sti` + immediate `cli` pairs are not atomic when a preemptible wakeup depends on the `BLOCKED` state.
+## BUG-013
+
+- **Recorded**: 2026-12-26 (TC-046 bring-up)
+- **Symptom**: newly generated `/bin/wc.kex`, `/bin/head.kex` and `/bin/tail.kex` were rejected by `kex_validate` with `start: invalid image`; the TC-046 red phase therefore failed before any forwarder ran.
+- **Trigger**: a LOAD segment with `file == 0` (pure BSS) whose `off` cursor lies at or past EOF, or a zero-sized file with a non-zero offset.
+- **Root cause**: validation applied file-bounds checks to zero-size segments and treated `file == 0` as an unmapped/invalid pointer, so a BSS segment with no file bytes but a cursor past EOF was rejected.
+- **Fix**: exempt `file == 0` from `off > size` / `file > size - off`; require `file > mem || mem == 0` to reject only an oversized file size or a zero-memory segment; keep the normal `off > size` and `file > size - off` checks for nonzero file sizes.
+- **Verification**: TC-046 green `passed=1, failed=0`; full `--check-golden` `47 passed, 0 failed`.
+- **Lesson**: distinguish a present zero-size BSS segment from an absent segment; a zero file size is valid when memory size is nonzero, and its offset is only a cursor.
+
+## BUG-014
+
+- **Recorded**: 2026-12-26 (TC-046 bring-up)
+- **Symptom**: `wc`/`head`/`tail` forwarders could build an argv larger than the 256-byte `g_start_args` span for long utility arguments, causing truncation or an out-of-bounds write.
+- **Trigger**: a shell command whose utility argument tail exceeds the remaining capacity of `g_start_args`.
+- **Root cause**: the forwarder copied the entire `g_cmd` tail into `g_start_args` without checking the remaining capacity against image length and argc overhead.
+- **Fix**: check `buf_pos + tlen + 1 > 256`, reject with `utility: too many arguments`, cap `argc` at 16, and retain the entire tail as one `argv[1]` only when it fits.
+- **Verification**: TC-046 green `passed=1, failed=0`; full `--check-golden` `47 passed, 0 failed`.
+- **Lesson**: every helper that serializes a variable-length argv into a fixed 256-byte buffer must check remaining capacity before copying.
+
+## BUG-015
+
+- **Recorded**: 2026-12-26 (TC-046 bring-up)
+- **Symptom**: `python tools/build_os.py --help` (and `-h`) did not print usage; it fell through to the full build/boot suite and appeared hung.
+- **Trigger**: invoking the build entry with only `--help` or `-h`.
+- **Root cause**: argument parsing had no help branch and no early return before dispatching long-running work.
+- **Fix**: detect `-h`/`--help` before other flags, print usage, and return 0; enable line-buffered stdout.
+- **Verification**: `python tools/build_os.py --help` exits 0 and prints usage; `--build-only --check-golden` still passes (`3 passed, 0 failed`).
+- **Lesson**: every CLI entry point must handle help before dispatching to long-running work.

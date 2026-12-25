@@ -1,7 +1,7 @@
 ---
 title: Blocking scheduler, exit status and handle I/O syscalls
 adr_id: ADR-0039
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -180,3 +180,4 @@ Implemented as TC-042 (`Done`) with `user/runtime.ttm`, the P25 fixtures `/bin/f
 - Matum's C11 frontend passes a string literal to an `extern` function as a two-slot `String {ptr, len}` pair; P25 fixtures bind literals to a `pointer(u8)` local before calling `sys_*` wrappers so the Win64 register layout matches the runtime stubs.
 - `g_proc_waiter[proc] = 0` makes thread 0 (the Hermes shell) a valid waiter, so `sched_wake` accepts `tid >= 0` while timer sleep-wakeup scanning still starts at thread 1.
 - Both golden hashes were regenerated: floppy `554232440f7c5f8c9673a766aeaf582112f6d737f588cebec5014405bdc23fa5`, root `663cecd2b823cdd54256a56b0a53307963435f379c6200d112a360d529e1149f`.
+- P28 (ADR-0043, TC-046 `Done`) refines §2.3 for piped stdin only: `kex_load_process` snapshots `g_stdin_active`/`g_stdin_len` into per-process `g_proc_stdin_has`/`g_proc_stdin_len`/`g_proc_stdin_pos`, and `handle_read` fd 0 returns `-38` only when `has == 0`, otherwise `0` at EOF or copies the snapshot with `CAP_CONSOLE`; non-piped fd 0 still returns `-38` and `iotest` passes. Boot 29 `userland_utils` covers this plus the ring-3 `wc`/`head`/`tail` migration, and both Golden hashes are now floppy `133c8ba55e7cb95cc6ca715ce7221c8e0e54ba83e8acba5407b3290217039c9e` and root `566ca8594e9400114f6c06d7a6bc73fcf14503cd1ddc24155dddff85274e02f5`.

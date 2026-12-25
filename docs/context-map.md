@@ -43,14 +43,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 9 KB / 50 lines
+### `docs/development-status.md` — 10 KB / 52 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## Current state` | 16 | 5.2 |
-| `## Open items and limits` | 26 | 2.2 |
-| `## Next steps` | 38 | 0.5 |
-| `## Key numbers (measured by command)` | 43 | 1.0 |
+| `## Open items and limits` | 26 | 3.1 |
+| `## Next steps` | 40 | 0.6 |
+| `## Key numbers (measured by command)` | 45 | 1.0 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -65,16 +65,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 35 KB / 84 lines
+### `docs/requirements.md` — 36 KB / 85 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 32.6 |
-| `## 2. Non-functional requirements` | 60 | 1.4 |
-| `## 3. Users` | 70 | 0.3 |
-| `## 4. Rules` | 78 | 0.4 |
+| `## 1. Functional requirements` | 16 | 34.0 |
+| `## 2. Non-functional requirements` | 61 | 1.4 |
+| `## 3. Users` | 71 | 0.3 |
+| `## 4. Rules` | 79 | 0.4 |
 
-### `docs/high-level-design.md` — 67 KB / 383 lines
+### `docs/high-level-design.md` — 70 KB / 391 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -112,22 +112,23 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 32. Decided by ADR-0036` | 331 | 2.0 |
 | `## 33. Static KEX loading and syscall entry` | 341 | 3.2 |
 | `## 34. User string validation` | 352 | 0.6 |
-| `## 35. Decided by ADR-0039` | 358 | 4.3 |
+| `## 35. Decided by ADR-0039` | 358 | 4.5 |
 | `## 36. Decided by ADR-0041` | 367 | 4.2 |
 | `## 37. Decided by ADR-0042` | 376 | 5.9 |
+| `## 38. Decided by ADR-0043` | 384 | 2.5 |
 
-### `docs/testing.md` — 23 KB / 101 lines
+### `docs/testing.md` — 24 KB / 102 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 19.0 |
-| `## 4. External dependencies` | 79 | 0.3 |
-| `## 5. Golden policy` | 83 | 0.4 |
-| `## 6. Test data` | 87 | 0.1 |
-| `## 7. Forbidden practices` | 91 | 0.2 |
-| `## 8. Reporting` | 98 | 0.2 |
+| `## 3. Tests` | 47 | 20.4 |
+| `## 4. External dependencies` | 80 | 0.3 |
+| `## 5. Golden policy` | 84 | 0.4 |
+| `## 6. Test data` | 88 | 0.1 |
+| `## 7. Forbidden practices` | 92 | 0.2 |
+| `## 8. Reporting` | 99 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -150,11 +151,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 45 | 0.2 |
 | `## 5. Known gaps` | 49 | 0.6 |
 
-### `docs/traceability.md` — 20 KB / 65 lines
+### `docs/traceability.md` — 21 KB / 66 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 62 | 6.9 |
+| `## Gaps` | 63 | 6.9 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 
@@ -180,7 +181,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 43 KB / 322 lines
+### `docs/plan/roadmap.md` — 45 KB / 332 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -212,8 +213,9 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)` | 283 | 1.5 |
 | `## 27. Phase P26 — Capability handles and per-process rights boundary (complete)` | 291 | 1.3 |
 | `## 28. Phase P27 — Object metadata layer and zero-guess loader (complete)` | 301 | 1.3 |
-| `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 311 | 0.4 |
-| `## 30. Sequencing rules` | 315 | 0.5 |
+| `## 29. Phase P28 — Userland utility migration and ring-3 piped stdin (ADR accepted / complete)` | 311 | 1.8 |
+| `## 30. Phase P29 — Cross-host byte-identity and three-host CI matrix (external trigger)` | 321 | 0.9 |
+| `## 31. Sequencing rules` | 325 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

@@ -1,10 +1,10 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.52
+version: 0.53
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-26
 category: quality
 source_of_truth: true
 ---
@@ -57,6 +57,7 @@ source_of_truth: true
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |
 | NFR-04 | [`high-level-design.md`](high-level-design.md) §7 | ADR-0003 | `tools/build_os.py` | CI matrix (Windows) | Deferred |
 | FR-38 | [`high-level-design.md`](high-level-design.md) §37, [`kex-executable-format.md`](kex-executable-format.md) §2.3/§3.4/§4 | ADR-0042 | `kernel/kernel.mtm` (`obj_init`, `kex_object_read`, `kex_object_admit`, `trust_anchor_lookup`, `kex_script_resource_read`, `script_exec`, `cmd_start`, `kex_validate`), `kernel/sha256.mtm` (`sha256_digest`, `sha256_self_test`), `tools/build_os.py` (`kex_inject_dirs`, `build_disk_kex_fixtures`, `build_trust_anchors`, Boot 28), generated `trust_anchors.obj`, `tools/golden-images.sha256` | Boot smoke test (`kex_objects`, `kextest` SHA-256 FIPS gate), `--check-golden` | Implemented |
+| FR-39 | [`high-level-design.md`](high-level-design.md) §38, [`kex-executable-format.md`](kex-executable-format.md) §4.1 | ADR-0043 | `kernel/kernel.mtm` (`g_proc_stdin_has`/`g_proc_stdin_len`/`g_proc_stdin_pos`, `handle_read` fd 0 snapshot path, `start_launch`, `cmd_fwd_utility`, new `cmd_wc`/`cmd_head`/`cmd_tail`), `tools/build_os.py` (`WC_SOURCE`/`HEAD_SOURCE`/`TAIL_SOURCE`, `kex_inject_dirs`, `trust2_names`, `P27_DISK_FILES` 22, Boot 29 `userland_utils`), generated `trust_anchors.obj`, `tools/golden-images.sha256` | Boot 29 `userland_utils` plus `kex_file_io`, `kex_caps`, `kex_objects` and `iotest` regressions, `--check-golden`, and two byte-identical `--build-only --check-golden` builds | Implemented |
 | NFR-05 | [`security-privacy.md`](security-privacy.md) §1, [`high-level-design.md`](high-level-design.md) §36/§37 | ADR-0032, ADR-0041 (step 4), ADR-0042 (steps 3 and 5) | Capability layer (`g_proc_caps`, `proc_handles_apply`, `kex_caps_read`), object metadata (`KEX_DIR_OBJECT` + `kex_object_admit`), kernel SHA-256 trust anchor (`kernel/sha256.mtm` + generated `trust_anchors.obj`), dual-runtime dispatch (`kex_load_process` + `script_exec`), `user/runtime.ttm`, `tools/build_os.py` | `kex_caps` and `kex_objects` boot checks (steps 3, 4 and 5 of ADR-0032 verified) | Implemented |
 
 ## Gaps

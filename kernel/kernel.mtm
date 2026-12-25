@@ -153,7 +153,12 @@ let g_path_status: i32 = 0;
 let g_vfs_read_status: i32 = 0;
 // Packed NUL-separated argv buffer for `start` (ADR-0038): up to 16 arguments
 // including argv[0], bounded by the 120-byte command buffer and g_cmd_len.
-let g_start_args: u8[128];
+// P28 grows the buffer to 256 so the shell forwarders can pass the utility
+// image path plus the original argument tail in one packed argv (ADR-0043).
+let g_start_args: u8[256];
+// Grant used by the in-flight start_launch call; set by cmd_start/forwarders
+// before the call because the launch helper is shared by both paths.
+let g_start_grant: u64 = cast(u64, 0);
 
 // ---- Shell variables and working-directory path (ADR-0022 / FR-23) ----
 // g_cwd_path mirrors g_cwd_cluster as a "/"-prefixed string; `cd` is the only
@@ -183,14 +188,6 @@ let g_capture_len: i32 = 0;
 let g_stdin_active: i32 = 0;
 let g_stdin_len: i32 = 0;
 let g_stdin_buf: u8[16384];
-
-// ---- Shell stdin consumers wc/head/tail (ADR-0020 / FR-21) ----
-// wc/head stream byte-by-byte; wc accumulates lines/words/bytes, head counts
-// emitted newlines. tail buffers into g_stdin_buf and needs no global state.
-let g_wc_lines: u32 = 0;
-let g_wc_words: u32 = 0;
-let g_wc_in_word: i32 = 0;
-let g_head_lines: i32 = 0;
 
 // ---- Streaming stdin (ADR-0021 / FR-22) ----
 // One byte reader shared by cat/wc/head/tail. g_stdin_src selects the source:
@@ -281,6 +278,13 @@ let g_script_off: u64 = 0;
 let g_script_len: u64 = 0;
 // Effective capability mask per process slot.
 let g_proc_caps: u64[4];
+// P28 piped-stdin snapshot per process (ADR-0043 §2.1): `has` distinguishes
+// "no pipe" (-38) from "empty pipe" (0 EOF), `len` is the shell buffer length
+// at launch, and `pos` is the per-process read cursor. The bytes themselves
+// stay in the shell's g_stdin_buf, which is quiescent while the shell waits.
+let g_proc_stdin_has: i32[4];
+let g_proc_stdin_len: u32[4];
+let g_proc_stdin_pos: u32[4];
 // Parsed KEX capability manifest (ADR-0041 §2.6); always set by kex_caps_read.
 let g_kex_caps_mask: u64;
 let g_kex_caps_maxmem: u64;
@@ -1439,7 +1443,24 @@ unsafe function handle_read(frame: pointer(IrqContext), pid: i32): i64 {
     if (kind == 0) { return cast(i64, -9); }
     if (kind == 1) {
         if (cap_check(pid, CAP_CONSOLE) == 0) { return cast(i64, -1); }
-        if (fd == cast(u64, 0)) { return cast(i64, -38); }
+        if (fd == cast(u64, 0)) {
+            // P28 (ADR-0043 §2.1): a console fd 0 reads the per-process
+            // snapshot of shell piped stdin. `-38` only when no pipe was
+            // active at launch; an empty pipe returns 0 (EOF), not -38.
+            if (g_proc_stdin_has[pid] == 0) { return cast(i64, -38); }
+            if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 7)) == 0) {
+                return cast(i64, -14);
+            }
+            let remaining: u64 = cast(u64, g_proc_stdin_len[pid]) -
+                cast(u64, g_proc_stdin_pos[pid]);
+            let want: u64 = len;
+            if (want > remaining) { want = remaining; }
+            user_copy_out(g_cur_cr3, frame.rsi,
+                cast(pointer(u8), address(g_stdin_buf[0])) +
+                    cast(i64, g_proc_stdin_pos[pid]), want);
+            g_proc_stdin_pos[pid] = g_proc_stdin_pos[pid] + cast(u32, want);
+            return cast(i64, want);
+        }
         return cast(i64, -9);
     }
     if (cap_check(pid, CAP_FS_READ) == 0) { return cast(i64, -1); }
@@ -1831,8 +1852,14 @@ unsafe function kex_validate(image: pointer(u8), size: u64): i32 {
             if ((perm & cast(u64, 0xFFFFFFF8)) != cast(u64, 0) ||
                 (perm & cast(u64, 1)) == cast(u64, 0) ||
                 (perm & cast(u64, 6)) == cast(u64, 6)) { return 3; }
-            if (off > size || file > mem || mem == cast(u64, 0)) { return 3; }
-            if (file > size - off) { return 3; }
+            // A zero-file-size LOAD segment is pure BSS: its file_offset is only a
+            // cursor (Matum emits it after the last file byte) and carries no
+            // file bytes, so it must not be rejected for being past EOF.
+            if (file > mem || mem == cast(u64, 0)) { return 3; }
+            if (file != cast(u64, 0)) {
+                if (off > size) { return 3; }
+                if (file > size - off) { return 3; }
+            }
             if (align < cast(u64, 4096) || (align & (align - cast(u64, 1))) != cast(u64, 0) ||
                 (va & (align - cast(u64, 1))) != cast(u64, 0)) { return 3; }
             if (va < base || va >= high || mem > high - va) { return 3; }
@@ -1953,10 +1980,6 @@ unsafe function kex_map_owned(pid: i32, va: u64, flags: u64): u64 {
     return page;
 }
 
-// Create an address space from a validated static image. All mapped frames
-// belong to the process and are released together on failure or teardown.
-// `argv_buf` holds `argc` packed NUL-terminated argument strings; argc == 0
-// keeps the original layout with table start top - 128 (ADR-0038).
 // Create an address space from a validated static image. `grant` is the
 // issuer's capability grant; the effective mask is the grant intersected with
 // the image's manifest, so a manifest can only narrow the grant (ADR-0041).
@@ -1971,6 +1994,16 @@ unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64, argv_b
     if (g_kex_caps_maxmem != cast(u64, 0) &&
         kex_loadable_bytes(image) > g_kex_caps_maxmem) { return 2; }
     g_proc_caps[pid] = effective;
+    // P28 (ADR-0043 §2.1): snapshot the shell's piped stdin at process
+    // creation. The bytes remain in g_stdin_buf; only length/position are
+    // per-process so concurrent or repeated launches cannot share a cursor.
+    g_proc_stdin_has[pid] = g_stdin_active;
+    if (g_stdin_active != 0) {
+        g_proc_stdin_len[pid] = cast(u32, g_stdin_len);
+    } else {
+        g_proc_stdin_len[pid] = cast(u32, 0);
+    }
+    g_proc_stdin_pos[pid] = cast(u32, 0);
     let root: u64 = vmm_new_table();
     if (root == cast(u64, 0)) { return 0; }
     g_proc_cr3[pid] = root;
@@ -2142,7 +2175,8 @@ unsafe function kex_validation_self_test(): void {
     let pid: i32 = 1;
     while (pid < 4 && g_proc_used[pid] != 0) { pid = pid + 1; }
     if (pid >= 4) { ok = 0; }
-    elseif (kex_load_process(pid, image, cast(u64, 196), cast(pointer(u8), 0), 0) == 0) { ok = 0; }
+    elseif (kex_load_process(pid, image, cast(u64, 196), cast(pointer(u8), 0), 0,
+                             CAP_FS_READ | CAP_CONSOLE) == 0) { ok = 0; }
     else {
         let root: u64 = g_proc_cr3[pid];
         let code_pte: u64 = vmm_lookup_pte(root, cast(u64, 0x8000000000));
@@ -2161,7 +2195,8 @@ unsafe function kex_validation_self_test(): void {
     // Check the actual toolchain image as well as the synthetic rejection cases.
     if (pid < 4) {
         let linked: pointer(u8) = kex_hello_data();
-        if (kex_load_process(pid, linked, kex_hello_size(), cast(pointer(u8), 0), 0) == 0) { ok = 0; }
+        if (kex_load_process(pid, linked, kex_hello_size(), cast(pointer(u8), 0), 0,
+                             CAP_FS_READ | CAP_CONSOLE) == 0) { ok = 0; }
         else {
             let root: u64 = g_proc_cr3[pid];
             let table: u64 = kex_read(linked, cast(u64, 24), 8);
@@ -2309,6 +2344,11 @@ unsafe function proc_teardown(proc: i32): void {
     g_proc_cwd[proc] = cast(u32, 0);
     g_proc_exit_code[proc] = 0;
     g_proc_waiter[proc] = -1;
+    // P28 (ADR-0043 §2.1): clear the piped-stdin snapshot so a reused slot
+    // cannot inherit a stale cursor or pipe length.
+    g_proc_stdin_has[proc] = 0;
+    g_proc_stdin_len[proc] = cast(u32, 0);
+    g_proc_stdin_pos[proc] = cast(u32, 0);
     let h: i32 = 0;
     while (h < 8) {
         g_handle_kind[proc * 8 + h] = 0;
@@ -4383,158 +4423,7 @@ unsafe function cmd_cat(): void {
     }
 }
 
-unsafe function cmd_wc(): void {
-    let start: i32 = 3;
-    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
-    let n: i32 = g_cmd_len - start;
-    let bytes: u32 = 0;
-    g_wc_lines = 0;
-    g_wc_words = 0;
-    g_wc_in_word = 0;
-    if (n <= 0) {
-        if (g_stdin_active != 0) {
-            stdin_open_buffer();
-            bytes = cast(u32, g_stdin_len);
-        } else {
-            kputs("wc: missing input\n");
-            return;
-        }
-    } else {
-        let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
-        if (g_path_status != 0) {
-            kputs("wc: file not found\n");
-            return;
-        }
-        let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
-        if (g_fat32_found == 0 || (cast(i32, g_fat32_found_attr) & 0x10) != 0) {
-            kputs("wc: file not found\n");
-            return;
-        }
-        bytes = g_fat32_file_size;
-        stdin_open_file(clu, g_fat32_file_size);
-    }
-    // Byte-by-byte line/word scan (ADR-0020): a line is '\n' (10); a word is
-    // a maximal run of non-whitespace (space/tab/newline). g_wc_in_word keeps
-    // the in-word state continuous across the whole stream.
-    let c: i32 = stdin_getc();
-    while (c != cast(i32, -1)) {
-        let b: u8 = cast(u8, c);
-        if (b == cast(u8, 10)) {
-            g_wc_lines = g_wc_lines + cast(u32, 1);
-        }
-        if (b == cast(u8, 32) || b == cast(u8, 9) || b == cast(u8, 10)) {
-            g_wc_in_word = 0;
-        } else {
-            if (g_wc_in_word == 0) {
-                g_wc_words = g_wc_words + cast(u32, 1);
-                g_wc_in_word = 1;
-            }
-        }
-        c = stdin_getc();
-    }
-    kput_u64(cast(u64, g_wc_lines));
-    kputc(cast(u8, 32));
-    kput_u64(cast(u64, g_wc_words));
-    kputc(cast(u8, 32));
-    kput_u64(cast(u64, bytes));
-    kputs("\n");
-}
 
-// head: emit up to the first 10 lines verbatim. Output stops once 10 newlines
-// have been emitted; a trailing unterminated line is printed as-is.
-unsafe function cmd_head(): void {
-    let start: i32 = 5;
-    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
-    let n: i32 = g_cmd_len - start;
-    g_head_lines = 0;
-    if (n <= 0) {
-        if (g_stdin_active != 0) {
-            stdin_open_buffer();
-        } else {
-            kputs("head: missing input\n");
-            return;
-        }
-    } else {
-        let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
-        if (g_path_status != 0) {
-            kputs("head: file not found\n");
-            return;
-        }
-        let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
-        if (g_fat32_found == 0 || (cast(i32, g_fat32_found_attr) & 0x10) != 0) {
-            kputs("head: file not found\n");
-            return;
-        }
-        stdin_open_file(clu, g_fat32_file_size);
-    }
-    let c: i32 = stdin_getc();
-    while (c != cast(i32, -1) && g_head_lines < 10) {
-        let b: u8 = cast(u8, c);
-        kputc(b);
-        if (b == cast(u8, 10)) {
-            g_head_lines = g_head_lines + 1;
-        }
-        c = stdin_getc();
-    }
-}
-
-unsafe function cmd_tail(): void {
-    let start: i32 = 5;
-    while (start < g_cmd_len && g_cmd[start] == 32) { start = start + 1; }
-    let n: i32 = g_cmd_len - start;
-    let len: u32 = 0;
-    if (n <= 0) {
-        if (g_stdin_active != 0) {
-            stdin_open_buffer();
-        } else {
-            kputs("tail: missing input\n");
-            return;
-        }
-    } else {
-        let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_cmd[0])) + start, n, cast(pointer(u8), address(g_fat32_target[0])));
-        if (g_path_status != 0) {
-            kputs("tail: file not found\n");
-            return;
-        }
-        let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
-        if (g_fat32_found == 0 || (cast(i32, g_fat32_found_attr) & 0x10) != 0) {
-            kputs("tail: file not found\n");
-            return;
-        }
-        stdin_open_file(clu, g_fat32_file_size);
-    }
-    // tail needs the whole input to find the last 10 lines, so it buffers the
-    // stream into g_stdin_buf (up to 16384 bytes) via the shared byte reader.
-    let c: i32 = stdin_getc();
-    while (c != cast(i32, -1) && len < cast(u32, 16384)) {
-        g_stdin_buf[cast(i32, len)] = cast(u8, c);
-        len = len + cast(u32, 1);
-        c = stdin_getc();
-    }
-    // Last-10-lines window: an unterminated trailing line still counts as one.
-    let nl: u32 = 0;
-    let i: u32 = 0;
-    while (i < len) {
-        if (g_stdin_buf[cast(i32, i)] == cast(u8, 10)) { nl = nl + cast(u32, 1); }
-        i = i + cast(u32, 1);
-    }
-    let total_lines: u32 = nl;
-    if (len > cast(u32, 0) && g_stdin_buf[cast(i32, len - cast(u32, 1))] != cast(u8, 10)) {
-        total_lines = total_lines + cast(u32, 1);
-    }
-    let skip: u32 = 0;
-    if (total_lines > cast(u32, 10)) { skip = total_lines - cast(u32, 10); }
-    let pos: u32 = 0;
-    let skipped: u32 = 0;
-    while (pos < len && skipped < skip) {
-        if (g_stdin_buf[cast(i32, pos)] == cast(u8, 10)) { skipped = skipped + cast(u32, 1); }
-        pos = pos + cast(u32, 1);
-    }
-    while (pos < len) {
-        kputc(g_stdin_buf[cast(i32, pos)]);
-        pos = pos + cast(u32, 1);
-    }
-}
 
 unsafe function cmd_rm(): void {
     let start: i32 = 3;
@@ -5776,12 +5665,140 @@ unsafe function kernel_wait_proc(pid: i32): i64 {
     return res;
 }
 
+// Shared foreground native launcher for `start` and the P28 shell
+// forwarders (ADR-0043 §2.2). `path_ptr`/`path_len` identify the image,
+// `argc`/the NUL-separated g_start_args buffer carry argv, `wait_flag`
+// selects foreground wait, and `quiet` suppresses only the `start ok`/
+// `wait ok` banners (the forwarders use it to preserve FR-21/FR-22
+// output). Returns the child exit code on a waited launch, 0 on a
+// non-waited launch, and -1 on failure.
+unsafe function start_launch(path_ptr: pointer(u8), path_len: i32, argc: i32,
+                             wait_flag: i32, quiet: i32): i32 {
+    let size: u64 = cast(u64, 0);
+    let image: pointer(u8) = vfs_read_file_alloc(path_ptr, path_len, address(size));
+    if (image == null) {
+        if (g_vfs_read_status == 1) { kputs("start: file not found\n"); }
+        elseif (g_vfs_read_status == 2) { kputs("start: not a file\n"); }
+        elseif (g_vfs_read_status == 3) { kputs("start: file too large\n"); }
+        elseif (g_vfs_read_status == 4) { kputs("start: no memory\n"); }
+        else { kputs("start: invalid image\n"); }
+        return -1;
+    }
+    if (kex_validate(image, size) != 0) {
+        kfree(image);
+        kputs("start: invalid image\n");
+        return -1;
+    }
+    // P27 zero-guess admission runs before any slot or page is allocated
+    // (ADR-0042 §2.5): refusal or malformed records have zero side effects.
+    let admit: i32 = kex_object_admit(image, size);
+    if (admit == 3) {
+        kfree(image);
+        kputs("start: invalid image\n");
+        return -1;
+    }
+    if (admit == 0) {
+        kfree(image);
+        kputs("start: not permitted\n");
+        return -1;
+    }
+    if (admit == 2) {
+        let script_ok: i32 = script_exec(image);
+        kfree(image);
+        if (script_ok == 0) { kputs("start: not permitted\n"); }
+        return script_ok;
+    }
+    let tid: i32 = 1;
+    while (tid < 8 && g_thread_state[tid] != 0) { tid = tid + 1; }
+    if (tid >= 8) {
+        kfree(image);
+        kputs("start: table full\n");
+        return -1;
+    }
+    let pid: i32 = 1;
+    while (pid < 4 && g_proc_used[pid] != 0) { pid = pid + 1; }
+    if (pid >= 4) {
+        kfree(image);
+        kputs("start: process table full\n");
+        return -1;
+    }
+    let page: u64 = pmm_alloc_page();
+    if (page == cast(u64, 0)) {
+        kfree(image);
+        kputs("start: no memory\n");
+        return -1;
+    }
+    g_thread_stack[tid] = page;
+    let loaded: i32 = kex_load_process(pid, image, size,
+        cast(pointer(u8), address(g_start_args[0])), argc, g_start_grant);
+    if (loaded == 2) {
+        pmm_free_page(page);
+        g_thread_stack[tid] = cast(u64, 0);
+        kfree(image);
+        kputs("start: not permitted\n");
+        return -1;
+    }
+    if (loaded != 1) {
+        pmm_free_page(page);
+        g_thread_stack[tid] = cast(u64, 0);
+        kfree(image);
+        kputs("start: no memory\n");
+        return -1;
+    }
+    let entry: u64 = kex_read(image, cast(u64, 16), 8);
+    g_proc_cwd[pid] = g_cwd_cluster;
+    let ustack: u64 = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
+    g_thread_ustack[tid] = ustack;
+    g_thread_proc[tid] = pid;
+    let n: i32 = 0;
+    while (n < 15 && n < path_len) {
+        g_thread_name[tid * 16 + n] = dereference(path_ptr + n);
+        g_proc_name[pid * 16 + n] = dereference(path_ptr + n);
+        n = n + 1;
+    }
+    g_thread_name[tid * 16 + n] = cast(u8, 0);
+    g_proc_name[pid * 16 + n] = cast(u8, 0);
+    kfree(image);
+    thread_seed_user(tid, entry, g_proc_initial_rsp[pid]);
+    // TSS.RSP0 is per thread (ADR-0036 §2.1): ring-3 -> ring-0 transitions
+    // land on this thread's kernel stack.
+    let rsp0: pointer(u64) = cast(pointer(u64),
+        cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
+    dereference(rsp0) = g_thread_stack[tid] + cast(u64, 4096);
+    syscall_set_stack(g_thread_stack[tid] + cast(u64, 4096));
+    // Mask interrupts before making the child RUNNABLE and keep them masked
+    // until kernel_wait_proc marks thread 0 BLOCKED: otherwise a PIT tick in
+    // the sti -> kernel_wait_proc window can run a fast-exiting child whose
+    // sched_wake(0, ...) is dropped because thread 0 is still RUNNABLE.
+    if (wait_flag != 0) { g_proc_waiter[pid] = 0; }
+    cpu_cli();
+    g_thread_state[tid] = 1;
+    if (quiet == 0) {
+        kputs("start ok id=");
+        kput_u64(cast(u64, tid));
+        kputs("\n");
+    }
+    let code: i64 = 0;
+    if (wait_flag != 0) {
+        code = kernel_wait_proc(pid);
+        cpu_cli();
+        if (quiet == 0) {
+            kputs("wait ok id=");
+            kput_u64(cast(u64, tid));
+            kputs(" exit=");
+            kput_u64(cast(u64, code));
+            kputs("\n");
+        }
+    }
+    cpu_sti();
+    if (wait_flag != 0) { return cast(i32, code); }
+    return 0;
+}
+
 // Hermes `start [-w] <path> [args...]` (ADR-0038 §2.4, ADR-0039 §2.2): a
-// Windows-style process creation, not a POSIX execve. Reads a bounded KEX
-// image from FAT32, creates a new process (slots 1..3) plus primary thread
-// (slots 1..7), fills the crt0 initial stack with argc/argv, and returns the
-// thread id. With -w the shell registers as the child's waiter and blocks
-// until it exits, then reports `wait ok id=<tid> exit=<code>`. Every failure
+// Windows-style process creation, not a POSIX execve. Parses the options and
+// argv, then delegates the shared launch path to start_launch with quiet=0
+// so the original `start ok`/`wait ok` transcript is preserved. Every failure
 // frees the heap image and reports a stable message.
 unsafe function cmd_start(): void {
     let i: i32 = 5; // skip "start"
@@ -5818,7 +5835,6 @@ unsafe function cmd_start(): void {
         kputs("start: missing path\n");
         return;
     }
-    let path_start: i32 = i;
     let path_len: i32 = 0;
     let argc: i32 = 0;
     let buf_pos: i32 = 0;
@@ -5835,6 +5851,10 @@ unsafe function cmd_start(): void {
             kputs("start: too many arguments\n");
             return;
         }
+        if (buf_pos + tlen + 1 > 256) {
+            kputs("start: too many arguments\n");
+            return;
+        }
         let k: i32 = 0;
         while (k < tlen) {
             g_start_args[buf_pos] = g_cmd[tstart + k];
@@ -5846,117 +5866,70 @@ unsafe function cmd_start(): void {
         argc = argc + 1;
     }
     let path_ptr: pointer(u8) = cast(pointer(u8), address(g_start_args[0]));
-    let size: u64 = cast(u64, 0);
-    let image: pointer(u8) = vfs_read_file_alloc(path_ptr, path_len, address(size));
-    if (image == null) {
-        if (g_vfs_read_status == 1) { kputs("start: file not found\n"); }
-        elseif (g_vfs_read_status == 2) { kputs("start: not a file\n"); }
-        elseif (g_vfs_read_status == 3) { kputs("start: file too large\n"); }
-        elseif (g_vfs_read_status == 4) { kputs("start: no memory\n"); }
-        else { kputs("start: invalid image\n"); }
-        return;
+    g_start_grant = grant;
+    // The return value is irrelevant to the interactive `start` command:
+    // start_launch prints every failure/success banner when quiet == 0.
+    start_launch(path_ptr, path_len, argc, wait_flag, 0);
+}
+
+// Ring-3 utility forwarders (ADR-0043): the interactive `wc`/`head`/`tail`
+// words must resolve to the ring-3 images, not the removed ring-0 scanners.
+// The utility name is stripped from g_cmd, the image path is prepended as
+// argv[0], and the entire remaining g_cmd span is argv[1] so paths with
+// interior spaces keep working. The image is run with CAP_FS_READ|CAP_CONSOLE
+// and wait/quiet so its stdout is the console and a pipe reader's stderr is
+// not overwritten by shell banners.
+unsafe function cmd_fwd_utility(image_ptr: pointer(u8), image_len: i32, name_len: i32): void {
+    let start: i32 = name_len;
+    while (start < g_cmd_len && g_cmd[start] == cast(u8, 32)) { start = start + 1; }
+    let argc: i32 = 1;
+    let buf_pos: i32 = 0;
+    let k: i32 = 0;
+    while (k < image_len) {
+        g_start_args[k] = dereference(image_ptr + k);
+        k = k + 1;
     }
-    if (kex_validate(image, size) != 0) {
-        kfree(image);
-        kputs("start: invalid image\n");
-        return;
+    g_start_args[image_len] = cast(u8, 0);
+    buf_pos = image_len + cast(i32, 1);
+    while (start < g_cmd_len && g_cmd[start] == cast(u8, 32)) { start = start + 1; }
+    if (start < g_cmd_len) {
+        let tlen: i32 = g_cmd_len - start;
+        if (argc >= 16) {
+            kputs("utility: too many arguments\n");
+            return;
+        }
+        if (buf_pos + tlen + 1 > 256) {
+            kputs("utility: too many arguments\n");
+            return;
+        }
+        k = 0;
+        while (k < tlen) {
+            g_start_args[buf_pos] = g_cmd[start + k];
+            buf_pos = buf_pos + 1;
+            k = k + 1;
+        }
+        g_start_args[buf_pos] = cast(u8, 0);
+        buf_pos = buf_pos + cast(i32, 1);
+        argc = argc + cast(i32, 1);
     }
-    // P27 zero-guess admission runs before any slot or page is allocated
-    // (ADR-0042 §2.5): refusal or malformed records have zero side effects.
-    let admit: i32 = kex_object_admit(image, size);
-    if (admit == 3) {
-        kfree(image);
-        kputs("start: invalid image\n");
-        return;
-    }
-    if (admit == 0) {
-        kfree(image);
-        kputs("start: not permitted\n");
-        return;
-    }
-    if (admit == 2) {
-        let script_ok: i32 = script_exec(image);
-        kfree(image);
-        if (script_ok == 0) { kputs("start: not permitted\n"); }
-        return;
-    }
-    let tid: i32 = 1;
-    while (tid < 8 && g_thread_state[tid] != 0) { tid = tid + 1; }
-    if (tid >= 8) {
-        kfree(image);
-        kputs("start: table full\n");
-        return;
-    }
-    let pid: i32 = 1;
-    while (pid < 4 && g_proc_used[pid] != 0) { pid = pid + 1; }
-    if (pid >= 4) {
-        kfree(image);
-        kputs("start: process table full\n");
-        return;
-    }
-    let page: u64 = pmm_alloc_page();
-    if (page == cast(u64, 0)) {
-        kfree(image);
-        kputs("start: no memory\n");
-        return;
-    }
-    g_thread_stack[tid] = page;
-    let loaded: i32 = kex_load_process(pid, image, size, path_ptr, argc, grant);
-    if (loaded == 2) {
-        pmm_free_page(page);
-        g_thread_stack[tid] = cast(u64, 0);
-        kfree(image);
-        kputs("start: not permitted\n");
-        return;
-    }
-    if (loaded != 1) {
-        pmm_free_page(page);
-        g_thread_stack[tid] = cast(u64, 0);
-        kfree(image);
-        kputs("start: no memory\n");
-        return;
-    }
-    let entry: u64 = kex_read(image, cast(u64, 16), 8);
-    g_proc_cwd[pid] = g_cwd_cluster;
-    let ustack: u64 = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
-    g_thread_ustack[tid] = ustack;
-    g_thread_proc[tid] = pid;
-    let n: i32 = 0;
-    while (n < 15 && n < path_len) {
-        g_thread_name[tid * 16 + n] = g_cmd[path_start + n];
-        g_proc_name[pid * 16 + n] = g_cmd[path_start + n];
-        n = n + 1;
-    }
-    g_thread_name[tid * 16 + n] = cast(u8, 0);
-    g_proc_name[pid * 16 + n] = cast(u8, 0);
-    kfree(image);
-    thread_seed_user(tid, entry, g_proc_initial_rsp[pid]);
-    // TSS.RSP0 is per thread (ADR-0036 §2.1): ring-3 -> ring-0 transitions
-    // land on this thread's kernel stack.
-    let rsp0: pointer(u64) = cast(pointer(u64),
-        cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
-    dereference(rsp0) = g_thread_stack[tid] + cast(u64, 4096);
-    syscall_set_stack(g_thread_stack[tid] + cast(u64, 4096));
-    // Mask interrupts before making the child RUNNABLE and keep them masked
-    // until kernel_wait_proc marks thread 0 BLOCKED: otherwise a PIT tick in
-    // the sti -> kernel_wait_proc window can run a fast-exiting child whose
-    // sched_wake(0, ...) is dropped because thread 0 is still RUNNABLE.
-    if (wait_flag != 0) { g_proc_waiter[pid] = 0; }
-    cpu_cli();
-    g_thread_state[tid] = 1;
-    kputs("start ok id=");
-    kput_u64(cast(u64, tid));
     kputs("\n");
-    if (wait_flag != 0) {
-        let code: i64 = kernel_wait_proc(pid);
-        cpu_cli();
-        kputs("wait ok id=");
-        kput_u64(cast(u64, tid));
-        kputs(" exit=");
-        kput_u64(cast(u64, code));
-        kputs("\n");
-    }
-    cpu_sti();
+    g_start_grant = cast(u64, 0x5); // CAP_FS_READ | CAP_CONSOLE
+    start_launch(cast(pointer(u8), address(g_start_args[0])), image_len, argc, 1, 1);
+}
+
+unsafe function cmd_wc(): void {
+    let image: pointer(u8) = "/bin/wc.kex";
+    cmd_fwd_utility(image, 11, 2);
+}
+
+unsafe function cmd_head(): void {
+    let image: pointer(u8) = "/bin/head.kex";
+    cmd_fwd_utility(image, 13, 4);
+}
+
+unsafe function cmd_tail(): void {
+    let image: pointer(u8) = "/bin/tail.kex";
+    cmd_fwd_utility(image, 13, 4);
 }
 
 unsafe function cmd_ps(): void {

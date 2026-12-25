@@ -325,10 +325,228 @@ P27_DISK_FILES = [
     "renamed.txt", "scriptobj.kex", "script.txt", "blob.kex",
     "untrusted.kex", "forged.kex", "plain.kex", "legacy.kex",
     "mismatch.kex", "badscript.kex",
+    "wc.kex", "head.kex", "tail.kex",
 ]
 
 P27_SCRIPT_TEXT = b"#! /bin/should-be-ignored\ncd /etc\npwd\necho script-alpha\necho script-beta\n"
 P27_BAD_SCRIPT_TEXT = b"echo badscript-line-one\necho safe-stage | start /bin/hello.kex\n"
+
+
+# P28 (ADR-0043 §2.4): ring-3 native replacements for Hermes wc/head/tail.
+# Linked with unchanged user/runtime.ttm via compile_runtime_kex. Output uses
+# sys_write(1, ...) only (plain LF on serial, pipeline capture and > redirect
+# compatible, never sys_putstr). All read/write slices stay <= 4096 bytes.
+WC_SOURCE = r"""extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+
+let wbuf: u8[1024];
+
+unsafe function w_puts(s: pointer(u8)): void {
+    let n: i64 = 0;
+    while (dereference(s + n) != cast(u8, 0)) { n = n + 1; }
+    sys_write(1, s, n);
+}
+
+unsafe function w_put_u64(v: u64): void {
+    let d: u8[24];
+    let i: i32 = 24;
+    let x: u64 = v;
+    if (x == cast(u64, 0)) {
+        d[23] = cast(u8, 48);
+        i = 23;
+    }
+    while (x > cast(u64, 0)) {
+        i = i - 1;
+        let q: u64 = x / cast(u64, 10);
+        let r: u64 = x - q * cast(u64, 10);
+        d[i] = cast(u8, r + cast(u64, 48));
+        x = q;
+    }
+    let p: pointer(u8) = cast(pointer(u8), address(d[0])) + cast(i64, i);
+    let n: i64 = cast(i64, 24 - i);
+    sys_write(1, p, n);
+}
+
+export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+    let b: pointer(u8) = cast(pointer(u8), address(wbuf[0]));
+    let fd: i64 = cast(i64, 0);
+    let is_file: i32 = 0;
+    if (argc >= 2) {
+        let path: pointer(u8) = dereference(argv + 1);
+        fd = sys_open(path, 0);
+        if (fd < 0) {
+            w_puts("wc: file not found\n");
+            return 1;
+        }
+        is_file = 1;
+    }
+    let lines: u64 = cast(u64, 0);
+    let words: u64 = cast(u64, 0);
+    let bytes: u64 = cast(u64, 0);
+    let in_word: i32 = 0;
+    let n: i64 = sys_read(fd, b, 1024);
+    if (is_file == 0 && n < 0) {
+        w_puts("wc: missing input\n");
+        return 1;
+    }
+    while (n > 0) {
+        let i: i32 = 0;
+        while (i < cast(i32, n)) {
+            let c: u8 = wbuf[i];
+            if (c == cast(u8, 10)) { lines = lines + cast(u64, 1); }
+            if (c == cast(u8, 32) || c == cast(u8, 9) || c == cast(u8, 10)) {
+                in_word = 0;
+            } else {
+                if (in_word == 0) {
+                    words = words + cast(u64, 1);
+                    in_word = 1;
+                }
+            }
+            i = i + 1;
+        }
+        bytes = bytes + cast(u64, n);
+        n = sys_read(fd, b, 1024);
+    }
+    if (is_file != 0) { sys_close(fd); }
+    w_put_u64(lines);
+    w_puts(" ");
+    w_put_u64(words);
+    w_puts(" ");
+    w_put_u64(bytes);
+    w_puts("\n");
+    return 0;
+}
+"""
+
+HEAD_SOURCE = r"""extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+
+let hbuf: u8[1024];
+
+unsafe function h_puts(s: pointer(u8)): void {
+    let n: i64 = 0;
+    while (dereference(s + n) != cast(u8, 0)) { n = n + 1; }
+    sys_write(1, s, n);
+}
+
+export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+    let b: pointer(u8) = cast(pointer(u8), address(hbuf[0]));
+    let fd: i64 = cast(i64, 0);
+    let is_file: i32 = 0;
+    if (argc >= 2) {
+        let path: pointer(u8) = dereference(argv + 1);
+        fd = sys_open(path, 0);
+        if (fd < 0) {
+            h_puts("head: file not found\n");
+            return 1;
+        }
+        is_file = 1;
+    }
+    let lines: i32 = 0;
+    let n: i64 = sys_read(fd, b, 1024);
+    if (is_file == 0 && n < 0) {
+        h_puts("head: missing input\n");
+        return 1;
+    }
+    while (n > 0 && lines < 10) {
+        let i: i32 = 0;
+        while (i < cast(i32, n) && lines < 10) {
+            let start: i32 = i;
+            while (i < cast(i32, n) && hbuf[i] != cast(u8, 10)) { i = i + 1; }
+            if (i < cast(i32, n)) {
+                i = i + 1;
+                lines = lines + 1;
+            }
+            let sl: i64 = cast(i64, i - start);
+            if (sl > 0) {
+                let sp: pointer(u8) = b + cast(i64, start);
+                sys_write(1, sp, sl);
+            }
+        }
+        if (lines < 10) { n = sys_read(fd, b, 1024); }
+    }
+    if (is_file != 0) { sys_close(fd); }
+    return 0;
+}
+"""
+
+TAIL_SOURCE = r"""extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+
+let tbuf: u8[16384];
+
+unsafe function t_puts(s: pointer(u8)): void {
+    let n: i64 = 0;
+    while (dereference(s + n) != cast(u8, 0)) { n = n + 1; }
+    sys_write(1, s, n);
+}
+
+export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+    let tbase: pointer(u8) = cast(pointer(u8), address(tbuf[0]));
+    let fd: i64 = cast(i64, 0);
+    let is_file: i32 = 0;
+    if (argc >= 2) {
+        let path: pointer(u8) = dereference(argv + 1);
+        fd = sys_open(path, 0);
+        if (fd < 0) {
+            t_puts("tail: file not found\n");
+            return 1;
+        }
+        is_file = 1;
+    }
+    let len: i32 = 0;
+    let failed_first: i32 = 0;
+    while (len < 16384) {
+        let want: i64 = 1024;
+        let rem: i64 = cast(i64, 16384 - len);
+        if (want > rem) { want = rem; }
+        let dst: pointer(u8) = tbase + cast(i64, len);
+        let n: i64 = sys_read(fd, dst, want);
+        if (n < 0) {
+            if (len == 0 && is_file == 0) { failed_first = 1; }
+            break;
+        }
+        if (n == 0) { break; }
+        len = len + cast(i32, n);
+    }
+    if (failed_first != 0) {
+        t_puts("tail: missing input\n");
+        return 1;
+    }
+    if (is_file != 0) { sys_close(fd); }
+    let nl: i32 = 0;
+    let i: i32 = 0;
+    while (i < len) {
+        if (tbuf[i] == cast(u8, 10)) { nl = nl + 1; }
+        i = i + 1;
+    }
+    let total_lines: i32 = nl;
+    if (len > 0 && tbuf[len - 1] != cast(u8, 10)) { total_lines = total_lines + 1; }
+    let skip: i32 = 0;
+    if (total_lines > 10) { skip = total_lines - 10; }
+    let pos: i32 = 0;
+    let skipped: i32 = 0;
+    while (pos < len && skipped < skip) {
+        if (tbuf[pos] == cast(u8, 10)) { skipped = skipped + 1; }
+        pos = pos + 1;
+    }
+    while (pos < len) {
+        let chunk: i64 = cast(i64, len - pos);
+        if (chunk > 4096) { chunk = 4096; }
+        let sp: pointer(u8) = tbase + cast(i64, pos);
+        let w: i64 = sys_write(1, sp, chunk);
+        if (w <= 0) { break; }
+        pos = pos + cast(i32, w);
+    }
+    return 0;
+}
+"""
 def kex_native_marker_source(marker: str, exit_code: int = 0) -> str:
     text = marker + "\n"
     return (
@@ -424,6 +642,32 @@ def inject_capability(path: Path, requested_caps: int, max_memory_bytes: int = 0
     path.write_bytes(data)
     print(f"  [build] {path.name} capability manifest ok (caps=0x{requested_caps:02x})")
     return True
+
+
+def boot_step_segments(serial: str, prefix: str, count: int):
+    """Split serial at expanded `Matum x64 OS-<prefix><i>\n` markers (1..count).
+
+    Returns a 1-based list `segs[i]` = text between marker i-1 (or boot start
+    for i == 1) and marker i, or None when any marker is missing or out of
+    order. Typed input only echoes `echo $env:OS-<prefix><i>`, so the expanded
+    marker occurs only in real command-completion output.
+    """
+    positions = []
+    markers = []
+    for i in range(1, count + 1):
+        m = f"Matum x64 OS-{prefix}{i}\n"
+        p = serial.find(m)
+        if p < 0:
+            return None
+        if positions and p <= positions[-1]:
+            return None
+        positions.append(p)
+        markers.append(m)
+    segs = [None]
+    for i, p in enumerate(positions):
+        start = 0 if i == 0 else positions[i - 1] + len(markers[i - 1])
+        segs.append(serial[start:p])
+    return segs
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -696,6 +940,25 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
         path = tmp / f"{name}.kex"
         path.write_bytes(kex_inject_dirs(path.read_bytes(), entries))
 
+    # P28 (ADR-0043 §2.4/§2.5): native userland utilities wc/head/tail. Each
+    # carries KEX_DIR_CAPABILITY (requested_caps=0x5, max_memory_bytes=0) and
+    # KEX_DIR_OBJECT native triple injected in a single non-overlapping pass.
+    util_sources = [
+        ("wc", WC_SOURCE),
+        ("head", HEAD_SOURCE),
+        ("tail", TAIL_SOURCE),
+    ]
+    for name, source in util_sources:
+        if not compile_runtime_kex(name, source, tmp / "runtime.obj", tmp / f"{name}.kex"):
+            return None
+        entries = [
+            (KEX_DIR_CAPABILITY, 0,
+             kex_capability_payload(CAP_CONSOLE | CAP_FS_READ, 0)),
+            (KEX_DIR_OBJECT, 0, native_obj),
+        ]
+        path = tmp / f"{name}.kex"
+        path.write_bytes(kex_inject_dirs(path.read_bytes(), entries))
+
     # Renamed copy is byte-identical to final hello.kex (ADR-0042 §2.8).
     hello_bytes = (tmp / "hello.kex").read_bytes()
     (tmp / "renamed.txt").write_bytes(hello_bytes)
@@ -757,7 +1020,8 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
     # present, narrowed to 0 by manifest); script, blob, mismatch and badscript
     # at trust 1. forged.kex and legacy.kex are deliberately not anchored.
     trust2_names = ["hello", "args", "fileio", "iotest", "sleep",
-                    "capcon", "capfs", "capnone", "capmem", "untrusted"]
+                    "capcon", "capfs", "capnone", "capmem", "untrusted",
+                    "wc", "head", "tail"]
     trust1_bytes = [blob_bytes, script_bytes, mismatch_bytes, badscript_bytes]
     anchor_map: dict[bytes, int] = {}
     for name in trust2_names:
@@ -1234,7 +1498,118 @@ def check_golden(images):
     return (False, "; ".join(problems)) if problems else (True, "")
 
 
+def run_boot29_userland_utils(tmp: Path, mbr_bin: Path, ldr_bin: Path, krn_exe: Path, root_img: Path) -> bool:
+    """Run Boot 29 (userland_utils), record check result and return ok."""
+    # Boot 29: P28 userland utility migration and piped fd 0 sys_read
+    # (ADR-0043 / TC-046). Steps u1..u12 are the thin built-in forwarders
+    # (must produce FR-21/FR-22 outputs with zero start/wait banners);
+    # u13..u17 run /bin/wc.kex directly under start --caps profiles and
+    # re-test iotest after piped runs; u18 checks ps; u19 runs kextest.
+    os_uutil = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_uutil.img")
+    uutil_commands = [
+        "wc /HELLO.TXT",
+        "wc /BIG.TXT",
+        "echo hello world | wc",
+        "echo one two | wc | cat",
+        "echo saved > /UTILF.TXT | wc",
+        "cat /UTILF.TXT",
+        "wc",
+        "wc /MISSING.TXT",
+        "head /HELLO.TXT",
+        "tail /HELLO.TXT",
+        "head",
+        "tail",
+        "start -w /bin/wc.kex /HELLO.TXT",
+        "echo one two | start -w /bin/wc.kex",
+        "start --caps=console -w /bin/wc.kex /HELLO.TXT",
+        "start --caps=none -w /bin/wc.kex /HELLO.TXT",
+        "start -w /bin/iotest.kex",
+        "ps",
+        "kextest",
+    ]
+    uutil_steps = []
+    for idx, command in enumerate(uutil_commands, start=1):
+        tag = f"u{idx}"
+        uutil_steps.append((
+            f"{command}\necho $env:OS-{tag}\n".encode("ascii"),
+            f"Matum x64 OS-{tag}\n",
+            20.0 if command in ("start -w /bin/iotest.kex", "kextest") else 12.0,
+        ))
+    serial_u, _, booted_u = boot_and_drive(tmp, os_uutil, root_img, uutil_steps)
+    u_segs = boot_step_segments(serial_u, "u", len(uutil_commands))
+    fwd_expected = {
+        1: "1 3 22",
+        2: "0 1 5000",
+        3: "1 2 12",
+        4: "1 2 8",
+        5: "0 0 0",
+        6: "saved\n",
+        7: "wc: missing input",
+        8: "wc: file not found",
+        9: "Hello Atalanta FAT32!",
+        10: "Hello Atalanta FAT32!",
+        11: "head: missing input",
+        12: "tail: missing input",
+    }
+    fwd_ok = u_segs is not None
+    if u_segs is not None:
+        for idx, want in fwd_expected.items():
+            seg = u_segs[idx]
+            if want not in seg or "start ok" in seg or "wait ok" in seg:
+                fwd_ok = False
+        if ("wc: missing input" in u_segs[5] or "0 0 0" not in u_segs[5]):
+            fwd_ok = False
+
+    s13 = u_segs[13] if u_segs is not None else ""
+    s14 = u_segs[14] if u_segs is not None else ""
+    s15 = u_segs[15] if u_segs is not None else ""
+    s16 = u_segs[16] if u_segs is not None else ""
+    s17 = u_segs[17] if u_segs is not None else ""
+    s18 = u_segs[18] if u_segs is not None else ""
+    s19 = u_segs[19] if u_segs is not None else ""
+    direct_ok = (
+        "start ok id=1\n1 3 22\nwait ok id=1 exit=0\n" in s13
+        and "start ok id=1" in s14 and "1 2 8\n" in s14 and "wait ok id=1 exit=0" in s14
+        and "start ok id=1" in s15 and "wc: file not found" in s15
+        and "wait ok id=1 exit=1" in s15 and "1 3 22" not in s15
+        and "start ok id=1" in s16 and "wait ok id=1 exit=1" in s16
+        and "wc:" not in s16 and "1 3 22" not in s16
+        and "iotest: OK" in s17 and "iotest: FAIL" not in s17
+        and "wait ok id=1 exit=0" in s17
+        and "0 main running" in s18 and s18.count("running") == 1
+        and "kex validation: OK" in s19 and "kex validation: FAIL" not in s19
+    )
+    totals_ok = (
+        serial_u.count("start ok id=") == 5
+        and serial_u.count("wait ok id=") == 5
+        and serial_u.count("wait ok id=1 exit=0") == 3
+        and serial_u.count("wait ok id=1 exit=1") == 2
+        and serial_u.count("1 3 22") == 2
+        and serial_u.count("1 2 8") == 2
+        and serial_u.count("0 0 0") == 1
+        and serial_u.count("wc: missing input") == 1
+        and serial_u.count("wc: file not found") == 2
+    )
+    uutil_ok = (
+        booted_u and u_segs is not None and fwd_ok and direct_ok and totals_ok
+        and "PANIC" not in serial_u
+    )
+    check("userland_utils", uutil_ok,
+          f"fwd_ok={fwd_ok} direct_ok={direct_ok} totals_ok={totals_ok} "
+          f"markers_ok={u_segs is not None} booted={booted_u} serial={serial_u[-7000:]!r}")
+
 def main() -> int:
+    if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
+        print("usage: python tools/build_os.py [--build-only] [--check-golden] [--run-gui] [--out DIR]")
+        print("  --build-only      build images and skip the 47-case boot suite")
+        print("  --check-golden    assert built image hashes against tools/golden-images.sha256")
+        print("  --run-gui         launch the built image in Bochs")
+        print("  --out DIR         copy the built images to DIR")
+        return 0
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except AttributeError:
+        pass
     build_only = "--build-only" in sys.argv[1:]
     run_gui_flag = "--run-gui" in sys.argv[1:]
     persist_flag = "--persist" in sys.argv[1:]
@@ -2139,6 +2514,8 @@ def main() -> int:
         )
         check("kex_objects", obj_ok,
               f"serial_tail={serial_obj[-5000:]!r}")
+
+        run_boot29_userland_utils(tmp, mbr_bin, ldr_bin, krn_exe, root_img)
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
