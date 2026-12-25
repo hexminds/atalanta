@@ -43,16 +43,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 15 KB / 72 lines
+### `docs/development-status.md` — 9 KB / 50 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P26 capability rights, default-deny handles and KEX capability manifests complete (ADR-0041 `Accepted` / TC-044 `Done`, FR-37 `Implemented`); VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 / TC-043); P25 blocking scheduler, exit status, handle I/O syscalls and user runtime complete (ADR-0039 / TC-042)` | 16 | 2.4 |
-| `## Status highlights` | 22 | 4.3 |
-| `## Next steps (recommended order)` | 32 | 0.4 |
-| `## Open items and known issues` | 37 | 5.8 |
-| `## Key numbers (measured 2026-12-25)` | 55 | 0.7 |
-| `## Document map and maintenance` | 67 | 0.3 |
+| `## Current state` | 16 | 5.2 |
+| `## Open items and limits` | 26 | 2.2 |
+| `## Next steps` | 38 | 0.5 |
+| `## Key numbers (measured by command)` | 43 | 1.0 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,16 +65,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 32 KB / 83 lines
+### `docs/requirements.md` — 35 KB / 84 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 30.0 |
-| `## 2. Non-functional requirements` | 59 | 1.2 |
-| `## 3. Users` | 69 | 0.3 |
-| `## 4. Rules` | 77 | 0.4 |
+| `## 1. Functional requirements` | 16 | 32.6 |
+| `## 2. Non-functional requirements` | 60 | 1.4 |
+| `## 3. Users` | 70 | 0.3 |
+| `## 4. Rules` | 78 | 0.4 |
 
-### `docs/high-level-design.md` — 61 KB / 373 lines
+### `docs/high-level-design.md` — 67 KB / 383 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -84,51 +82,52 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 2. Boot chain` | 31 | 1.0 |
 | `## 3. Kernel contract (INV-07)` | 41 | 1.5 |
 | `## 4. Console driver` | 52 | 0.9 |
-| `## 5. Build pipeline` | 60 | 1.1 |
-| `## 6. Module duties` | 76 | 3.7 |
-| `## 7. Host build (Windows-first)` | 94 | 1.3 |
-| `## 8. Decided by ADR-0002` | 100 | 0.5 |
-| `## 9. Decided by ADR-0006` | 108 | 0.7 |
-| `## 10. Decided by ADR-0008` | 119 | 0.9 |
-| `## 11. Decided by ADR-0009` | 128 | 1.0 |
-| `## 12. Decided by ADR-0010` | 137 | 1.1 |
-| `## 13. Decided by ADR-0012` | 145 | 1.3 |
-| `## 14. Decided by ADR-0011` | 153 | 1.6 |
-| `## 15. Decided by ADR-0013` | 163 | 1.6 |
-| `## 16. Decided by ADR-0014` | 172 | 1.6 |
-| `## 17. Decided by ADR-0015` | 181 | 2.3 |
-| `## 18. Decided by ADR-0016` | 190 | 1.7 |
-| `## 19. Decided by ADR-0017` | 200 | 2.0 |
-| `## 20. Decided by ADR-0018` | 212 | 1.4 |
-| `## 21. Decided by ADR-0019` | 222 | 1.4 |
-| `## 22. Decided by ADR-0020` | 232 | 1.2 |
-| `## 23. Decided by ADR-0021` | 242 | 1.6 |
-| `## 24. Decided by ADR-0022` | 251 | 2.2 |
-| `## 25. Decided by ADR-0026` | 261 | 1.9 |
-| `## 26. Decided by ADR-0027` | 271 | 1.3 |
-| `## 27. Decided by ADR-0029` | 280 | 1.4 |
-| `## 28. Decided by ADR-0030` | 289 | 1.5 |
-| `## 29. Decided by ADR-0033` | 298 | 0.9 |
-| `## 30. Decided by ADR-0034` | 307 | 1.4 |
-| `## 31. Decided by ADR-0035` | 318 | 2.1 |
-| `## 32. Decided by ADR-0036` | 329 | 2.0 |
-| `## 33. Static KEX loading and syscall entry` | 339 | 3.2 |
-| `## 34. User string validation` | 350 | 0.6 |
-| `## 35. Decided by ADR-0039` | 356 | 4.3 |
-| `## 36. Decided by ADR-0041` | 365 | 4.2 |
+| `## 5. Build pipeline` | 60 | 1.4 |
+| `## 6. Module duties` | 78 | 3.7 |
+| `## 7. Host build (Windows-first)` | 96 | 1.3 |
+| `## 8. Decided by ADR-0002` | 102 | 0.5 |
+| `## 9. Decided by ADR-0006` | 110 | 0.7 |
+| `## 10. Decided by ADR-0008` | 121 | 0.9 |
+| `## 11. Decided by ADR-0009` | 130 | 1.0 |
+| `## 12. Decided by ADR-0010` | 139 | 1.1 |
+| `## 13. Decided by ADR-0012` | 147 | 1.3 |
+| `## 14. Decided by ADR-0011` | 155 | 1.6 |
+| `## 15. Decided by ADR-0013` | 165 | 1.6 |
+| `## 16. Decided by ADR-0014` | 174 | 1.6 |
+| `## 17. Decided by ADR-0015` | 183 | 2.3 |
+| `## 18. Decided by ADR-0016` | 192 | 1.7 |
+| `## 19. Decided by ADR-0017` | 202 | 2.0 |
+| `## 20. Decided by ADR-0018` | 214 | 1.4 |
+| `## 21. Decided by ADR-0019` | 224 | 1.4 |
+| `## 22. Decided by ADR-0020` | 234 | 1.2 |
+| `## 23. Decided by ADR-0021` | 244 | 1.6 |
+| `## 24. Decided by ADR-0022` | 253 | 2.2 |
+| `## 25. Decided by ADR-0026` | 263 | 1.9 |
+| `## 26. Decided by ADR-0027` | 273 | 1.3 |
+| `## 27. Decided by ADR-0029` | 282 | 1.4 |
+| `## 28. Decided by ADR-0030` | 291 | 1.5 |
+| `## 29. Decided by ADR-0033` | 300 | 0.9 |
+| `## 30. Decided by ADR-0034` | 309 | 1.4 |
+| `## 31. Decided by ADR-0035` | 320 | 2.1 |
+| `## 32. Decided by ADR-0036` | 331 | 2.0 |
+| `## 33. Static KEX loading and syscall entry` | 341 | 3.2 |
+| `## 34. User string validation` | 352 | 0.6 |
+| `## 35. Decided by ADR-0039` | 358 | 4.3 |
+| `## 36. Decided by ADR-0041` | 367 | 4.2 |
+| `## 37. Decided by ADR-0042` | 376 | 5.9 |
 
-### `docs/testing.md` — 21 KB / 100 lines
+### `docs/testing.md` — 23 KB / 101 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 17.1 |
-| `## 4. External dependencies` | 78 | 0.3 |
-| `## 5. Golden policy` | 82 | 0.4 |
-| `## 6. Test data` | 86 | 0.1 |
-| `## 7. Forbidden practices` | 90 | 0.2 |
-| `## 8. Reporting` | 97 | 0.2 |
+| `## 3. Tests` | 47 | 19.0 |
+| `## 4. External dependencies` | 79 | 0.3 |
+| `## 5. Golden policy` | 83 | 0.4 |
+| `## 6. Test data` | 87 | 0.1 |
+| `## 7. Forbidden practices` | 91 | 0.2 |
+| `## 8. Reporting` | 98 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -151,11 +150,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 45 | 0.2 |
 | `## 5. Known gaps` | 49 | 0.6 |
 
-### `docs/traceability.md` — 19 KB / 64 lines
+### `docs/traceability.md` — 20 KB / 65 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 61 | 6.9 |
+| `## Gaps` | 62 | 6.9 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 
@@ -181,7 +180,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 42 KB / 320 lines
+### `docs/plan/roadmap.md` — 43 KB / 322 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -212,9 +211,9 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (complete)` | 273 | 1.6 |
 | `## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)` | 283 | 1.5 |
 | `## 27. Phase P26 — Capability handles and per-process rights boundary (complete)` | 291 | 1.3 |
-| `## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)` | 301 | 0.8 |
-| `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 309 | 0.4 |
-| `## 30. Sequencing rules` | 313 | 0.5 |
+| `## 28. Phase P27 — Object metadata layer and zero-guess loader (complete)` | 301 | 1.3 |
+| `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 311 | 0.4 |
+| `## 30. Sequencing rules` | 315 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

@@ -299,14 +299,69 @@ CAP_FS_WRITE = 0x02
 CAP_CONSOLE = 0x04
 CAP_SPAWN = 0x08
 KEX_DIR_CAPABILITY = 7
+KEX_DIR_RESOURCES = 9
+KEX_DIR_OBJECT = 11
 KEX_CAPABILITY_SIZE = 24
+KEX_OBJECT_SIZE = 32
 KEX_HEADER_SIZE = 72
 KEX_DIR_ENTRY_SIZE = 24
 
+OBJECT_KIND_BLOB_DATA = 1
+OBJECT_KIND_NATIVE_IMAGE = 2
+OBJECT_KIND_SCRIPT_SOURCE = 3
+TRUST_UNTRUSTED_EXTERNAL = 0
+TRUST_USER_TRUSTED = 1
+TRUST_SYSTEM_SIGNED = 2
+EXEC_POLICY_NONE = 0
+EXEC_POLICY_NATIVE_KEX = 1
+EXEC_POLICY_HERMES_SCRIPT = 2
+INTERP_NONE = 0
+INTERP_HERMES_V1 = 1
 
-def kex_add_capability(image: bytes, requested_caps: int, max_memory_bytes: int = 0,
-                       max_threads: int = 0) -> bytes:
-    """Return `image` with a KEX v2 capability manifest appended."""
+# Deterministic order of every build-seeded /bin fixture (ADR-0042 §2.8).
+P27_DISK_FILES = [
+    "hello.kex", "args.kex", "fileio.kex", "iotest.kex", "sleep.kex",
+    "capcon.kex", "capfs.kex", "capnone.kex", "capmem.kex",
+    "renamed.txt", "scriptobj.kex", "script.txt", "blob.kex",
+    "untrusted.kex", "forged.kex", "plain.kex", "legacy.kex",
+    "mismatch.kex", "badscript.kex",
+]
+
+P27_SCRIPT_TEXT = b"#! /bin/should-be-ignored\ncd /etc\npwd\necho script-alpha\necho script-beta\n"
+P27_BAD_SCRIPT_TEXT = b"echo badscript-line-one\necho safe-stage | start /bin/hello.kex\n"
+def kex_native_marker_source(marker: str, exit_code: int = 0) -> str:
+    text = marker + "\n"
+    return (
+        "extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;\n\n"
+        "export unsafe function main(): i32 {\n"
+        f'    let msg: pointer(u8) = "{text}";\n'
+        f"    sys_write(1, msg, {len(text)});\n"
+        f"    return {exit_code};\n"
+        "}\n"
+    )
+
+
+P27_SCRIPT_NATIVE_SOURCE = kex_native_marker_source("script-native-should-not-run", 99)
+
+
+def kex_object_payload(object_kind: int, trust_state: int, exec_policy: int,
+                       interpreter_id: int) -> bytes:
+    return struct.pack("<IIIIQQ", object_kind, trust_state, exec_policy,
+                       interpreter_id, 0, 0)
+
+
+def kex_capability_payload(requested_caps: int, max_memory_bytes: int = 0,
+                           max_threads: int = 0) -> bytes:
+    return struct.pack("<QQII", requested_caps, max_memory_bytes, max_threads, 0)
+
+
+def kex_inject_dirs(image: bytes, entries: list[tuple[int, int, bytes]]) -> bytes:
+    """Append multiple KexDirEntry records and their payloads without overlap.
+
+    Entries are appended after existing directory entries and their payloads,
+    and before both file end and the first loadable segment's file bytes. The
+    header dir_count and header_crc32 are updated (ADR-0042 §2.7).
+    """
     data = bytearray(image)
     if len(data) < KEX_HEADER_SIZE:
         raise ValueError("image is shorter than a KEX header")
@@ -318,26 +373,45 @@ def kex_add_capability(image: bytes, requested_caps: int, max_memory_bytes: int 
     seg_off = struct.unpack_from("<Q", data, 24)[0]
     seg_count = struct.unpack_from("<I", data, 32)[0]
     seg_stride = struct.unpack_from("<I", data, 36)[0]
-    entry_off = dir_off + dir_count * dir_stride
-    payload_off = entry_off + dir_stride
-    # The manifest must not overlap the loadable segment data.
     first_data = len(data)
     for i in range(seg_count):
         off = struct.unpack_from("<Q", data, seg_off + i * seg_stride + 8)[0]
         size = struct.unpack_from("<Q", data, seg_off + i * seg_stride + 24)[0]
         if size and off < first_data:
             first_data = off
-    if payload_off + KEX_CAPABILITY_SIZE > min(len(data), first_data):
-        raise ValueError("no room for a capability manifest")
-    struct.pack_into("<IIQQ", data, entry_off, KEX_DIR_CAPABILITY, 0,
-                     payload_off, KEX_CAPABILITY_SIZE)
-    struct.pack_into("<QQII", data, payload_off, requested_caps,
-                     max_memory_bytes, max_threads, 0)
-    struct.pack_into("<I", data, 48, dir_count + 1)
+    entry_off = dir_off + dir_count * dir_stride
+    table_end = entry_off + len(entries) * dir_stride
+    payload_off = table_end
+    for i in range(dir_count):
+        poff = struct.unpack_from("<Q", data, dir_off + i * dir_stride + 8)[0]
+        plen = struct.unpack_from("<Q", data, dir_off + i * dir_stride + 16)[0]
+        if poff + plen > payload_off:
+            payload_off = poff + plen
+    cursor = payload_off
+    for _dtype, _flags, payload in entries:
+        cursor += len(payload)
+    limit = min(len(data), first_data)
+    if table_end > limit or cursor > limit:
+        raise ValueError("no room for KEX directory entries and payloads")
+
+    payload_off = cursor - sum(len(p) for _d, _f, p in entries)
+    for idx, (dtype, flags, payload) in enumerate(entries):
+        struct.pack_into("<IIQQ", data, entry_off + idx * dir_stride, dtype, flags,
+                         payload_off, len(payload))
+        data[payload_off:payload_off + len(payload)] = payload
+        payload_off += len(payload)
+    struct.pack_into("<I", data, 48, dir_count + len(entries))
     header = bytearray(data[:KEX_HEADER_SIZE])
     header[68:72] = b"\x00\x00\x00\x00"
     struct.pack_into("<I", data, 68, zlib.crc32(bytes(header)))
     return bytes(data)
+
+
+def kex_add_capability(image: bytes, requested_caps: int, max_memory_bytes: int = 0,
+                       max_threads: int = 0) -> bytes:
+    """Return `image` with a KEX v2 capability manifest appended."""
+    payload = kex_capability_payload(requested_caps, max_memory_bytes, max_threads)
+    return kex_inject_dirs(image, [(KEX_DIR_CAPABILITY, 0, payload)])
 
 
 def inject_capability(path: Path, requested_caps: int, max_memory_bytes: int = 0) -> bool:
@@ -546,6 +620,153 @@ def build_hello_kex(tmp: Path, data: bytes) -> bool:
     return True
 
 
+def build_trust_anchors(tmp: Path, anchors: list[tuple[bytes, int]]) -> bool:
+    """Emit and assemble the kernel-resident SHA-256 trust table (ADR-0042 §2.3).
+
+    Sorted by digest for byte determinism (INV-08); each record is 32 digest
+    bytes followed by a 4-byte little-endian trust level (stride 36).
+    """
+    source = tmp / "trust_anchors.ttm"
+    lines = [
+        "bits 64", "section .text", "global trust_anchor_table",
+        "global trust_anchor_count",
+        "trust_anchor_table:", "    lea rax, [rel trust_anchor_bytes]", "    ret",
+        "trust_anchor_count:", f"    mov eax, {len(anchors)}", "    ret",
+        "trust_anchor_bytes:",
+    ]
+    for digest, trust in anchors:
+        raw = digest + struct.pack("<I", trust)
+        lines.append("    db " + ", ".join(str(b) for b in raw))
+    source.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    rc, out, _ = run_tool([TATUM, "-f", "win64", "-o", str(tmp / "trust_anchors.obj"), str(source)])
+    if rc != 0 or not (tmp / "trust_anchors.obj").is_file():
+        print(f"  [build] trust_anchors.ttm failed (rc={rc})\n{out}")
+        return False
+    print(f"  [build] trust_anchors.ttm -> trust_anchors.obj ok ({len(anchors)} anchors)")
+    return True
+
+
+def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
+    """Compile KEX fixtures, inject capability/object/resource dirs and hash.
+
+    Hashing runs strictly after all directory injections so the trust anchor
+    binds object_kind, trust_state, exec_policy and requested_caps to payload
+    bytes (ADR-0042 §2.3.1). Returns sorted (digest, trust) pairs or None.
+    """
+    runtime_ok = build_user_runtime(tmp)
+    if not runtime_ok:
+        return None
+    simple = [
+        ("hello", HELLO_SOURCE),
+        ("args", ARGS_SOURCE),
+    ]
+    for name, source in simple:
+        if not compile_user_kex(name, source, tmp / f"{name}.kex"):
+            return None
+    runtime_kex = [
+        ("fileio", FILEIO_SOURCE),
+        ("iotest", IOTEST_SOURCE),
+        ("sleep", SLEEP_SOURCE),
+        ("capcon", CAPCON_SOURCE),
+        ("capfs", CAPFS_SOURCE),
+        ("capnone", CAPNONE_SOURCE),
+        ("capmem", CAPMEM_SOURCE),
+    ]
+    for name, source in runtime_kex:
+        if not compile_runtime_kex(name, source, tmp / "runtime.obj", tmp / f"{name}.kex"):
+            return None
+
+    # Existing 9 native fixtures: all carry NATIVE_IMAGE / SYSTEM_SIGNED /
+    # EXEC_NATIVE_KEX / INTERP_NONE and sit in the anchor at trust level 2.
+    cap_manifests = {
+        "capcon": CAP_CONSOLE,
+        "capfs": CAP_CONSOLE | CAP_FS_READ,
+        "capnone": 0,
+        "capmem": CAP_CONSOLE | CAP_FS_READ,
+    }
+    native_obj = kex_object_payload(
+        OBJECT_KIND_NATIVE_IMAGE, TRUST_SYSTEM_SIGNED, EXEC_POLICY_NATIVE_KEX, INTERP_NONE)
+    for name in ["hello", "args", "fileio", "iotest", "sleep", "capcon", "capfs", "capnone", "capmem"]:
+        entries = []
+        if name in cap_manifests:
+            cap_max = 16 if name == "capmem" else 0
+            entries.append((KEX_DIR_CAPABILITY, 0,
+                            kex_capability_payload(cap_manifests[name], cap_max)))
+        entries.append((KEX_DIR_OBJECT, 0, native_obj))
+        path = tmp / f"{name}.kex"
+        path.write_bytes(kex_inject_dirs(path.read_bytes(), entries))
+
+    # Renamed copy is byte-identical to final hello.kex (ADR-0042 §2.8).
+    hello_bytes = (tmp / "hello.kex").read_bytes()
+    (tmp / "renamed.txt").write_bytes(hello_bytes)
+
+    # Script positive fixtures: type 11 selects the built-in Hermes script
+    # runtime even though the KEX native main would fail loudly if executed.
+    if not compile_runtime_kex("scriptobj", P27_SCRIPT_NATIVE_SOURCE, tmp / "runtime.obj",
+                               tmp / "scriptobj.kex"):
+        return None
+    script_obj = kex_object_payload(
+        OBJECT_KIND_SCRIPT_SOURCE, TRUST_USER_TRUSTED, EXEC_POLICY_HERMES_SCRIPT, INTERP_HERMES_V1)
+    script_bytes = kex_inject_dirs(
+        (tmp / "scriptobj.kex").read_bytes(),
+        [(KEX_DIR_OBJECT, 0, script_obj), (KEX_DIR_RESOURCES, 0, P27_SCRIPT_TEXT)],
+    )
+    (tmp / "scriptobj.kex").write_bytes(script_bytes)
+    (tmp / "script.txt").write_bytes(script_bytes)
+
+    # Negative fixtures (each object record differs from positive triples or
+    # its trust / anchor membership fails policy).
+    negative_native = [
+        ("blob", "blob-native-ran", kex_object_payload(OBJECT_KIND_BLOB_DATA, TRUST_USER_TRUSTED,
+                                                      EXEC_POLICY_NONE, INTERP_NONE), None),
+        ("untrusted", "untrusted-native-ran", kex_object_payload(OBJECT_KIND_NATIVE_IMAGE, TRUST_UNTRUSTED_EXTERNAL,
+                                                               EXEC_POLICY_NATIVE_KEX, INTERP_NONE), None),
+        ("forged", "forged-native-ran", native_obj, None),
+        ("legacy", "legacy-native-ran", None, CAP_CONSOLE),
+        ("mismatch", "mismatch-native-ran", kex_object_payload(OBJECT_KIND_NATIVE_IMAGE, TRUST_USER_TRUSTED,
+                                                             EXEC_POLICY_HERMES_SCRIPT, INTERP_HERMES_V1), None),
+    ]
+    neg_bytes = {}
+    for name, marker, obj_payload, cap_req in negative_native:
+        if not compile_runtime_kex(name, kex_native_marker_source(marker), tmp / "runtime.obj",
+                                   tmp / f"{name}.kex"):
+            return None
+        raw = (tmp / f"{name}.kex").read_bytes()
+        entries = []
+        if cap_req is not None:
+            entries.append((KEX_DIR_CAPABILITY, 0, kex_capability_payload(cap_req)))
+        if obj_payload is not None:
+            entries.append((KEX_DIR_OBJECT, 0, obj_payload))
+        raw = kex_inject_dirs(raw, entries)
+        (tmp / f"{name}.kex").write_bytes(raw)
+        neg_bytes[name] = raw
+    blob_bytes = neg_bytes["blob"]
+    mismatch_bytes = neg_bytes["mismatch"]
+
+    (tmp / "plain.kex").write_bytes(b"plain text, not a KEX container\n")
+
+    if not compile_runtime_kex("badscript", P27_SCRIPT_NATIVE_SOURCE, tmp / "runtime.obj",
+                               tmp / "badscript.kex"):
+        return None
+    badscript_bytes = kex_inject_dirs(
+        (tmp / "badscript.kex").read_bytes(),
+        [(KEX_DIR_OBJECT, 0, script_obj), (KEX_DIR_RESOURCES, 0, P27_BAD_SCRIPT_TEXT)])
+    (tmp / "badscript.kex").write_bytes(badscript_bytes)
+
+    # Anchor provisioning: 9 native fixtures + untrusted.kex at trust 2 (digest
+    # present, narrowed to 0 by manifest); script, blob, mismatch and badscript
+    # at trust 1. forged.kex and legacy.kex are deliberately not anchored.
+    trust2_names = ["hello", "args", "fileio", "iotest", "sleep",
+                    "capcon", "capfs", "capnone", "capmem", "untrusted"]
+    trust1_bytes = [blob_bytes, script_bytes, mismatch_bytes, badscript_bytes]
+    anchor_map: dict[bytes, int] = {}
+    for name in trust2_names:
+        anchor_map[hashlib.sha256((tmp / f"{name}.kex").read_bytes()).digest()] = TRUST_SYSTEM_SIGNED
+    for raw in trust1_bytes:
+        anchor_map[hashlib.sha256(raw).digest()] = TRUST_USER_TRUSTED
+    return sorted(anchor_map.items(), key=lambda item: item[0])
+
+
 def build(tmp: Path) -> bool:
     """Run the build pipeline; return True when all steps exit 0.
 
@@ -577,6 +798,21 @@ def build(tmp: Path) -> bool:
         else:
             print(f"  [build] {name} ok")
 
+    # P27 (ADR-0042 §2.7): compile and fully inject every user KEX fixture
+    # first, compute final-byte SHA-256 trust anchors, assemble the Tatum trust
+    # table and embed hello.kex before compiling kernel units (kernel.mtm does
+    # not embed the fixtures, so it only depends on trust_anchors.obj at link).
+    trust_obj = tmp / "trust_anchors.obj"
+    anchors = None
+    if ok:
+        anchors = build_disk_kex_fixtures(tmp)
+        if anchors is None:
+            ok = False
+    if ok:
+        ok = build_trust_anchors(tmp, anchors)
+    if ok:
+        ok = build_hello_kex(tmp, (tmp / "hello.kex").read_bytes())
+
     # Kernel units (TC-041): compile each Matum unit to its own object, then
     # link them together with the ISR stubs and the embedded KEX object.
     kernel_units = [
@@ -584,6 +820,7 @@ def build(tmp: Path) -> bool:
         ("console", KERNEL_DIR / "console.mtm"),
         ("heap", KERNEL_DIR / "heap.mtm"),
         ("ata", KERNEL_DIR / "ata.mtm"),
+        ("sha256", KERNEL_DIR / "sha256.mtm"),
     ]
     kernel_objs = []
     for unit_name, src in kernel_units:
@@ -613,43 +850,10 @@ def build(tmp: Path) -> bool:
             except OSError:
                 pass
 
-    if ok:
-        ok = compile_user_kex("hello", HELLO_SOURCE, tmp / "hello.kex")
-    if ok:
-        ok = compile_user_kex("args", ARGS_SOURCE, tmp / "args.kex")
-    if ok:
-        ok = build_user_runtime(tmp)
-    if ok:
-        ok = compile_runtime_kex("fileio", FILEIO_SOURCE, tmp / "runtime.obj", tmp / "fileio.kex")
-    if ok:
-        ok = compile_runtime_kex("iotest", IOTEST_SOURCE, tmp / "runtime.obj", tmp / "iotest.kex")
-    if ok:
-        ok = compile_runtime_kex("sleep", SLEEP_SOURCE, tmp / "runtime.obj", tmp / "sleep.kex")
-    if ok:
-        ok = compile_runtime_kex("capcon", CAPCON_SOURCE, tmp / "runtime.obj", tmp / "capcon.kex")
-    if ok:
-        ok = compile_runtime_kex("capfs", CAPFS_SOURCE, tmp / "runtime.obj", tmp / "capfs.kex")
-    if ok:
-        ok = compile_runtime_kex("capnone", CAPNONE_SOURCE, tmp / "runtime.obj", tmp / "capnone.kex")
-    if ok:
-        ok = compile_runtime_kex("capmem", CAPMEM_SOURCE, tmp / "runtime.obj", tmp / "capmem.kex")
-    # Capability manifests (ADR-0041 §2.7): capcon declares CAP_CONSOLE only,
-    # capfs declares CAP_CONSOLE|CAP_FS_READ, capnone declares nothing and
-    # capmem declares a memory ceiling below its own loadable size.
-    if ok:
-        ok = inject_capability(tmp / "capcon.kex", CAP_CONSOLE)
-    if ok:
-        ok = inject_capability(tmp / "capfs.kex", CAP_CONSOLE | CAP_FS_READ)
-    if ok:
-        ok = inject_capability(tmp / "capnone.kex", 0)
-    if ok:
-        ok = inject_capability(tmp / "capmem.kex", CAP_CONSOLE | CAP_FS_READ, 16)
-    if ok:
-        ok = build_hello_kex(tmp, (tmp / "hello.kex").read_bytes())
-
     # Link the kernel object with the ISR stubs into a PE64 executable.
     if ok:
-        link_inputs = [str(obj) for obj in kernel_objs] + [str(isr_obj), str(font_obj), str(tmp / "hello_kex.obj")]
+        link_inputs = ([str(obj) for obj in kernel_objs] +
+                       [str(isr_obj), str(font_obj), str(tmp / "hello_kex.obj"), str(trust_obj)])
         rc, out, _dur = run_tool(
             [TATUM_LINK, "--image-base", "0x100000", "-e", "kernel_main",
              "-o", str(krn_exe)] + link_inputs,
@@ -1077,15 +1281,7 @@ def main() -> int:
 
         root_img = tmp / "atalanta-root.img"
         root_img.write_bytes(fat32_format.format_fat32([
-            ("hello.kex", (tmp / "hello.kex").read_bytes()),
-            ("args.kex", (tmp / "args.kex").read_bytes()),
-            ("fileio.kex", (tmp / "fileio.kex").read_bytes()),
-            ("iotest.kex", (tmp / "iotest.kex").read_bytes()),
-            ("sleep.kex", (tmp / "sleep.kex").read_bytes()),
-            ("capcon.kex", (tmp / "capcon.kex").read_bytes()),
-            ("capfs.kex", (tmp / "capfs.kex").read_bytes()),
-            ("capnone.kex", (tmp / "capnone.kex").read_bytes()),
-            ("capmem.kex", (tmp / "capmem.kex").read_bytes()),
+            (name, (tmp / name).read_bytes()) for name in P27_DISK_FILES
         ]))
         root_sha = hashlib.sha256(root_img.read_bytes()).hexdigest()
         print(f"[image] {root_img.name} sha256={root_sha}")
@@ -1884,6 +2080,65 @@ def main() -> int:
               and "capmem: loaded" not in serial_caps
               and "PANIC" not in serial_caps,
               f"serial={serial_caps[:4000]!r}")
+
+        # Boot 28: P27 object metadata, kernel SHA-256 trust anchor and
+        # zero-guess dual-runtime dispatch (ADR-0042 / FR-38 / NFR-05). Every
+        # step finishes with an expanded `$env:OS` marker so cumulative serial
+        # matching never returns before the command has actually completed.
+        os_obj = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_obj.img")
+        obj_steps = []
+        obj_commands = [
+            "start -w /bin/renamed.txt",
+            "start /bin/scriptobj.kex",
+            "start -w /bin/script.txt",
+            "pwd",
+            "start /bin/blob.kex",
+            "start /bin/untrusted.kex",
+            "start /bin/forged.kex",
+            "start /bin/plain.kex",
+            "start /bin/legacy.kex",
+            "start /bin/mismatch.kex",
+            "start /bin/badscript.kex",
+            "ps",
+            "kextest",
+        ]
+        for idx, command in enumerate(obj_commands, start=1):
+            tag = f"r{idx}"
+            obj_steps.append((
+                f"{command}\necho $env:OS-{tag}\n".encode("ascii"),
+                f"Matum x64 OS-{tag}\n",
+                15.0 if command == "kextest" else 8.0,
+            ))
+        serial_obj, _, booted_obj = boot_and_drive(tmp, os_obj, root_img, obj_steps)
+        markers_ok = booted_obj and all(
+            f"Matum x64 OS-r{idx}\n" in serial_obj for idx in range(1, len(obj_commands) + 1)
+        )
+        obj_ok = (
+            markers_ok
+            and serial_obj.count("start ok id=") == 1
+            and serial_obj.count("wait ok id=") == 1
+            and "hello from ring 3" in serial_obj
+            and serial_obj.count("script-beta\nscript ok\n") == 2
+            and serial_obj.count("script-alpha\nscript-beta\n") == 2
+            and serial_obj.count("script ok\nroot@hermes: /home/root #") == 2
+            and serial_obj.count("/etc\n") == 2
+            and "/home/root\n" in serial_obj
+            and serial_obj.count("start: not permitted") == 6
+            and serial_obj.count("start: invalid image") == 1
+            and "script-native-should-not-run" not in serial_obj
+            and "badscript-line-one" not in serial_obj
+            and "blob-native-ran" not in serial_obj
+            and "untrusted-native-ran" not in serial_obj
+            and "forged-native-ran" not in serial_obj
+            and "mismatch-native-ran" not in serial_obj
+            and "legacy-native-ran" not in serial_obj
+            and "kex validation: OK" in serial_obj
+            and "kex validation: FAIL" not in serial_obj
+            and serial_obj.count("0 main running") >= 1
+            and "PANIC" not in serial_obj
+        )
+        check("kex_objects", obj_ok,
+              f"serial_tail={serial_obj[-5000:]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

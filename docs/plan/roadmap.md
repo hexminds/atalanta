@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.50
+version: 0.51
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -298,13 +298,15 @@ P26 turns the P25 handle table into a capability-carrying table with explicit pe
 
 Exit criteria for P26: FR-37, ADR-0041 (`Accepted`), TC-044 (`Done`), the `kex_caps` boot check passing alongside all prior checks with `--check-golden` and both golden hashes regenerated — all met. `CAP_FS_WRITE` and `CAP_SPAWN` remain declared but ungranted in P26 (no writable handle and no process-creation syscall); per-object policies belong to P27.
 
-## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)
+## 28. Phase P27 — Object metadata layer and zero-guess loader (complete)
 
-P27 completes the ADR-0032 North Star (NFR-05): an on-disk object metadata layer (`object_kind`, `trust_state`, `exec_policy` — FAT32 sidecar or successor filesystem, decided in its own ADR) and a zero-guess loader that binds execution to typed metadata and capability checks rather than file-name suffixes.
+P27 implements the object-metadata and typed-execution increments of the ADR-0032 North Star (Steps 3 and 5, NFR-05): an embedded `KEX_DIR_OBJECT` directory record (type 11 `KexObjectMeta` carrying `object_kind`, `trust_state`, `exec_policy` and `interpreter_id`), a kernel-resident SHA-256 digest trust anchor computed after all directory injections, and a zero-guess dispatch table binding native KEX or the built-in Hermes script runtime without inspecting file-name suffixes or `#!` lines.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P27.1 | Object metadata layer, trust-root verification and zero-guess loader enforcing NFR-05 (ADR TBD / TC TBD) | L2/L3 | Renaming an executable object does not change its execution; a `BLOB_DATA` or `UNTRUSTED_EXTERNAL` object is refused even with a `.kex` suffix; NFR-05 moves to `Implemented` |
+| P27.1 | Object metadata layer, trust-root verification and zero-guess loader enforcing NFR-05 (ADR-0042 `Accepted` / TC-045 `Done`) | L2 | Renaming an executable object does not change its execution; a `BLOB_DATA` or `UNTRUSTED_EXTERNAL` object is refused even with a `.kex` suffix; NFR-05 moves to `Implemented` |
+
+Exit criteria for P27: FR-38 `Implemented`, NFR-05 `Implemented`, ADR-0042 `Accepted`, TC-045 `Done`, the `kex_objects` boot check passing alongside all prior checks with `--check-golden` and both golden hashes regenerated — all met (measured in `docs/development-status.md` and `.ai/task-cards/TC-045-p27-object-metadata-and-zero-guess-loader.md`).
 
 ## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)
 

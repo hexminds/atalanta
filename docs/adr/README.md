@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.58
+version: 0.59
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -79,6 +79,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0039](0039-blocking-scheduler-exit-status-and-handle-io-syscalls.md) | Blocking scheduler, exit status and handle I/O syscalls | Accepted |
 | [ADR-0040](0040-vbe-framebuffer-console-and-hermes-tui.md) | VBE 1024x768x32 linear framebuffer console and full-screen Hermes TUI | Accepted |
 | [ADR-0041](0041-capability-rights-and-default-deny-handle-inheritance.md) | Capability rights masks, default-deny handle inheritance and KEX capability manifest enforcement | Accepted |
+| [ADR-0042](0042-object-metadata-trust-anchor-and-zero-guess-loader.md) | Object metadata layer, kernel trust anchor and zero-guess dual-runtime loader | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

@@ -1,7 +1,7 @@
 ---
 title: KEX v2 Executable Format Specification and Atalanta Design
 doc_id: KEX-FORMAT
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -156,6 +156,7 @@ let KEX_DIR_CAPABILITY: u32 = 7;      // sandbox capability manifest (syscalls /
 let KEX_DIR_DEBUG_INFO: u32 = 8;      // debug info (DWARF or a minimal custom line table)
 let KEX_DIR_RESOURCES: u32 = 9;       // embedded resources (icons, config, localisation text)
 let KEX_DIR_METADATA: u32 = 10;       // program metadata (version, author, package name, key/value)
+let KEX_DIR_OBJECT: u32 = 11;         // typed object metadata (KexObjectMeta: kind, trust ceiling, exec policy, interpreter id)
 
 // 0x80000000 and above are reserved for vendor/third-party extensions
 let KEX_DIR_VENDOR_BASE: u32 = 0x80000000;
@@ -240,10 +241,31 @@ struct KexCapability {
 | `0x0000000000000001` | `CAP_FS_READ` | `open` of a regular FAT32 file for reading and `read` on file handles | yes |
 | `0x0000000000000002` | `CAP_FS_WRITE` | Open/write regular files for writing | declared, reserved (no writable handle exists) |
 | `0x0000000000000004` | `CAP_CONSOLE` | Console handles `0/1/2` and `putstr` | yes |
-| `0x0000000000000008` | `CAP_SPAWN` | Create a child process | declared, reserved (no process-creation syscall exists) |
+| `0x0000000000000008` | `CAP_SPAWN` | Create a child process via `start` (kernel-internal `spawn` is not a user syscall) | checked on native `start` caller since P27 (ADR-0042); not granted by any profile |
 
 - Bits outside this table are ignored by the capability gate: the effective mask is `profile_mask AND requested_caps` where the grant profile comes from the creator (`default` `0x5`, `console` `0x4`, `none` `0x0`), so an image manifest can only narrow the grant, never widen it. An image without a manifest receives the full grant profile.
-- Validation and directory rules: a `KEX_DIR_CAPABILITY` (type 7) entry is a known directory and is accepted even with `KEX_DIR_FLAG_REQUIRED`; every other directory type with `KEX_DIR_FLAG_REQUIRED` is still rejected. Bounds checks (`file_offset <= size`, `entry_size <= file_size - file_offset`) are unchanged, and the manifest entry must have `size >= 24` for the full `KexCapability` record, otherwise the image is invalid.
+- Validation and directory rules: a `KEX_DIR_CAPABILITY` (type 7) entry is a known directory and is accepted even with `KEX_DIR_FLAG_REQUIRED`; `KEX_DIR_OBJECT` (type 11, §3.4) is the other known type allowed to carry `KEX_DIR_FLAG_REQUIRED`. Every other directory type with `KEX_DIR_FLAG_REQUIRED` is still rejected. Bounds checks (`file_offset <= size`, `entry_size <= file_size - file_offset`) are unchanged, and the manifest entry must have `size >= 24` for the full `KexCapability` record, otherwise the image is invalid.
+
+### 3.4 Typed object metadata (`KEX_DIR_OBJECT`) and script resources
+
+For P27 (ADR-0042), an executable object's identity, trust ceiling and runtime binding travel inside the KEX container rather than in its file name or first line.
+
+```matum
+// KexObjectMeta (32 bytes, carried by KEX_DIR_OBJECT = 11)
+struct KexObjectMeta {
+    object_kind: u32;       // 0x00: 0 UNSPECIFIED, 1 BLOB_DATA, 2 NATIVE_IMAGE, 3 SCRIPT_SOURCE (4+ reserved, non-executable)
+    trust_state: u32;       // 0x04: requested trust ceiling: 0 UNTRUSTED_EXTERNAL, 1 USER_TRUSTED, 2 SYSTEM_SIGNED
+    exec_policy: u32;       // 0x08: 0 EXEC_POLICY_NONE, 1 EXEC_NATIVE_KEX, 2 EXEC_HERMES_SCRIPT
+    interpreter_id: u32;    // 0x0C: 0 INTERP_NONE, 1 INTERP_HERMES_V1 (built-in Hermes script interpreter inside kernel.exe)
+    reserved0: u64;         // 0x10: must be 0
+    reserved1: u64;         // 0x18: must be 0
+}
+```
+
+- **Directory and structural rules**: `KEX_DIR_OBJECT` (type 11) is a known directory type; `KEX_DIR_FLAG_REQUIRED` is permitted for types 7 and 11 only, and type 11 must satisfy bounds checks with `size >= 32`, otherwise `kex_validate` rejects the image (code 4, reported by `start` as `start: invalid image`). `size >= 32` permits future record extensions. At admission (`kex_object_read`), duplicate type 11 entries or non-zero `reserved0`/`reserved1` are malformed (`start: invalid image`); a missing type 11 entry is untyped and refused by policy (`start: not permitted`), never guessed.
+- **Trust root and effective trust**: `tools/build_os.py` computes `hashlib.sha256` over the complete final image bytes *after* all directory injections (capability, object and script resource) and emits a kernel-resident Tatum table (`trust_anchors.obj`, stride 36: 32 digest bytes + little-endian `u32` trust level, sorted by digest) linked into `kernel.exe` on the boot floppy. The kernel hashes the loaded image with pure Matum `kernel/sha256.mtm` and looks up `anchor_trust` (`0` when absent). `effective_trust = min(anchor_trust, manifest.trust_state)`; `trust_state > 2` is refused and execution requires `effective_trust >= 1` (`USER_TRUSTED`). A manifest narrows trust but never grants it; `SYSTEM_SIGNED` here means digest provisioned in the kernel build-time trust anchor at level 2, not an on-disk PKI signature (`KEX_FLAG_SIGNED` and `KEX_DIR_SIGNATURE` remain unimplemented and rejected).
+- **Script payload carrier**: a `SCRIPT_SOURCE` object executed under `EXEC_HERMES_SCRIPT` / `INTERP_HERMES_V1` stores its Hermes command text in a unique `KEX_DIR_RESOURCES` (type 9, `flags = 0`, `1 <= size <= 4096`) payload. Lines split on `\n` (preceding `\r` stripped, outer spaces trimmed); embedded NUL bytes are forbidden; blank lines and lines whose first non-space byte is `#` (including `#!`) are comments and never name an interpreter path. At most 32 command lines of at most 119 trimmed bytes each are allowed, and the first whitespace-delimited token of every `|`-separated stage must not be in `{start, spawn, kill, halt, reboot, exit, dbg}`. Every line is validated before line 1 runs; pre-validation failure produces `start: not permitted` with zero commands executed and no shell state touched.
+- **Script execution semantics**: after pre-validation succeeds, the runner saves `g_cmd[128]`, `g_cmd_len`, `g_cwd_cluster`, `g_cwd_path[128]` and `g_stdin_active`/`g_stdin_len`, clears stdin state, runs each command line synchronously through `shell_exec()`, restores all saved state and prints `script ok\n` via `kputs`. Individual command errors inside a script print their normal Hermes messages and the script proceeds to `script ok`. Because execution is synchronous in the shell context, neither `start ok id=...` nor `wait ok id=...` is printed for scripts and `start` vs `start -w` behave identically.
 - `max_memory_bytes`: when non-zero, the sum of `mem_size` over all `KEX_SEG_LOAD` and `KEX_SEG_STACK` segments must not exceed it; otherwise loading is refused with `start: not permitted` and no process runs. `0` means unlimited. `max_threads` is recorded but not enforced (P26 has no thread-creation syscall) and `reserved` keeps its reserved meaning. `tools/build_os.py` writes manifests into built KEX fixtures with a stdlib-only post-processor (`kex_add_capability`) that appends the `KexDirEntry` and 24-byte payload into the free area after the directory table and recomputes `header_crc32` with CRC-32/IEEE (`zlib.crc32`).
 
 ## 4. Loader contract
@@ -254,9 +276,10 @@ struct KexCapability {
    - Validate every `KEX_SEG_LOAD` segment: `vaddr + mem_size` does not overflow, does not overlap, and never intrudes into the kernel's high-half address space.
    - Enforce **W^X**: refuse to load a segment that carries both `KEX_PERM_W` and `KEX_PERM_X`.
 2. **Directory-table scan.**
-   - Walk `KexDirEntry`. If an unknown `type` carries `KEX_DIR_FLAG_REQUIRED`, **reject immediately**; otherwise skip silently.
+   - Walk `KexDirEntry`. If an unknown `type` carries `KEX_DIR_FLAG_REQUIRED`, **reject immediately**; otherwise skip silently. Known types with `KEX_DIR_FLAG_REQUIRED` allowed are type 7 (`size >= 24`) and type 11 (`size >= 32`).
    - If `KEX_FLAG_SIGNED` is set, verify `KEX_DIR_SIGNATURE` before mapping.
-3. **Memory mapping and relocation.**
+3. **Object admission and memory mapping.**
+   - For Hermes `start` targets, object admission (`kex_object_admit`, ADR-0042 §2.5) runs after `kex_validate` and **before any thread/process slot or page is allocated**: `effective_trust = min(anchor_trust, trust_state)` must be `>= 1` (`trust_state <= 2`) and the `(object_kind, exec_policy, interpreter_id)` triple must match the dispatch table — `(2, 1, 0)` `NATIVE_IMAGE`/`EXEC_NATIVE_KEX`/`INTERP_NONE` (native `kex_load_process` path plus caller `CAP_SPAWN` check in `g_proc_caps`; `manifest.requested_caps` and `max_memory_bytes` narrowing unchanged) or `(3, 2, 1)` `SCRIPT_SOURCE`/`EXEC_HERMES_SCRIPT`/`INTERP_HERMES_V1` (built-in Hermes script runtime, §3.4). Every other triple or missing type 11 is refused with `start: not permitted` after freeing the image with zero side effects; malformed type 11 records print `start: invalid image` and non-KEX bytes keep `start: invalid image` from `kex_validate`. Structural `kex_validate`/`kex_load_process` semantics and kernel-internal `spawn hello` loading are unchanged.
    - If a `KEX_SEG_INTERP` (dynamic loader) is present, the kernel maps both the program and the `interp` (e.g. `/lib/kld.kso`) and hands control to `interp`, which parses `DYNAMIC`/`DYNSYM`/`RELOC`; for a fully static link (`KEX_FLAG_STATIC`), start directly at `entry_vaddr`.
    - Record the `KEX_SEG_TLS` template address and size so the main thread, and later child threads, can allocate a thread control block (TCB).
 4. **Auxiliary vector (auxv).**
@@ -266,7 +289,7 @@ struct KexCapability {
 
 The initial RSP is 16-byte aligned. Eight-byte words contain argc, the argv pointers and a zero terminator, the envp pointers and a zero terminator, then auxiliary type/value pairs terminated by a zero pair. The auxiliary types are 1 for base address, 2 for entry address, 3 for page size, 4 for the TLS template and 5 for the random seed address. Types 4 and 5 have value zero in this increment. The crt0 stub calls main(argc, argv, envp) with Win64 stack alignment and 32 bytes of shadow space, then calls exit with the return value.
 
-The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9; a negative result is an error. Syscalls 0..10: 0 `putstr(s)`, 1 `exit(status)`, 2 `open(path, flags)`, 3 `read(fd, buf, len)`, 4 `write(fd, buf, len)`, 5 `close(fd)`, 6 `wait(tid)`, 7 `getpid()`, 8 `yield()`, 9 `sleep(ms)` (ADR-0039), and 10 `getcaps()` returning the caller's effective capability mask (ADR-0041); unknown numbers return -38. Capability-class violations return `-1` (`EPERM`), with handle-level errors unchanged (ADR-0041 §2.5). RCX and R11 are clobbered by the instruction. An Atalanta-owned `user/runtime.ttm` stub provides `_start` and the `sys_*` wrappers; Matum user programs compile as Win64 objects and link with it via `tatum-link --target=kex --image-base=0x8000000000 -e _start` (ADR-0039 §2.5).
+The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9; a negative result is an error. Syscalls 0..10: 0 `putstr(s)`, 1 `exit(status)`, 2 `open(path, flags)`, 3 `read(fd, buf, len)`, 4 `write(fd, buf, len)`, 5 `close(fd)`, 6 `wait(tid)`, 7 `getpid()`, 8 `yield()`, 9 `sleep(ms)` (ADR-0039), and 10 `getcaps()` returning the caller's effective capability mask (ADR-0041); unknown numbers return -38. Capability-class violations return `-1` (`EPERM`), with handle-level errors unchanged (ADR-0041 §2.5). RCX and R11 are clobbered by the instruction. An Atalanta-owned `user/runtime.ttm` stub provides `_start` and the `sys_*` wrappers; Matum user programs compile as Win64 objects and link with it via `tatum-link --target=kex --image-base=0x8000000000 -e _start` (ADR-0039 §2.5). P27 (ADR-0042) adds no syscall numbers (still 0..10) and no built-in Hermes commands (still 37); script objects execute synchronously in the shell and create no ring-3 thread.
 
 ## 5. Toolchain guidance
 

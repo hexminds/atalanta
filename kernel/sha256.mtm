@@ -1,0 +1,183 @@
+// kernel/sha256.mtm — pure Matum FIPS-180-4 SHA-256 (ADR-0042 §2.3, INV-05)
+// No third-party runtime and no module-scope initialized state (Matum drops
+// module initializers, so every constant lives in function locals).
+
+unsafe function sha256_rotr(x: u32, n: u32): u32 {
+    let r: u32 = (x >> n) | (x << (cast(u32, 32) - n));
+    return r & cast(u32, 0xFFFFFFFF);
+}
+
+unsafe function sha256_compress(state: u64, block: pointer(u8)): void {
+    let k: u32[64];
+    k[0] = cast(u32, 0x428A2F98); k[1] = cast(u32, 0x71374491);
+    k[2] = cast(u32, 0xB5C0FBCF); k[3] = cast(u32, 0xE9B5DBA5);
+    k[4] = cast(u32, 0x3956C25B); k[5] = cast(u32, 0x59F111F1);
+    k[6] = cast(u32, 0x923F82A4); k[7] = cast(u32, 0xAB1C5ED5);
+    k[8] = cast(u32, 0xD807AA98); k[9] = cast(u32, 0x12835B01);
+    k[10] = cast(u32, 0x243185BE); k[11] = cast(u32, 0x550C7DC3);
+    k[12] = cast(u32, 0x72BE5D74); k[13] = cast(u32, 0x80DEB1FE);
+    k[14] = cast(u32, 0x9BDC06A7); k[15] = cast(u32, 0xC19BF174);
+    k[16] = cast(u32, 0xE49B69C1); k[17] = cast(u32, 0xEFBE4786);
+    k[18] = cast(u32, 0x0FC19DC6); k[19] = cast(u32, 0x240CA1CC);
+    k[20] = cast(u32, 0x2DE92C6F); k[21] = cast(u32, 0x4A7484AA);
+    k[22] = cast(u32, 0x5CB0A9DC); k[23] = cast(u32, 0x76F988DA);
+    k[24] = cast(u32, 0x983E5152); k[25] = cast(u32, 0xA831C66D);
+    k[26] = cast(u32, 0xB00327C8); k[27] = cast(u32, 0xBF597FC7);
+    k[28] = cast(u32, 0xC6E00BF3); k[29] = cast(u32, 0xD5A79147);
+    k[30] = cast(u32, 0x06CA6351); k[31] = cast(u32, 0x14292967);
+    k[32] = cast(u32, 0x27B70A85); k[33] = cast(u32, 0x2E1B2138);
+    k[34] = cast(u32, 0x4D2C6DFC); k[35] = cast(u32, 0x53380D13);
+    k[36] = cast(u32, 0x650A7354); k[37] = cast(u32, 0x766A0ABB);
+    k[38] = cast(u32, 0x81C2C92E); k[39] = cast(u32, 0x92722C85);
+    k[40] = cast(u32, 0xA2BFE8A1); k[41] = cast(u32, 0xA81A664B);
+    k[42] = cast(u32, 0xC24B8B70); k[43] = cast(u32, 0xC76C51A3);
+    k[44] = cast(u32, 0xD192E819); k[45] = cast(u32, 0xD6990624);
+    k[46] = cast(u32, 0xF40E3585); k[47] = cast(u32, 0x106AA070);
+    k[48] = cast(u32, 0x19A4C116); k[49] = cast(u32, 0x1E376C08);
+    k[50] = cast(u32, 0x2748774C); k[51] = cast(u32, 0x34B0BCB5);
+    k[52] = cast(u32, 0x391C0CB3); k[53] = cast(u32, 0x4ED8AA4A);
+    k[54] = cast(u32, 0x5B9CCA4F); k[55] = cast(u32, 0x682E6FF3);
+    k[56] = cast(u32, 0x748F82EE); k[57] = cast(u32, 0x78A5636F);
+    k[58] = cast(u32, 0x84C87814); k[59] = cast(u32, 0x8CC70208);
+    k[60] = cast(u32, 0x90BEFFFA); k[61] = cast(u32, 0xA4506CEB);
+    k[62] = cast(u32, 0xBEF9A3F7); k[63] = cast(u32, 0xC67178F2);
+
+    let w: u32[64];
+    let i: i32 = 0;
+    while (i < 16) {
+        let b: i64 = cast(i64, i * 4);
+        w[i] = (cast(u32, dereference(block + b)) << cast(u32, 24)) |
+               (cast(u32, dereference(block + b + 1)) << cast(u32, 16)) |
+               (cast(u32, dereference(block + b + 2)) << cast(u32, 8)) |
+               cast(u32, dereference(block + b + 3));
+        i = i + 1;
+    }
+    while (i < 64) {
+        let m15: u32 = w[i - 15];
+        let m2: u32 = w[i - 2];
+        let s0: u32 = sha256_rotr(m15, cast(u32, 7)) ^ sha256_rotr(m15, cast(u32, 18)) ^ (m15 >> cast(u32, 3));
+        let s1: u32 = sha256_rotr(m2, cast(u32, 17)) ^ sha256_rotr(m2, cast(u32, 19)) ^ (m2 >> cast(u32, 10));
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        i = i + 1;
+    }
+
+    let s0h: u32 = dereference(cast(pointer(u32), state));
+    let s1h: u32 = dereference(cast(pointer(u32), state + cast(u64, 4)));
+    let s2h: u32 = dereference(cast(pointer(u32), state + cast(u64, 8)));
+    let s3h: u32 = dereference(cast(pointer(u32), state + cast(u64, 12)));
+    let s4h: u32 = dereference(cast(pointer(u32), state + cast(u64, 16)));
+    let s5h: u32 = dereference(cast(pointer(u32), state + cast(u64, 20)));
+    let s6h: u32 = dereference(cast(pointer(u32), state + cast(u64, 24)));
+    let s7h: u32 = dereference(cast(pointer(u32), state + cast(u64, 28)));
+    let a: u32 = s0h; let b1: u32 = s1h; let c: u32 = s2h; let d: u32 = s3h;
+    let e: u32 = s4h; let f: u32 = s5h; let g: u32 = s6h; let h: u32 = s7h;
+    i = 0;
+    while (i < 64) {
+        let s1: u32 = sha256_rotr(e, cast(u32, 6)) ^ sha256_rotr(e, cast(u32, 11)) ^ sha256_rotr(e, cast(u32, 25));
+        let ch: u32 = (e & f) ^ ((~e) & g);
+        let t1: u32 = h + s1 + ch + k[i] + w[i];
+        let s0: u32 = sha256_rotr(a, cast(u32, 2)) ^ sha256_rotr(a, cast(u32, 13)) ^ sha256_rotr(a, cast(u32, 22));
+        let maj: u32 = (a & b1) ^ (a & c) ^ (b1 & c);
+        let t2: u32 = s0 + maj;
+        h = g; g = f; f = e;
+        e = d + t1;
+        d = c; c = b1; b1 = a;
+        a = t1 + t2;
+        i = i + 1;
+    }
+    dereference(cast(pointer(u32), state)) = s0h + a;
+    dereference(cast(pointer(u32), state + cast(u64, 4))) = s1h + b1;
+    dereference(cast(pointer(u32), state + cast(u64, 8))) = s2h + c;
+    dereference(cast(pointer(u32), state + cast(u64, 12))) = s3h + d;
+    dereference(cast(pointer(u32), state + cast(u64, 16))) = s4h + e;
+    dereference(cast(pointer(u32), state + cast(u64, 20))) = s5h + f;
+    dereference(cast(pointer(u32), state + cast(u64, 24))) = s6h + g;
+    dereference(cast(pointer(u32), state + cast(u64, 28))) = s7h + h;
+}
+
+export unsafe function sha256_digest(data: pointer(u8), len: u64, out32: pointer(u8)): void {
+    let state: u32[8];
+    state[0] = cast(u32, 0x6A09E667); state[1] = cast(u32, 0xBB67AE85);
+    state[2] = cast(u32, 0x3C6EF372); state[3] = cast(u32, 0xA54FF53A);
+    state[4] = cast(u32, 0x510E527F); state[5] = cast(u32, 0x9B05688C);
+    state[6] = cast(u32, 0x1F83D9AB); state[7] = cast(u32, 0x5BE0CD19);
+
+    let sp: u64 = cast(u64, address(state[0]));
+    let offset: u64 = cast(u64, 0);
+    while (len - offset >= cast(u64, 64)) {
+        sha256_compress(sp, data + cast(i64, offset));
+        offset = offset + cast(u64, 64);
+    }
+    let tail: u8[128];
+    let j: i32 = 0;
+    while (j < 128) {
+        tail[j] = cast(u8, 0);
+        j = j + 1;
+    }
+    let rem: u64 = len - offset;
+    j = 0;
+    while (j < cast(i32, rem)) {
+        tail[j] = dereference(data + cast(i64, offset + cast(u64, j)));
+        j = j + 1;
+    }
+    tail[cast(i32, rem)] = cast(u8, 0x80);
+    let total_blocks: i32 = 2;
+    if (rem < cast(u64, 56)) { total_blocks = 1; }
+    let bit_len: u64 = len * cast(u64, 8);
+    let last: i32 = total_blocks * 64 - 1;
+    while (last >= total_blocks * 64 - 8) {
+        tail[last] = cast(u8, bit_len & cast(u64, 0xFF));
+        bit_len = bit_len >> cast(u64, 8);
+        last = last - 1;
+    }
+    let tp: pointer(u8) = cast(pointer(u8), address(tail[0]));
+    sha256_compress(sp, tp);
+    if (total_blocks == 2) { sha256_compress(sp, tp + 64); }
+
+    let k2: i32 = 0;
+    while (k2 < 8) {
+        let wd: u32 = dereference(cast(pointer(u32), sp + cast(u64, k2 * 4)));
+        let base: i64 = cast(i64, k2 * 4);
+        dereference(out32 + base) = cast(u8, (wd >> cast(u32, 24)) & cast(u32, 0xFF));
+        dereference(out32 + base + 1) = cast(u8, (wd >> cast(u32, 16)) & cast(u32, 0xFF));
+        dereference(out32 + base + 2) = cast(u8, (wd >> cast(u32, 8)) & cast(u32, 0xFF));
+        dereference(out32 + base + 3) = cast(u8, wd & cast(u32, 0xFF));
+        k2 = k2 + 1;
+    }
+}
+
+unsafe function sha256_hex_val(ch: u8): u32 {
+    if (ch >= cast(u8, 48) && ch <= cast(u8, 57)) { return cast(u32, cast(i32, ch) - 48); }
+    if (ch >= cast(u8, 97) && ch <= cast(u8, 102)) { return cast(u32, cast(i32, ch) - 87); }
+    return cast(u32, 99);
+}
+
+unsafe function sha256_hex_eq(digest: pointer(u8), hex: pointer(u8)): i32 {
+    let i: i32 = 0;
+    while (i < 32) {
+        let hi: u32 = sha256_hex_val(dereference(hex + cast(i64, i * 2)));
+        let lo: u32 = sha256_hex_val(dereference(hex + cast(i64, i * 2 + 1)));
+        let want: u32 = hi * cast(u32, 16) + lo;
+        if (cast(u32, dereference(digest + cast(i64, i))) != want) { return 0; }
+        i = i + 1;
+    }
+    return 1;
+}
+
+export unsafe function sha256_self_test(): i32 {
+    let out: u8[32];
+    let p: pointer(u8) = cast(pointer(u8), address(out[0]));
+    let m0: pointer(u8) = null;
+    let n0: u64 = cast(u64, 0);
+    sha256_digest(m0, n0, p);
+    if (sha256_hex_eq(p, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == 0) { return 0; }
+    let m1: pointer(u8) = "abc";
+    let n1: u64 = cast(u64, 3);
+    sha256_digest(m1, n1, p);
+    if (sha256_hex_eq(p, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0) { return 0; }
+    let m2: pointer(u8) = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    let n2: u64 = cast(u64, 56);
+    sha256_digest(m2, n2, p);
+    if (sha256_hex_eq(p, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1") == 0) { return 0; }
+    return 1;
+}
