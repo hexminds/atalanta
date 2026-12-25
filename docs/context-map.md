@@ -47,11 +47,11 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: user pointer validation complete (ADR-0037 `Accepted` / TC-039 `Done`); P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.5 |
+| `## Current phase: user pointer validation complete (ADR-0037 `Accepted` / TC-039 `Done`); P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.9 |
 | `## Status highlights` | 22 | 5.1 |
-| `## Next steps (recommended order)` | 31 | 0.4 |
+| `## Next steps (recommended order)` | 31 | 0.5 |
 | `## Open items and known issues` | 37 | 3.8 |
-| `## Key numbers (measured 2026-12-25)` | 52 | 0.6 |
+| `## Key numbers (measured 2026-12-25)` | 52 | 0.7 |
 | `## Document map and maintenance` | 64 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
@@ -179,7 +179,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 35 KB / 270 lines
+### `docs/plan/roadmap.md` — 41 KB / 318 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -206,7 +206,13 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 21. Phase P21 — Ring-3 user-mode privilege infrastructure (done)` | 230 | 1.1 |
 | `## 22. Phase P22 — Ring-3 per-process address spaces (done)` | 240 | 1.3 |
 | `## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (complete)` | 250 | 3.2 |
-| `## 24. Sequencing rules` | 263 | 0.5 |
+| `## 24. Phase P24 — Disk KEX loading and Hermes `exec` (planned)` | 263 | 1.5 |
+| `## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (planned)` | 273 | 1.1 |
+| `## 26. Engineering health slot — Kernel modularization and legacy cleanup (planned, between P24 and P25)` | 283 | 0.9 |
+| `## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)` | 291 | 0.7 |
+| `## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)` | 299 | 0.8 |
+| `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 307 | 0.4 |
+| `## 30. Sequencing rules` | 311 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

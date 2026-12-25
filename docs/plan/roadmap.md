@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.42
+version: 0.43
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -260,7 +260,55 @@ P23 implements ADR-0036 (`Accepted`; TC-037 `Done`, TC-038 `Done`). It replaces 
 
 Exit criteria for P23: the new Batch C functional requirement (added at implementation), the design documents, [`../kex-executable-format.md`](../kex-executable-format.md) (`Accepted`), ADR-0036 (`Accepted`), the `process_thread`/`kex_load` checks and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged).
 
-## 24. Sequencing rules
+## 24. Phase P24 — Disk KEX loading and Hermes `exec` (planned)
+
+P24 upgrades the KEX v2 static loader from the embedded `hello` demo to loading real userland KEX executables from the FAT32 root disk (`/bin/...`), passing real `argc`/`argv` through the `crt0` initial stack, and running them from Hermes via `exec <path> [args...]`. Recorded by ADR-0038 (`Proposed`) and TC-040 (`Draft`); implementation starts only after the owner accepts ADR-0038 and confirms TC-040.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P24.1 | Build-time KEX seeding into `atalanta-root.img` (`/bin/hello.kex`, `/bin/args.kex`), unbounded-length VFS file read into a heap-allocated KEX buffer, `exec <path> [args...]` shell command populating `argc`/`argv` on the initial user stack, and retirement of the transition `int 0x80` gate (TC-040 / ADR-0038) | L2 | `exec /bin/hello.kex` prints `hello from ring 3` through `syscall`/`sysret` and exits; `exec /bin/args.kex foo bar` prints its arguments from the `crt0` stack; missing files, corrupt KEX headers and W+X segments are rejected with stable `exec: ...` messages (`kex_disk_exec` check); existing 38 boot checks and `--check-golden` pass |
+
+Exit criteria for P24: the new P24 functional requirement (added at implementation), the design documents, ADR-0038 (`Accepted`), TC-040 (`Done`), the `kex_disk_exec` check and the documentation are updated in the same batch; both golden hashes are regenerated because the kernel and the FAT32 root fixtures change.
+
+## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (planned)
+
+P25 adds a `BLOCKED` thread state with `wait`/`sleep`/`yield` so Hermes can foreground-wait for a child process and collect its exit status without interleaved output, together with a per-process fixed handle table (`0=stdin`, `1=stdout`, `2=stderr`, plus opened files) and validated `read`/`write`/`open`/`close`/`wait`/`getpid` syscalls reusing the ADR-0037 page-permission validation model.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P25.1 | `BLOCKED` thread state, `wait`/`sleep`/`yield` scheduling, per-process handle table and validated file/console I/O syscalls (ADR TBD / TC TBD) | L2 | A disk KEX reads a FAT32 file through `open`/`read`, writes through `write` and returns an exit code collected by `wait`; invalid handles and unmapped/kernel user buffers return negative error codes without panicking |
+
+Exit criteria for P25: new FR, ADR (`Accepted`), task card (`Done`), boot smoke checks and synchronized documentation; floppy and root golden hashes regenerated.
+
+## 26. Engineering health slot — Kernel modularization and legacy cleanup (planned, between P24 and P25)
+
+[`kernel/kernel.mtm`](../../kernel/kernel.mtm) has grown past 5,800 lines in a single translation unit, and empty legacy `src/` and `include/atalanta/` directories keep RISK-03 open. Before P25 adds blocking scheduling and handle tables, evaluate Matum multi-file compilation/linking to split the kernel along the [`../high-level-design.md`](../high-level-design.md) §6 module boundaries, remove the empty legacy directories and close RISK-03.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| E1 | Kernel module split along design boundaries and removal of empty legacy `src/`/`include/` directories (TC TBD; L1 if internal only, L2 if build contract changes) | L1 | All boot smoke checks, CTest document gates and deterministic golden verification pass with unchanged runtime behavior; RISK-03 closed |
+
+## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)
+
+P26 turns the P25 handle table into a capability-carrying table with explicit `READ`/`WRITE`/`EXEC` rights masks, default-deny process creation (explicit handle inheritance only) and KEX v2 `KEX_DIR_CAPABILITY` parsing so user processes cannot exercise undeclared authority.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P26.1 | Per-process capability rights masks, explicit handle transfer at process creation and `KEX_DIR_CAPABILITY` enforcement (ADR TBD / TC TBD) | L2 | A restricted KEX attempting an unauthorized write or undeclared syscall is refused by the kernel with a documented error code and no side effects |
+
+## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)
+
+P27 completes the ADR-0032 North Star (NFR-05): an on-disk object metadata layer (`object_kind`, `trust_state`, `exec_policy` — FAT32 sidecar or successor filesystem, decided in its own ADR) and a zero-guess loader that binds execution to typed metadata and capability checks rather than file-name suffixes.
+
+| Task group | Content | Level | Acceptance |
+| --- | --- | --- | --- |
+| P27.1 | Object metadata layer, trust-root verification and zero-guess loader enforcing NFR-05 (ADR TBD / TC TBD) | L2/L3 | Renaming an executable object does not change its execution; a `BLOB_DATA` or `UNTRUSTED_EXTERNAL` object is refused even with a `.kex` suffix; NFR-05 moves to `Implemented` |
+
+## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)
+
+Triggered externally once sibling `matum` ports `x64-freestanding` to Linux/macOS: accept ADR-0031, enable the three-host image byte-compare matrix in CI (NFR-04), and optionally migrate standalone shell utilities (`wc`/`head`/`tail`) out of the kernel into disk KEX programs and revisit deferred case-insensitive Tab completion.
+
+## 30. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.
