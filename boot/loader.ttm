@@ -5,6 +5,9 @@
 // 4. Maps PE64 kernel from phys 0x10000 to ImageBase 0x100000 and calls kernel_main(0x5000)
 
 #const BOOT_INFO_ADDR = 0x5000
+#const FB_INFO_ADDR   = 0x5700
+#const VBE_INFO_BUF   = 0x6000
+#const VBE_MODE_BUF   = 0x6200
 #const PE_STAGE_ADDR  = 0x10000
 #const KERNEL_BASE    = 0x100000
 #const PML4_ADDR      = 0x90000
@@ -46,6 +49,88 @@ loader_start:
     jnz .e820_loop
 .e820_done:
     mov [BOOT_INFO_ADDR], bp
+
+    // ---- 1b. VBE 1024x768x32bpp linear framebuffer probe (ADR-0040) ----
+    // Default magic = 0 (legacy 80x25 VGA text mode fallback).
+    mov di, FB_INFO_ADDR
+    xor eax, eax
+    mov cx, 8
+    rep stosd
+
+    // Query VBE controller info into 0x6000 (VbeSignature = "VBE2").
+    mov dword [VBE_INFO_BUF], 0x32454256
+    mov ax, 0x4F00
+    mov di, VBE_INFO_BUF
+    int 0x10
+    cmp ax, 0x004F
+    jne .vbe_done
+
+    // VideoModePtr is a far pointer at VBE_INFO_BUF + 14 (offset, segment).
+    mov si, [VBE_INFO_BUF + 14]
+    mov ax, [VBE_INFO_BUF + 16]
+    mov fs, ax
+
+.vbe_mode_loop:
+    mov cx, fs:[si]
+    cmp cx, 0xFFFF
+    je .vbe_done
+    add si, 2
+
+    push si
+    push cx
+    mov ax, 0x4F01
+    mov di, VBE_MODE_BUF
+    int 0x10
+    pop cx
+    pop si
+    cmp ax, 0x004F
+    jne .vbe_mode_loop
+
+    // Require ModeAttributes: supported(0x01) + graphics(0x10) + LFB(0x80).
+    mov ax, [VBE_MODE_BUF]
+    and ax, 0x0091
+    cmp ax, 0x0091
+    jne .vbe_mode_loop
+
+    // Require 1024x768x32bpp Direct Color (MemoryModel == 6).
+    cmp word [VBE_MODE_BUF + 18], 1024
+    jne .vbe_mode_loop
+    cmp word [VBE_MODE_BUF + 20], 768
+    jne .vbe_mode_loop
+    cmp byte [VBE_MODE_BUF + 25], 32
+    jne .vbe_mode_loop
+    cmp byte [VBE_MODE_BUF + 27], 6
+    jne .vbe_mode_loop
+
+    // Require non-zero PhysBasePtr.
+    mov eax, [VBE_MODE_BUF + 40]
+    test eax, eax
+    jz .vbe_mode_loop
+
+    // Activate mode with linear framebuffer bit (0x4000).
+    mov bx, cx
+    or bx, 0x4000
+    mov ax, 0x4F02
+    int 0x10
+    cmp ax, 0x004F
+    jne .vbe_done
+
+    // Populate BootFbInfo at 0x5700 (magic = "FBV1").
+    mov dword [FB_INFO_ADDR + 0], 0x46425631
+    mov dword [FB_INFO_ADDR + 4], 1024
+    mov dword [FB_INFO_ADDR + 8], 768
+    movzx eax, word [VBE_MODE_BUF + 16]
+    mov dword [FB_INFO_ADDR + 12], eax
+    mov dword [FB_INFO_ADDR + 16], 32
+    mov dword [FB_INFO_ADDR + 20], 0
+    mov eax, [VBE_MODE_BUF + 40]
+    mov dword [FB_INFO_ADDR + 24], eax
+    mov dword [FB_INFO_ADDR + 28], 0
+
+.vbe_done:
+    xor ax, ax
+    mov ds, ax
+    mov es, ax
 
     // ---- 2. Enable A20 via Fast A20 (port 0x92) ----
     in al, 0x92

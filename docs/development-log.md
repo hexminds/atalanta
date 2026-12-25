@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.54
+version: 0.55
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -13,6 +13,23 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-25 — VBE 1024x768x32 linear framebuffer console and full-screen Hermes TUI (TC-043 / ADR-0040)
+
+**Scope**: ADR-0040 (`Accepted`, Red-zone `INV-07` `boot-info` extension approved by owner); TC-043 (`Done`) implemented.
+
+- Extended `boot/loader.ttm` (16-bit real mode) to probe VBE modes (`AX=0x4F00`/`0x4F01`/`0x4F02`) for `1024x768x32bpp` direct-color linear framebuffer and write a backward-compatible 32-byte `BootFbInfo` block at `0x5700` (`magic = 0x46425631` `"FBV1"`, falling back to `magic = 0` legacy 80x25 VGA text mode when absent). Enabled `vga: extension=vbe` in `tools/build_os.py` Bochs configs.
+- Added `kernel/font.ttm` (table-driven 8x16 printable ASCII bitmap font, 95 glyphs, assembled into `font.obj` and linked into `kernel.exe`).
+- Upgraded `kernel/console.mtm` with a 128x48 TrueColor cell-cached framebuffer driver, 64-bit dual-pixel rectangle fill, Anthropic-inspired warm dark RGB theme (`#191815` canvas, `#22201C` elevated bars, `#D97757` terracotta accent, `#7AA2F7` paths, `#8AB878` ok, `#E0AF68` warnings/vars, `#E06C75` errors), and four-region full-screen TUI (fixed header bar, 42-row scrollable viewport with welcome card, fixed bottom input box, fixed footer bar), preserving the legacy `0xB8000` fallback and plain-text COM1 isolation.
+- Added `fb_boot_init()` in `kernel/kernel.mtm` mapping the LFB supervisor-only (`NX`) at virtual `0x30000000` (`PD[384..387]`, avoiding the `0x20000000` kernel heap/VMM test window), wired Hermes live input-bar/header updates and semantic colors, and added the `fbinfo` command.
+
+**Verification**:
+
+- TDD red: `python tools/build_os.py` → `42 passed, 1 failed` (`fb_console`: `Unknown command: fbinfo`).
+- Green: `python tools/build_os.py` (with `fb_console` checking `FB 1024x768x32`, `cols=128 rows=48`, `virt=0x30000000`, `tui=ok`, `clear`, `echo fb_clear_ok`) → all 43 build/boot checks passed; `tools/golden-images.sha256` updated for `atalanta-floppy.img` (`c8806ef16d9d7434533cfb1fb28f601f2de8d10ad60f52816dcd2cccc2b8de85`, root `663cecd2b823cdd54256a56b0a53307963435f379c6200d112a360d529e1149f` unchanged); `python tools/build_os.py --build-only --check-golden` → `3 passed, 0 failed`.
+- `python tools/build.py -c both --test` and all document gates green.
+
+**Open items**: see [`development-status.md`](development-status.md).
 
 ## 2026-12-25 — P25 Blocking scheduler, exit status and handle I/O (TC-042 / ADR-0039)
 

@@ -47,8 +47,8 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P25 complete — blocking scheduler, exit status, handle I/O syscalls and user runtime (ADR-0039 `Accepted` / TC-042 `Done`); P24 and E1 complete (ADR-0038 / TC-040, TC-041); P22/P23 complete (ADR-0035/0036 / TC-036/TC-038); P21 ring-3 user mode (ADR-0034 `Accepted` / TC-035 `Done`); P20 heap (ADR-0033 `Accepted` / TC-033 `Done`); P19 completion (ADR-0029/0030); P18 completion (ADR-0027); P16 completion (ADR-0028)` | 16 | 1.9 |
-| `## Status highlights` | 22 | 3.7 |
+| `## Current phase: VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 `Accepted` / TC-043 `Done`); P25 complete — blocking scheduler, exit status, handle I/O syscalls and user runtime (ADR-0039 `Accepted` / TC-042 `Done`); P24 and E1 complete (ADR-0038 / TC-040, TC-041); P22/P23 complete (ADR-0035/0036 / TC-036/TC-038); P21 ring-3 user mode (ADR-0034 `Accepted` / TC-035 `Done`); P20 heap (ADR-0033 `Accepted` / TC-033 `Done`)` | 16 | 2.1 |
+| `## Status highlights` | 22 | 3.8 |
 | `## Next steps (recommended order)` | 32 | 0.4 |
 | `## Open items and known issues` | 37 | 3.9 |
 | `## Key numbers (measured 2026-12-25)` | 53 | 0.6 |
@@ -67,23 +67,23 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 29 KB / 81 lines
+### `docs/requirements.md` — 30 KB / 82 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 27.0 |
-| `## 2. Non-functional requirements` | 57 | 1.2 |
-| `## 3. Users` | 67 | 0.3 |
-| `## 4. Rules` | 75 | 0.4 |
+| `## 1. Functional requirements` | 16 | 27.9 |
+| `## 2. Non-functional requirements` | 58 | 1.2 |
+| `## 3. Users` | 68 | 0.3 |
+| `## 4. Rules` | 76 | 0.4 |
 
-### `docs/high-level-design.md` — 56 KB / 365 lines
+### `docs/high-level-design.md` — 57 KB / 365 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Layers` | 16 | 2.1 |
 | `## 2. Boot chain` | 31 | 1.0 |
-| `## 3. Kernel contract (INV-07)` | 41 | 1.3 |
-| `## 4. Console driver` | 52 | 0.3 |
+| `## 3. Kernel contract (INV-07)` | 41 | 1.5 |
+| `## 4. Console driver` | 52 | 0.9 |
 | `## 5. Build pipeline` | 60 | 1.1 |
 | `## 6. Module duties` | 76 | 3.7 |
 | `## 7. Host build (Windows-first)` | 94 | 1.3 |
@@ -122,7 +122,7 @@ This file answers one question: **which sections should I read for this task**. 
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 15.8 |
+| `## 3. Tests` | 47 | 15.9 |
 | `## 4. External dependencies` | 77 | 0.3 |
 | `## 5. Golden policy` | 81 | 0.4 |
 | `## 6. Test data` | 85 | 0.1 |
@@ -150,11 +150,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 45 | 0.2 |
 | `## 5. Known gaps` | 49 | 0.6 |
 
-### `docs/traceability.md` — 18 KB / 62 lines
+### `docs/traceability.md` — 18 KB / 63 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 59 | 6.7 |
+| `## Gaps` | 60 | 6.7 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 

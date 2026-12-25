@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.39
+version: 0.40
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -43,7 +43,7 @@ The boot medium (floppy) and the data medium (FAT32 disk) are separate; the exac
 | Concern | Contract |
 | --- | --- |
 | Entry | The kernel exposes one documented entry symbol `kernel_main`; the loader calls it via the Win64 ABI with the boot-info pointer in `RCX`. |
-| Handoff state | Long mode, identity-mapped 0–16 MiB, `RSP = 0x200000`, code selector `0x18`, data selector `0x10`; boot-info at physical `0x5000` (`e820_count` at offset 0, `reserved` at offset 4, E820 entries from offset 8). |
+| Handoff state | Long mode, identity-mapped 0–16 MiB, `RSP = 0x200000`, code selector `0x18`, data selector `0x10`; boot-info at physical `0x5000` (`e820_count` at offset 0, `reserved` at offset 4, E820 entries from offset 8; optional 32-byte `BootFbInfo` at offset `0x700` = `0x5700` with `magic = 0x46425631` `"FBV1"`, `width`, `height`, `pitch`, `bpp`, `reserved`, `phys_base`, or `magic = 0` for legacy VGA text fallback per ADR-0040). |
 | Panic | A fatal fault stops the machine and prints the ADR-0004 protocol over COM1: a `PANIC code=<vec> desc=<name>` line, the 15 GPRs, `vec`/`err`/`rip`/`cs`/`rflags`, and `cr2` for `#PF`; the source location is `RIP` for now (INV-06). Storage errors reuse the same protocol with stable codes (`0x80` ATA, `0x81` FAT32), and runtime guard violations reuse it with stable code `0x90` (ADR-0009). |
 | Console | The kernel owns the VGA text console; only the console driver writes video memory. |
 | Root disk | The FAT32 data disk (ATA primary master) is mounted once at `/`; `/` is a naming convention, not POSIX — no inodes, permissions, symlinks or multi-mount. |
@@ -51,11 +51,11 @@ The boot medium (floppy) and the data medium (FAT32 disk) are separate; the exac
 
 ## 4. Console driver
 
-The console driver is the kernel's minimal interface and the first testable behavior (FR-04):
+The console driver (`kernel/console.mtm` + `kernel/font.ttm`) owns both the VBE `1024x768x32bpp` linear framebuffer TUI (mapped supervisor-only `NX` at virtual `0x30000000` via `PD[384..387]`, ADR-0040) and the legacy `0xB8000` 80x25 VGA text fallback (FR-04, FR-36), while keeping COM1 (`0x3F8`) plain text:
 
-- `clear` resets the text framebuffer and cursor.
-- `write` prints a NUL-terminated string, advancing the cursor and wrapping at the screen edge.
-- Behavior that varies by data (for example, control characters) is table-driven (INV-03).
+- `fb_init` activates the 128x48 TrueColor grid with an embedded 8x16 ASCII font (`kernel/font.ttm`), a table-driven warm dark palette (INV-03), a 128x48 cell cache for change-only blitting, and four regions: fixed header bar (row 0), 42-row scrollable viewport (rows 2..43, welcome card on boot), fixed bottom input box (row 45) and fixed footer status bar (row 47).
+- `vga_clear` clears the scrollable viewport and redraws dividers/chrome (or clears `0xB8000` in text fallback).
+- `vga_putc` writes to the viewport, wrapping at column 128 and scrolling only rows 2..43 (or 80x25 in text fallback).
 
 ## 5. Build pipeline
 

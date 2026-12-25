@@ -1,13 +1,33 @@
-// kernel/console.mtm — COM1 serial + VGA text console driver (TC-041 / E1)
-// Extracted verbatim from kernel/kernel.mtm; owns the VGA cursor state and
-// exports the driver entry points the core console layer calls.
+// kernel/console.mtm — COM1 serial + VBE 1024x768x32 framebuffer TUI + VGA text fallback (ADR-0040)
+// Owns the display state, 128x48 cell cache, Anthropic dark theme palette and
+// four-region full-screen Hermes TUI while keeping COM1 output plain text.
 
 extern function outb(port: u16, val: u8): void;
 extern function inb(port: u16): u8;
+extern function font8x16_data(): pointer(u8);
 
-// ---- VGA text cursor state ----
+// ---- VGA text cursor state (fallback) & shared viewport cursor ----
 let g_vga_row: i32 = 0;
 let g_vga_col: i32 = 0;
+
+// ---- VBE 1024x768x32 framebuffer state ----
+let g_fb_active: i32 = 0;
+let g_fb_virt: u64 = 0;
+let g_fb_phys: u64 = 0;
+let g_fb_width: i32 = 0;
+let g_fb_height: i32 = 0;
+let g_fb_pitch: i32 = 0;
+let g_fb_bpp: i32 = 0;
+
+// 128 x 48 character cell cache (6144 cells) for change-only blitting.
+let g_cell_ch: u8[6144];
+let g_cell_fg: u32[6144];
+let g_cell_bg: u32[6144];
+
+// Anthropic-inspired warm dark theme (table-driven, INV-03).
+let g_theme_fg: u32[8];
+let g_cur_fg: u32 = 0xEAE6DF;
+let g_cur_bg: u32 = 0x191815;
 
 // ---- Serial COM1 (0x3F8) + Bochs Debug Port (0xE9) ----
 export unsafe function serial_init(): void {
@@ -46,7 +66,337 @@ export unsafe function serial_getc(): u8 {
     return inb(cast(u16, 0x3F8));
 }
 
-// ---- VGA Text Mode (0xB8000, 80x25) ----
+// ---- Framebuffer pixel & glyph primitives ----
+unsafe function fb_theme_init(): void {
+    g_theme_fg[0] = cast(u32, 0xEAE6DF); // Primary warm ivory
+    g_theme_fg[1] = cast(u32, 0x8E887E); // Muted warm gray
+    g_theme_fg[2] = cast(u32, 0xD97757); // Terracotta brand accent
+    g_theme_fg[3] = cast(u32, 0x7AA2F7); // Soft blue (directories / paths)
+    g_theme_fg[4] = cast(u32, 0x8AB878); // Sage green (ok / executables)
+    g_theme_fg[5] = cast(u32, 0xE0AF68); // Warm amber (variables / warnings)
+    g_theme_fg[6] = cast(u32, 0xE06C75); // Coral red (errors / panics)
+    g_theme_fg[7] = cast(u32, 0xFFFFFF); // Bright white
+    g_cur_fg = g_theme_fg[0];
+    g_cur_bg = cast(u32, 0x191815);
+}
+
+unsafe function fb_fill_rect(x: i32, y: i32, w: i32, h: i32, color: u32): void {
+    if (g_fb_active == 0) { return; }
+    let py: i32 = y;
+    let y_end: i32 = y + h;
+    if (py < 0) { py = 0; }
+    if (y_end > g_fb_height) { y_end = g_fb_height; }
+    let x0: i32 = x;
+    let x1: i32 = x + w;
+    if (x0 < 0) { x0 = 0; }
+    if (x1 > g_fb_width) { x1 = g_fb_width; }
+    let n: i32 = x1 - x0;
+    if (n <= 0) { return; }
+    let pair: u64 = cast(u64, color) | (cast(u64, color) << cast(u64, 32));
+    let n2: i32 = n / 2;
+    let rem: i32 = n & 1;
+    while (py < y_end) {
+        let row_addr: u64 = g_fb_virt + cast(u64, py) * cast(u64, g_fb_pitch) + cast(u64, x0) * cast(u64, 4);
+        let p64: pointer(u64) = cast(pointer(u64), row_addr);
+        let i: i32 = 0;
+        while (i < n2) {
+            dereference(p64 + i) = pair;
+            i = i + 1;
+        }
+        if (rem != 0) {
+            let p32: pointer(u32) = cast(pointer(u32), row_addr);
+            dereference(p32 + (n - 1)) = color;
+        }
+        py = py + 1;
+    }
+}
+
+unsafe function fb_draw_rect_border(x: i32, y: i32, w: i32, h: i32, color: u32): void {
+    fb_fill_rect(x, y, w, 1, color);
+    fb_fill_rect(x, y + h - 1, w, 1, color);
+    fb_fill_rect(x, y, 1, h, color);
+    fb_fill_rect(x + w - 1, y, 1, h, color);
+}
+
+unsafe function fb_blit_cell(row: i32, col: i32, ch: u8, fg: u32, bg: u32): void {
+    let code: i32 = cast(i32, ch);
+    if (code < 32 || code > 126) { code = 32; }
+    let base_x: i32 = col * 8;
+    let base_y: i32 = row * 16;
+    if (code == 32) {
+        fb_fill_rect(base_x, base_y, 8, 16, bg);
+        return;
+    }
+    let font: pointer(u8) = font8x16_data();
+    let glyph_off: i32 = (code - 32) * 16;
+    let gy: i32 = 0;
+    while (gy < 16) {
+        let bits: i32 = cast(i32, dereference(font + glyph_off + gy));
+        let row_addr: u64 = g_fb_virt + cast(u64, base_y + gy) * cast(u64, g_fb_pitch) + cast(u64, base_x) * cast(u64, 4);
+        let p: pointer(u32) = cast(pointer(u32), row_addr);
+        let gx: i32 = 0;
+        while (gx < 8) {
+            let mask: i32 = 128 >> gx;
+            if ((bits & mask) != 0) {
+                dereference(p + gx) = fg;
+            } else {
+                dereference(p + gx) = bg;
+            }
+            gx = gx + 1;
+        }
+        gy = gy + 1;
+    }
+}
+
+unsafe function fb_put_cell(row: i32, col: i32, ch: u8, fg: u32, bg: u32): void {
+    if (row < 0 || row >= 48 || col < 0 || col >= 128) { return; }
+    let idx: i32 = row * 128 + col;
+    if (g_cell_ch[idx] == ch && g_cell_fg[idx] == fg && g_cell_bg[idx] == bg) {
+        return;
+    }
+    g_cell_ch[idx] = ch;
+    g_cell_fg[idx] = fg;
+    g_cell_bg[idx] = bg;
+    fb_blit_cell(row, col, ch, fg, bg);
+}
+
+unsafe function fb_put_str_at(row: i32, col: i32, s: pointer(u8), fg: u32, bg: u32): i32 {
+    let c: i32 = col;
+    let i: i32 = 0;
+    while (c < 128) {
+        let ch: u8 = dereference(s + i);
+        if (ch == cast(u8, 0)) { break; }
+        fb_put_cell(row, c, ch, fg, bg);
+        c = c + 1;
+        i = i + 1;
+    }
+    return c;
+}
+
+unsafe function fb_put_u32_at(row: i32, col: i32, val: i32, fg: u32, bg: u32): i32 {
+    let digits: u8[12];
+    let n: i32 = 0;
+    let v: i32 = val;
+    if (v <= 0) {
+        fb_put_cell(row, col, cast(u8, 48), fg, bg);
+        return col + 1;
+    }
+    while (v > 0 && n < 12) {
+        digits[n] = cast(u8, 48 + (v % 10));
+        v = v / 10;
+        n = n + 1;
+    }
+    let c: i32 = col;
+    while (n > 0 && c < 128) {
+        n = n - 1;
+        fb_put_cell(row, c, digits[n], fg, bg);
+        c = c + 1;
+    }
+    return c;
+}
+
+unsafe function fb_fill_row(row: i32, bg: u32): void {
+    if (row < 0 || row >= 48) { return; }
+    fb_fill_rect(0, row * 16, 1024, 16, bg);
+    let base: i32 = row * 128;
+    let fg: u32 = g_theme_fg[0];
+    let col: i32 = 0;
+    while (col < 128) {
+        g_cell_ch[base + col] = cast(u8, 32);
+        g_cell_fg[base + col] = fg;
+        g_cell_bg[base + col] = bg;
+        col = col + 1;
+    }
+}
+
+unsafe function fb_draw_dividers(): void {
+    let canvas: u32 = cast(u32, 0x191815);
+    let border: u32 = cast(u32, 0x3D3A34);
+    // Row 1: header bottom divider
+    fb_fill_row(1, canvas);
+    fb_fill_rect(0, 16 + 7, 1024, 1, border);
+    // Row 44: input box top divider (flush with row 45)
+    fb_fill_row(44, canvas);
+    fb_fill_rect(0, 44 * 16 + 15, 1024, 1, border);
+    // Row 46: input box bottom divider (flush with row 45)
+    fb_fill_row(46, canvas);
+    fb_fill_rect(0, 46 * 16, 1024, 1, border);
+}
+
+unsafe function fb_scroll_viewport(): void {
+    let canvas: u32 = cast(u32, 0x191815);
+    let r: i32 = 2;
+    while (r < 43) {
+        let dst_base: i32 = r * 128;
+        let src_base: i32 = (r + 1) * 128;
+        let c: i32 = 0;
+        while (c < 128) {
+            let nch: u8 = g_cell_ch[src_base + c];
+            let nfg: u32 = g_cell_fg[src_base + c];
+            let nbg: u32 = g_cell_bg[src_base + c];
+            if (g_cell_ch[dst_base + c] != nch ||
+                g_cell_fg[dst_base + c] != nfg ||
+                g_cell_bg[dst_base + c] != nbg) {
+                g_cell_ch[dst_base + c] = nch;
+                g_cell_fg[dst_base + c] = nfg;
+                g_cell_bg[dst_base + c] = nbg;
+                fb_blit_cell(r, c, nch, nfg, nbg);
+            }
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    fb_fill_row(43, canvas);
+    g_vga_row = 43;
+}
+
+export unsafe function fb_init(virt_base: u64, phys_base: u64, width: i32, height: i32, pitch: i32, bpp: i32): void {
+    fb_theme_init();
+    g_fb_virt = virt_base;
+    g_fb_phys = phys_base;
+    g_fb_width = width;
+    g_fb_height = height;
+    g_fb_pitch = pitch;
+    g_fb_bpp = bpp;
+    g_fb_active = 1;
+
+    let canvas: u32 = cast(u32, 0x191815);
+    fb_fill_rect(0, 0, width, height, canvas);
+    let i: i32 = 0;
+    while (i < 6144) {
+        g_cell_ch[i] = cast(u8, 32);
+        g_cell_fg[i] = g_theme_fg[0];
+        g_cell_bg[i] = canvas;
+        i = i + 1;
+    }
+    fb_draw_dividers();
+    g_vga_row = 2;
+    g_vga_col = 0;
+}
+
+export unsafe function fb_is_active(): i32 {
+    return g_fb_active;
+}
+
+export unsafe function fb_width(): i32 {
+    return g_fb_width;
+}
+
+export unsafe function fb_height(): i32 {
+    return g_fb_height;
+}
+
+export unsafe function fb_bpp(): i32 {
+    return g_fb_bpp;
+}
+
+export unsafe function fb_phys_addr(): u64 {
+    return g_fb_phys;
+}
+
+export unsafe function fb_virt_addr(): u64 {
+    return g_fb_virt;
+}
+
+export unsafe function console_set_theme_color(slot: i32): void {
+    if (g_fb_active == 0) { return; }
+    if (slot >= 0 && slot < 8) {
+        g_cur_fg = g_theme_fg[slot];
+    }
+}
+
+export unsafe function console_reset_color(): void {
+    if (g_fb_active == 0) { return; }
+    g_cur_fg = g_theme_fg[0];
+    g_cur_bg = cast(u32, 0x191815);
+}
+
+export unsafe function console_tui_draw_chrome(cwd: pointer(u8), active_threads: i32): void {
+    if (g_fb_active == 0) { return; }
+    let surf: u32 = cast(u32, 0x22201C);
+    let badge_bg: u32 = cast(u32, 0x2E241E);
+
+    // Row 0: Header bar
+    fb_fill_row(0, surf);
+    let col: i32 = fb_put_str_at(0, 1, " ATALANTA ", g_theme_fg[2], badge_bg);
+    col = fb_put_str_at(0, col + 1, "Hermes", g_theme_fg[0], surf);
+    col = fb_put_str_at(0, col + 1, "|", g_theme_fg[1], surf);
+    col = fb_put_str_at(0, col + 1, cwd, g_theme_fg[3], surf);
+
+    // Right side of header bar
+    let rcol: i32 = fb_put_str_at(0, 102, "1024x768x32  threads:", g_theme_fg[1], surf);
+    fb_put_u32_at(0, rcol, active_threads, g_theme_fg[4], surf);
+
+    // Row 47: Footer status bar
+    fb_fill_row(47, surf);
+    fb_put_str_at(47, 2, "Tab: complete  |  clear: reset view  |  ls / start -w / ps / dbg / halt", g_theme_fg[1], surf);
+    fb_put_str_at(47, 108, "Hermes TUI 128x48", g_theme_fg[2], surf);
+}
+
+export unsafe function console_tui_draw_welcome(): void {
+    if (g_fb_active == 0) { return; }
+    let card_bg: u32 = cast(u32, 0x22201C);
+    let border: u32 = cast(u32, 0xD97757);
+    let r: i32 = 3;
+    while (r <= 8) {
+        let c: i32 = 2;
+        while (c < 126) {
+            fb_put_cell(r, c, cast(u8, 32), g_theme_fg[0], card_bg);
+            c = c + 1;
+        }
+        r = r + 1;
+    }
+    fb_put_str_at(4, 5, "ATALANTA OS", g_theme_fg[2], card_bg);
+    fb_put_str_at(4, 17, "v0.1  |  Hermes Interactive Shell", g_theme_fg[0], card_bg);
+    fb_put_str_at(5, 5, "x86-64 Long Mode  |  KEX v2 Static Loader  |  W^X/NX  |  FAT32 Root /", g_theme_fg[1], card_bg);
+    fb_put_str_at(7, 5, "Quick start:  help   |   ls /bin   |   start -w /bin/hello.kex   |   fbinfo", g_theme_fg[4], card_bg);
+    fb_draw_rect_border(16, 3 * 16, 124 * 8, 6 * 16, border);
+
+    g_vga_row = 10;
+    g_vga_col = 0;
+}
+
+export unsafe function console_tui_draw_input(cwd: pointer(u8), buf: pointer(u8), len: i32): void {
+    if (g_fb_active == 0) { return; }
+    let surf: u32 = cast(u32, 0x22201C);
+    fb_fill_row(45, surf);
+    let col: i32 = fb_put_str_at(45, 2, "root@hermes", g_theme_fg[2], surf);
+    col = fb_put_str_at(45, col + 1, cwd, g_theme_fg[3], surf);
+    col = fb_put_str_at(45, col + 1, "> ", g_theme_fg[2], surf);
+    let i: i32 = 0;
+    while (i < len && col < 126) {
+        fb_put_cell(45, col, dereference(buf + i), g_theme_fg[0], surf);
+        col = col + 1;
+        i = i + 1;
+    }
+    if (col < 127) {
+        fb_put_cell(45, col, cast(u8, 32), surf, g_theme_fg[2]);
+    }
+}
+
+export unsafe function console_tui_echo_cmd(cwd: pointer(u8), buf: pointer(u8), len: i32): void {
+    if (g_fb_active == 0) { return; }
+    if (g_vga_col > 0) {
+        vga_putc(cast(u8, 10));
+    }
+    console_set_theme_color(2);
+    let p0: pointer(u8) = "> ";
+    let i0: i32 = 0;
+    while (dereference(p0 + i0) != cast(u8, 0)) {
+        vga_putc(dereference(p0 + i0));
+        i0 = i0 + 1;
+    }
+    console_set_theme_color(7);
+    let i: i32 = 0;
+    while (i < len) {
+        vga_putc(dereference(buf + i));
+        i = i + 1;
+    }
+    console_reset_color();
+    vga_putc(cast(u8, 10));
+}
+
+// ---- VGA Text Mode (0xB8000, 80x25) fallback ----
 unsafe function vga_set_cursor(row: i32, col: i32): void {
     let pos: i32 = row * 80 + col;
     outb(cast(u16, 0x3D4), cast(u8, 0x0F));
@@ -56,6 +406,23 @@ unsafe function vga_set_cursor(row: i32, col: i32): void {
 }
 
 export unsafe function vga_clear(): void {
+    if (g_fb_active != 0) {
+        let canvas: u32 = cast(u32, 0x191815);
+        fb_fill_rect(0, 2 * 16, 1024, 42 * 16, canvas);
+        let idx: i32 = 2 * 128;
+        let end_idx: i32 = 44 * 128;
+        let fg: u32 = g_theme_fg[0];
+        while (idx < end_idx) {
+            g_cell_ch[idx] = cast(u8, 32);
+            g_cell_fg[idx] = fg;
+            g_cell_bg[idx] = canvas;
+            idx = idx + 1;
+        }
+        fb_draw_dividers();
+        g_vga_row = 2;
+        g_vga_col = 0;
+        return;
+    }
     let vga: pointer(u16) = cast(pointer(u16), 0xB8000);
     let i: i32 = 0;
     while (i < 2000) {
@@ -83,6 +450,36 @@ unsafe function vga_scroll(): void {
 
 export unsafe function vga_putc(ch: u8): void {
     let c: i32 = cast(i32, ch);
+    if (g_fb_active != 0) {
+        if (c == 13) {
+            g_vga_col = 0;
+            return;
+        }
+        if (c == 10) {
+            g_vga_col = 0;
+            g_vga_row = g_vga_row + 1;
+            if (g_vga_row > 43) { fb_scroll_viewport(); }
+            return;
+        }
+        if (c == 8) {
+            if (g_vga_col > 0) {
+                g_vga_col = g_vga_col - 1;
+                fb_put_cell(g_vga_row, g_vga_col, cast(u8, 32), g_cur_fg, g_cur_bg);
+            }
+            return;
+        }
+        if (g_vga_row < 2) { g_vga_row = 2; }
+        if (g_vga_row > 43) { fb_scroll_viewport(); }
+        fb_put_cell(g_vga_row, g_vga_col, ch, g_cur_fg, g_cur_bg);
+        g_vga_col = g_vga_col + 1;
+        if (g_vga_col >= 128) {
+            g_vga_col = 0;
+            g_vga_row = g_vga_row + 1;
+            if (g_vga_row > 43) { fb_scroll_viewport(); }
+        }
+        return;
+    }
+
     if (c == 13) {
         g_vga_col = 0;
         vga_set_cursor(g_vga_row, g_vga_col);

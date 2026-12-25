@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.49
+version: 0.50
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -50,6 +50,7 @@ source_of_truth: true
 | FR-33 | [`high-level-design.md`](high-level-design.md) §34, [`security-privacy.md`](security-privacy.md) §1–§5 | ADR-0037 | `kernel/kernel.mtm` (`user_page_phys`, `user_string_copy`, `syscall_dispatch`, `putstr_self_test`), `tools/build_os.py` | `putstr_validation`, `kex_load` | Implemented |
 | FR-34 | [`high-level-design.md`](high-level-design.md) §33 | ADR-0038 | `kernel/kernel.mtm` (`vfs_read_file_alloc`, `kex_load_process` argc/argv stack setup, `cmd_start`, `shell_command_names`), `tools/fat32_format.py` (`/bin` KEX fixtures), `tools/build_os.py` (KEX compilation + Boot 22), `tools/golden-images.sha256` | Boot smoke test (`kex_disk_exec`) | Implemented |
 | FR-35 | [`high-level-design.md`](high-level-design.md) §35, [`kex-executable-format.md`](kex-executable-format.md) §4.1 | ADR-0039 | `kernel/kernel.mtm` (`g_thread_state`, `sched_*`, `ring3_block`, `ring3_yield`, `kernel_wait_proc`, handle helpers, `syscall_dispatch`), `kernel/isr.ttm` (`int 0x80` retired), `user/runtime.ttm`, `tools/build_os.py` (runtime fixtures + Boot 23–25), `tools/golden-images.sha256` | Boot smoke test (`kex_file_io`, `kex_blocked_sleep`, `kex_syscall_errors`) | Implemented |
+| FR-36 | [`high-level-design.md`](high-level-design.md) §3, §4 | ADR-0040 | `boot/loader.ttm` (VBE probe + `BootFbInfo` at `0x5700`), `kernel/font.ttm` (8x16 ASCII font), `kernel/console.mtm` (128x48 LFB TUI + VGA fallback), `kernel/kernel.mtm` (`fb_boot_init`, `fbinfo`, Hermes TUI hooks), `tools/build_os.py` (`vga: extension=vbe` + Boot 26), `tools/golden-images.sha256` | Boot smoke test (`fb_console`) | Implemented |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |

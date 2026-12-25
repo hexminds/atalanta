@@ -397,6 +397,7 @@ def build(tmp: Path) -> bool:
     mbr_bin = tmp / "mbr.bin"
     ldr_bin = tmp / "loader.bin"
     isr_obj = tmp / "isr.obj"
+    font_obj = tmp / "font.obj"
     krn_obj = tmp / "kernel.obj"
     krn_exe = tmp / "kernel.exe"
 
@@ -404,6 +405,7 @@ def build(tmp: Path) -> bool:
         ("mbr.ttm -> mbr.bin", [TATUM, "-f", "bin", "-o", str(mbr_bin), str(BOOT_DIR / "mbr.ttm")]),
         ("loader.ttm -> loader.bin", [TATUM, "-f", "bin", "-o", str(ldr_bin), str(BOOT_DIR / "loader.ttm")]),
         ("isr.ttm -> isr.obj", [TATUM, "-f", "win64", "-o", str(isr_obj), str(KERNEL_DIR / "isr.ttm")]),
+        ("font.ttm -> font.obj", [TATUM, "-f", "win64", "-o", str(font_obj), str(KERNEL_DIR / "font.ttm")]),
     ]
 
     ok = True
@@ -469,7 +471,7 @@ def build(tmp: Path) -> bool:
 
     # Link the kernel object with the ISR stubs into a PE64 executable.
     if ok:
-        link_inputs = [str(obj) for obj in kernel_objs] + [str(isr_obj), str(tmp / "hello_kex.obj")]
+        link_inputs = [str(obj) for obj in kernel_objs] + [str(isr_obj), str(font_obj), str(tmp / "hello_kex.obj")]
         rc, out, _dur = run_tool(
             [TATUM_LINK, "--image-base", "0x100000", "-e", "kernel_main",
              "-o", str(krn_exe)] + link_inputs,
@@ -556,6 +558,7 @@ def boot_and_drive(tmp: Path, os_img: Path, root_img: Path, steps):
             f"memory: guest=32, host=32\n"
             f"romimage: file=\"{bios_rom}\"\n"
             f"vgaromimage: file=\"{vga_rom}\"\n"
+            f"vga: extension=vbe\n"
             f"floppya: 1_44=\"{os_img}\", status=inserted\n"
             f"ata0: enabled=1, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14\n"
             f"ata0-master: type=disk, path=\"{boot_root}\", mode=flat, cylinders=256, heads=16, spt=32\n"
@@ -788,6 +791,7 @@ def run_gui(out_dir, os_img: Path, root_img: Path, persist: bool = False) -> int
             f"memory: guest=32, host=32\n"
             f"romimage: file=\"{bios_rom}\"\n"
             f"vgaromimage: file=\"{vga_rom}\"\n"
+            f"vga: extension=vbe\n"
             f"floppya: 1_44=\"{launch_os}\", status=inserted\n"
             f"ata0: enabled=1, ioaddr1=0x1f0, ioaddr2=0x3f0, irq=14\n"
             f"ata0-master: type=disk, path=\"{launch_root}\", mode=flat, cylinders=256, heads=16, spt=32\n"
@@ -1638,6 +1642,25 @@ def main() -> int:
               and "0 main running" in serial_iotest
               and "iotest: FAIL" not in serial_iotest,
               f"serial={serial_iotest[:2000]!r}")
+
+        # Boot 26: VBE 1024x768x32 linear framebuffer + full-screen Hermes TUI
+        # (ADR-0040 / TC-043). `fbinfo` prints the detected BootFbInfo geometry,
+        # mapped virtual address and TUI grid health over COM1; `clear` redraws
+        # the TUI viewport without disturbing the framebuffer state.
+        os_fb = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_fb.img")
+        serial_fb, _, _ = boot_and_drive(tmp, os_fb, root_img, [
+            (b"fbinfo\n", "tui=ok\nroot@hermes: /home/root # ", 4.0),
+            (b"clear\n", "clear\nroot@hermes: /home/root # ", 4.0),
+            (b"echo fb_clear_ok\n", "fb_clear_ok\nroot@hermes: /home/root # ", 4.0),
+        ])
+        check("fb_console",
+              "FB 1024x768x32" in serial_fb
+              and "cols=128 rows=48" in serial_fb
+              and "virt=0x30000000" in serial_fb
+              and "tui=ok" in serial_fb
+              and "clear\nroot@hermes: /home/root # " in serial_fb
+              and "fb_clear_ok" in serial_fb,
+              f"serial={serial_fb[:1600]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

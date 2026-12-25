@@ -25,13 +25,26 @@ extern function syscall_set_stack(top: u64): void;
 extern function kex_hello_data(): pointer(u8);
 extern function kex_hello_size(): u64;
 
-// Exported entry points from kernel/console.mtm (TC-041)
+// Exported entry points from kernel/console.mtm (TC-041 / ADR-0040)
 extern function serial_init(): void;
 extern function serial_putc(ch: u8): void;
 extern function serial_has_rx(): i32;
 extern function serial_getc(): u8;
 extern function vga_clear(): void;
 extern function vga_putc(ch: u8): void;
+extern function fb_init(virt_base: u64, phys_base: u64, width: i32, height: i32, pitch: i32, bpp: i32): void;
+extern function fb_is_active(): i32;
+extern function fb_width(): i32;
+extern function fb_height(): i32;
+extern function fb_bpp(): i32;
+extern function fb_phys_addr(): u64;
+extern function fb_virt_addr(): u64;
+extern function console_set_theme_color(slot: i32): void;
+extern function console_reset_color(): void;
+extern function console_tui_draw_chrome(cwd: pointer(u8), active_threads: i32): void;
+extern function console_tui_draw_welcome(): void;
+extern function console_tui_draw_input(cwd: pointer(u8), buf: pointer(u8), len: i32): void;
+extern function console_tui_echo_cmd(cwd: pointer(u8), buf: pointer(u8), len: i32): void;
 // Exported entry points from kernel/heap.mtm (TC-041)
 extern function heap_init(): void;
 extern function kmalloc(request: u64): pointer(u8);
@@ -5457,7 +5470,7 @@ unsafe function cmd_kill(): void {
 // source for both `help` output and command-name Tab completion; the
 // dispatch authority remains shell_exec_body.
 unsafe function shell_command_names(): pointer(u8) {
-    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat putstrtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn start ps kill exit";
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat putstrtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn start ps kill fbinfo exit";
 }
 
 // Collect built-in command names whose names start with `prefix` into the
@@ -5591,6 +5604,12 @@ unsafe function shell_exec_body(): void {
     }
     if (cmd_eq("clear")) {
         vga_clear();
+        if (fb_is_active() != 0) {
+            let cwd_p: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+            let cmd_p: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+            console_tui_draw_chrome(cwd_p, active_thread_count());
+            console_tui_draw_input(cwd_p, cmd_p, 0);
+        }
         return;
     }
     if (cmd_eq("spawn")) {
@@ -5623,6 +5642,26 @@ unsafe function shell_exec_body(): void {
     }
     if (cmd_eq("info")) {
         kputs("Matum x64 OS | Long Mode (64-bit) | PIC+IDT+VGA+COM1+PS/2+ATA+FAT32\n");
+        return;
+    }
+    if (cmd_eq("fbinfo")) {
+        if (fb_is_active() != 0) {
+            console_set_theme_color(4);
+            kputs("FB ");
+            kput_u64(cast(u64, fb_width()));
+            kputs("x");
+            kput_u64(cast(u64, fb_height()));
+            kputs("x");
+            kput_u64(cast(u64, fb_bpp()));
+            kputs(" cols=128 rows=48 phys=");
+            kput_hex(fb_phys_addr());
+            kputs(" virt=");
+            kput_hex(fb_virt_addr());
+            kputs(" tui=ok\n");
+            console_reset_color();
+        } else {
+            kputs("FB inactive (VGA 80x25 text)\n");
+        }
         return;
     }
     if (cmd_eq("pwd")) {
@@ -5806,6 +5845,7 @@ unsafe function shell_exec_body(): void {
         heap_self_test();
         return;
     }
+    console_set_theme_color(6);
     kputs("Unknown command: ");
     let j: i32 = 0;
     while (j < g_cmd_len) {
@@ -5813,6 +5853,7 @@ unsafe function shell_exec_body(): void {
         j = j + 1;
     }
     kputs("\n");
+    console_reset_color();
 }
 
 // Copy the 8.3 short name of `ent` into `out` as "BASE" or "BASE.EXT" and
@@ -5929,10 +5970,38 @@ unsafe function shell_complete_collect(dir_cluster: u32, prefix: pointer(u8), pr
     }
 }
 
+unsafe function serial_puts(p: pointer(u8)): void {
+    let i: i32 = 0;
+    while (dereference(p + i) != cast(u8, 0)) {
+        serial_putc(dereference(p + i));
+        i = i + 1;
+    }
+}
+
+unsafe function active_thread_count(): i32 {
+    let cnt: i32 = 0;
+    let i: i32 = 0;
+    while (i < 8) {
+        if (g_thread_state[i] != 0) { cnt = cnt + 1; }
+        i = i + 1;
+    }
+    return cnt;
+}
+
 // Print the shell prompt: "root@hermes: <cwd> # ".
 unsafe function shell_prompt(): void {
+    let cwd_p: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+    if (fb_is_active() != 0) {
+        serial_puts("root@hermes: ");
+        serial_puts(cwd_p);
+        serial_puts(" # ");
+        let cmd_p: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+        console_tui_draw_chrome(cwd_p, active_thread_count());
+        console_tui_draw_input(cwd_p, cmd_p, 0);
+        return;
+    }
     kputs("root@hermes: ");
-    kputs(cast(pointer(u8), address(g_cwd_path[0])));
+    kputs(cwd_p);
     kputs(" # ");
 }
 
@@ -5977,17 +6046,23 @@ unsafe function shell_tab_complete(): void {
         let extra: i32 = mlen - name_n;
         if (g_comp_is_dir[0] != 0) { extra = extra + 1; }
         if (g_cmd_len + extra >= 120) { return; }
+        let fb: i32 = fb_is_active();
         let k: i32 = name_n;
         while (k < mlen) {
             g_cmd[g_cmd_len] = g_comp_names[k];
-            kputc(g_comp_names[k]);
+            if (fb != 0) { serial_putc(g_comp_names[k]); } else { kputc(g_comp_names[k]); }
             g_cmd_len = g_cmd_len + 1;
             k = k + 1;
         }
         if (g_comp_is_dir[0] != 0) {
             g_cmd[g_cmd_len] = cast(u8, 47);
-            kputc(cast(u8, 47));
+            if (fb != 0) { serial_putc(cast(u8, 47)); } else { kputc(cast(u8, 47)); }
             g_cmd_len = g_cmd_len + 1;
+        }
+        if (fb != 0) {
+            let cwd_p: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+            let cmd_p: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+            console_tui_draw_input(cwd_p, cmd_p, g_cmd_len);
         }
         return;
     }
@@ -6013,12 +6088,18 @@ unsafe function shell_tab_complete(): void {
     common = c;
     if (common > name_n) {
         if (g_cmd_len + (common - name_n) >= 120) { return; }
+        let fb2: i32 = fb_is_active();
         let k2: i32 = name_n;
         while (k2 < common) {
             g_cmd[g_cmd_len] = g_comp_names[k2];
-            kputc(g_comp_names[k2]);
+            if (fb2 != 0) { serial_putc(g_comp_names[k2]); } else { kputc(g_comp_names[k2]); }
             g_cmd_len = g_cmd_len + 1;
             k2 = k2 + 1;
+        }
+        if (fb2 != 0) {
+            let cwd_p2: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+            let cmd_p2: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+            console_tui_draw_input(cwd_p2, cmd_p2, g_cmd_len);
         }
         return;
     }
@@ -6028,20 +6109,28 @@ unsafe function shell_tab_complete(): void {
     while (l < g_comp_count) {
         let base: i32 = l * 128;
         let flen: i32 = g_comp_len[l];
+        if (g_comp_is_dir[l] != 0) { console_set_theme_color(3); } else { console_set_theme_color(5); }
         let p2: i32 = 0;
         while (p2 < flen) {
             kputc(g_comp_names[base + p2]);
             p2 = p2 + 1;
         }
         if (g_comp_is_dir[l] != 0) { kputc(cast(u8, 47)); }
+        console_reset_color();
         kputs("\n");
         l = l + 1;
     }
     shell_prompt();
+    let fb3: i32 = fb_is_active();
     let r: i32 = 0;
     while (r < g_cmd_len) {
-        kputc(g_cmd[r]);
+        if (fb3 != 0) { serial_putc(g_cmd[r]); } else { kputc(g_cmd[r]); }
         r = r + 1;
+    }
+    if (fb3 != 0) {
+        let cwd_p3: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+        let cmd_p3: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+        console_tui_draw_input(cwd_p3, cmd_p3, g_cmd_len);
     }
 }
 
@@ -6052,16 +6141,34 @@ unsafe function shell_loop(): void {
         while (1) {
             let ch: u8 = kgetc();
             let c: i32 = cast(i32, ch);
+            let fb: i32 = fb_is_active();
             if (c == 13 || c == 10) {
-                kputs("\n");
+                if (fb != 0) {
+                    let cwd_p: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+                    let cmd_p: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+                    serial_putc(cast(u8, 10));
+                    console_tui_echo_cmd(cwd_p, cmd_p, g_cmd_len);
+                    console_tui_draw_input(cwd_p, cmd_p, 0);
+                } else {
+                    kputs("\n");
+                }
                 break;
             }
             if (c == 8 || c == 127) {
                 if (g_cmd_len > 0) {
                     g_cmd_len = g_cmd_len - 1;
-                    kputc(cast(u8, 8));
-                    kputc(cast(u8, 32));
-                    kputc(cast(u8, 8));
+                    if (fb != 0) {
+                        serial_putc(cast(u8, 8));
+                        serial_putc(cast(u8, 32));
+                        serial_putc(cast(u8, 8));
+                        let cwd_p2: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+                        let cmd_p2: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+                        console_tui_draw_input(cwd_p2, cmd_p2, g_cmd_len);
+                    } else {
+                        kputc(cast(u8, 8));
+                        kputc(cast(u8, 32));
+                        kputc(cast(u8, 8));
+                    }
                 }
             } elseif (c == 9) {
                 shell_tab_complete();
@@ -6070,12 +6177,51 @@ unsafe function shell_loop(): void {
                     guard(g_cmd_len < 128, "shell command buffer overflow");
                     g_cmd[g_cmd_len] = ch;
                     g_cmd_len = g_cmd_len + 1;
-                    kputc(ch);
+                    if (fb != 0) {
+                        serial_putc(ch);
+                        let cwd_p3: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+                        let cmd_p3: pointer(u8) = cast(pointer(u8), address(g_cmd[0]));
+                        console_tui_draw_input(cwd_p3, cmd_p3, g_cmd_len);
+                    } else {
+                        kputc(ch);
+                    }
                 }
             }
         }
         shell_exec();
     }
+}
+
+// Map the VBE linear framebuffer from BootFbInfo at g_boot_info + 0x700 into
+// PD[384..387] (virtual 0x30000000, supervisor-only 2 MiB NX pages) (ADR-0040).
+unsafe function fb_boot_init(): void {
+    let fb_base: pointer(byte) = g_boot_info + 0x700;
+    let magic: u32 = dereference(cast(pointer(u32), fb_base));
+    if (magic != cast(u32, 0x46425631)) { return; }
+    let width: i32 = cast(i32, dereference(cast(pointer(u32), fb_base + 4)));
+    let height: i32 = cast(i32, dereference(cast(pointer(u32), fb_base + 8)));
+    let pitch: i32 = cast(i32, dereference(cast(pointer(u32), fb_base + 12)));
+    let bpp: i32 = cast(i32, dereference(cast(pointer(u32), fb_base + 16)));
+    let phys: u64 = dereference(cast(pointer(u64), fb_base + 24));
+    if (width != 1024 || height != 768 || bpp != 32 || pitch < 4096 || phys == cast(u64, 0)) {
+        return;
+    }
+    let bytes: u64 = cast(u64, pitch) * cast(u64, height);
+    let pages: u64 = (bytes + cast(u64, 0x1FFFFF)) / cast(u64, 0x200000);
+    if (pages < cast(u64, 1)) { pages = cast(u64, 1); }
+    if (pages > cast(u64, 4)) { pages = cast(u64, 4); }
+    let phys_aligned: u64 = phys & cast(u64, 0xFFFFFFFFFFE00000);
+    let phys_off: u64 = phys & cast(u64, 0x1FFFFF);
+    let nx: u64 = cast(u64, 1) << cast(u64, 63);
+    let pd: pointer(u64) = cast(pointer(u64), 0x92000);
+    let i: u64 = cast(u64, 0);
+    while (i < pages) {
+        let pde: u64 = (phys_aligned + i * cast(u64, 0x200000)) | cast(u64, 0x83) | nx;
+        dereference(pd + cast(i32, cast(u64, 384) + i)) = pde;
+        i = i + cast(u64, 1);
+    }
+    load_cr3(cast(u64, 0x90000));
+    fb_init(cast(u64, 0x30000000) + phys_off, phys, width, height, pitch, bpp);
 }
 
 // ---- Kernel Entry Point ----
@@ -6084,6 +6230,7 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     pmm_init();
     heap_init();
     serial_init();
+    fb_boot_init();
     vga_clear();
     pic_init();
     idt_init();
@@ -6123,9 +6270,17 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     fat32_mount();
     g_cwd_cluster = vfs_resolve_path("/home/root", 10);
     cwd_apply("/home/root", 10);
+    if (fb_is_active() != 0) {
+        let cwd_p: pointer(u8) = cast(pointer(u8), address(g_cwd_path[0]));
+        console_tui_draw_chrome(cwd_p, active_thread_count());
+        console_tui_draw_welcome();
+    }
+    console_set_theme_color(4);
     kputs("Mounted FAT32 volume at / (read-write)\n");
-
+    console_set_theme_color(0);
     kputs("Matum x64 OS booted in 64-bit Long Mode!\n");
+    console_set_theme_color(1);
     kputs("Type 'help' for available commands.\n");
+    console_reset_color();
     shell_loop();
 }
