@@ -249,6 +249,30 @@ let g_handle_kind: i32[32];
 let g_handle_cluster: u32[32];
 let g_handle_size: u32[32];
 let g_handle_pos: u32[32];
+
+// ---- Capability classes and per-process masks (ADR-0041 §2.1-§2.2) ----
+// A capability is one bit of a per-process 64-bit mask. The effective mask of
+// a new process is `grant_profile AND manifest.requested_caps`: a manifest can
+// only narrow the grant, never widen it.
+// Matum does not emit module-level initializers (the globals land in .data? as
+// uninitialized storage), so `cap_init` fills the class bits and the two
+// tables once at boot.
+let CAP_FS_READ: u64;
+let CAP_FS_WRITE: u64;
+let CAP_CONSOLE: u64;
+let CAP_SPAWN: u64;
+let CAP_ALL: u64;
+// Effective capability mask per process slot.
+let g_proc_caps: u64[4];
+// Parsed KEX capability manifest (ADR-0041 §2.6); always set by kex_caps_read.
+let g_kex_caps_mask: u64;
+let g_kex_caps_maxmem: u64;
+let g_kex_caps_maxthreads: u32;
+// Grant profile table (ADR-0041 §2.3): "name mask" pairs. The same table
+// drives the `start --caps=` lookup and the `caps` listing.
+let CAP_PROFILE_TABLE: pointer(u8);
+// Capability class names in bit order (bit 0 first).
+let CAP_CLASS_NAMES: pointer(u8);
 let g_syscall_path: u8[4096];
 // CR3 of the process currently mapped; saved so the scheduler only reloads
 // CR3 (and flushes the TLB) when switching between different processes.
@@ -1199,9 +1223,147 @@ unsafe function user_string_copy(root: u64, addr: u64, dest: pointer(u8)): i64 {
     return cast(i64, -36);
 }
 
+// ---- Capability layer (ADR-0041) ----
+// Fill the capability class bits and the two tables (ADR-0041 §2.1/§2.3).
+// Matum drops module-level initializers, so this runs once at boot.
+unsafe function cap_init(): void {
+    CAP_FS_READ = cast(u64, 0x1);
+    CAP_FS_WRITE = cast(u64, 0x2);
+    CAP_CONSOLE = cast(u64, 0x4);
+    CAP_SPAWN = cast(u64, 0x8);
+    CAP_ALL = cast(u64, 0xF);
+    CAP_PROFILE_TABLE = "default 5 console 4 none 0";
+    CAP_CLASS_NAMES = "fs_read fs_write console spawn";
+}
+
+// Capability gate: does the calling process hold the class the operation
+// needs? A missing class is refused with -1 (EPERM); the handle-level
+// denials keep their existing ADR-0039 codes.
+unsafe function cap_check(pid: i32, need: u64): i32 {
+    if (pid < 0 || pid >= 4) { return 0; }
+    if ((g_proc_caps[pid] & need) == cast(u64, 0)) { return 0; }
+    return 1;
+}
+
+// Parse a decimal number out of a table string.
+unsafe function cap_parse_dec(p: pointer(u8), len: i32): u64 {
+    let value: u64 = cast(u64, 0);
+    let i: i32 = 0;
+    while (i < len) {
+        let c: u8 = dereference(p + cast(i32, i));
+        if (c < cast(u8, 48) || c > cast(u8, 57)) { return value; }
+        value = value * cast(u64, 10) + cast(u64, cast(i32, c) - 48);
+        i = i + 1;
+    }
+    return value;
+}
+
+// Look up a grant profile by name in CAP_PROFILE_TABLE. Returns the mask, or
+// -1 when the name is unknown (ADR-0041 §2.9).
+unsafe function cap_profile_mask(start: i32, len: i32): i64 {
+    let p: pointer(u8) = CAP_PROFILE_TABLE;
+    while (dereference(p) != cast(u8, 0)) {
+        let nlen: i32 = 0;
+        while (dereference(p + cast(i32, nlen)) != cast(u8, 32) &&
+               dereference(p + cast(i32, nlen)) != cast(u8, 0)) { nlen = nlen + 1; }
+        if (nlen == len) {
+            let same: i32 = 1;
+            let i: i32 = 0;
+            while (i < len) {
+                if (g_cmd[start + i] != dereference(p + cast(i32, i))) { same = 0; }
+                i = i + 1;
+            }
+            if (same != 0) {
+                p = p + cast(i32, nlen) + cast(i32, 1);
+                let mlen: i32 = 0;
+                while (dereference(p + cast(i32, mlen)) != cast(u8, 32) &&
+                       dereference(p + cast(i32, mlen)) != cast(u8, 0)) { mlen = mlen + 1; }
+                return cast(i64, cap_parse_dec(p, mlen));
+            }
+        }
+        p = p + cast(i32, nlen) + cast(i32, 1);
+        while (dereference(p) != cast(u8, 32) && dereference(p) != cast(u8, 0)) {
+            p = p + cast(i32, 1);
+        }
+        if (dereference(p) == cast(u8, 32)) { p = p + cast(i32, 1); }
+    }
+    return cast(i64, -1);
+}
+
+// Print the class names carried by a capability mask (ADR-0041 §2.8).
+unsafe function cap_print_classes(mask: u64): void {
+    let printed: i32 = 0;
+    let p: pointer(u8) = CAP_CLASS_NAMES;
+    let bit: i32 = 0;
+    while (bit < 4) {
+        let nlen: i32 = 0;
+        while (dereference(p + cast(i32, nlen)) != cast(u8, 32) &&
+               dereference(p + cast(i32, nlen)) != cast(u8, 0)) { nlen = nlen + 1; }
+        if ((mask & (cast(u64, 1) << cast(u64, bit))) != cast(u64, 0)) {
+            if (printed != 0) { kputs(","); }
+            let name: u8[16];
+            let i: i32 = 0;
+            while (i < nlen) {
+                name[i] = dereference(p + cast(i32, i));
+                i = i + 1;
+            }
+            name[nlen] = cast(u8, 0);
+            kputs(cast(pointer(u8), address(name[0])));
+            printed = printed + 1;
+        }
+        p = p + cast(i32, nlen) + cast(i32, 1);
+        bit = bit + 1;
+    }
+    if (printed == 0) { kputs("none"); }
+}
+
+// Print a capability mask as 16 hexadecimal digits (ADR-0041 §2.8).
+unsafe function kput_mask(v: u64): void {
+    let i: i32 = 0;
+    while (i < 16) {
+        let nib: i32 = cast(i32, (v >> cast(u64, (15 - i) * 4)) & cast(u64, 0xF));
+        if (nib < 10) { kputc(cast(u8, 48 + nib)); }
+        else { kputc(cast(u8, 87 + nib)); }
+        i = i + 1;
+    }
+}
+
+// `caps`: print the grant profile table (ADR-0041 §2.8).
+unsafe function cmd_caps(): void {
+    let p: pointer(u8) = CAP_PROFILE_TABLE;
+    while (dereference(p) != cast(u8, 0)) {
+        let nlen: i32 = 0;
+        while (dereference(p + cast(i32, nlen)) != cast(u8, 32) &&
+               dereference(p + cast(i32, nlen)) != cast(u8, 0)) { nlen = nlen + 1; }
+        let name: u8[16];
+        let i: i32 = 0;
+        while (i < nlen) {
+            name[i] = dereference(p + cast(i32, i));
+            i = i + 1;
+        }
+        name[nlen] = cast(u8, 0);
+        p = p + cast(i32, nlen) + cast(i32, 1);
+        let mlen: i32 = 0;
+        while (dereference(p + cast(i32, mlen)) != cast(u8, 32) &&
+               dereference(p + cast(i32, mlen)) != cast(u8, 0)) { mlen = mlen + 1; }
+        let mask: u64 = cap_parse_dec(p, mlen);
+        p = p + cast(i32, mlen);
+        if (dereference(p) == cast(u8, 32)) { p = p + cast(i32, 1); }
+        kputs("profile ");
+        kputs(cast(pointer(u8), address(name[0])));
+        kputs(" mask=0x");
+        kput_mask(mask);
+        kputs(" classes=");
+        cap_print_classes(mask);
+        kputs("\n");
+    }
+}
+
 // ---- Handle syscalls (ADR-0039 §2.3) ----
-// Install the three permanent console handles 0/1/2 for a new user process.
-unsafe function proc_handles_init(pid: i32): void {
+// Install the handles of a new user process (ADR-0041 §2.4). Installation is
+// default-deny: the console trio exists only when the effective capability
+// mask carries CAP_CONSOLE, and file handles are never inherited.
+unsafe function proc_handles_apply(pid: i32, mask: u64): void {
     let i: i32 = 0;
     while (i < 8) {
         let idx: i32 = pid * 8 + i;
@@ -1211,6 +1373,7 @@ unsafe function proc_handles_init(pid: i32): void {
         g_handle_pos[idx] = cast(u32, 0);
         i = i + 1;
     }
+    if ((mask & CAP_CONSOLE) == cast(u64, 0)) { return; }
     let b: i32 = pid * 8;
     g_handle_kind[b + 0] = 1;
     g_handle_kind[b + 1] = 1;
@@ -1249,9 +1412,11 @@ unsafe function handle_read(frame: pointer(IrqContext), pid: i32): i64 {
     let kind: i32 = g_handle_kind[idx];
     if (kind == 0) { return cast(i64, -9); }
     if (kind == 1) {
+        if (cap_check(pid, CAP_CONSOLE) == 0) { return cast(i64, -1); }
         if (fd == cast(u64, 0)) { return cast(i64, -38); }
         return cast(i64, -9);
     }
+    if (cap_check(pid, CAP_FS_READ) == 0) { return cast(i64, -1); }
     if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 7)) == 0) { return cast(i64, -14); }
     let pos: u64 = cast(u64, g_handle_pos[idx]);
     let size: u64 = cast(u64, g_handle_size[idx]);
@@ -1302,6 +1467,7 @@ unsafe function handle_write(frame: pointer(IrqContext), pid: i32): i64 {
     let idx: i32 = pid * 8 + cast(i32, fd);
     if (g_handle_kind[idx] != 1) { return cast(i64, -9); }
     if (fd == cast(u64, 0)) { return cast(i64, -9); }
+    if (cap_check(pid, CAP_CONSOLE) == 0) { return cast(i64, -1); }
     if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 5)) == 0) { return cast(i64, -14); }
     user_console_write(g_cur_cr3, frame.rsi, len);
     return cast(i64, len);
@@ -1368,10 +1534,15 @@ unsafe function ring3_yield(frame: pointer(IrqContext)): u64 {
 //   7 getpid()                    -> pid 1..3
 //   8 yield()                     -> 0
 //   9 sleep(ms)                   -> 0 or negative
+//  10 getcaps()                   -> the caller's effective capability mask
 // Unknown numbers return -38.
 export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
     let sysno: u64 = frame.rax;
     if (sysno == cast(u64, 0)) {
+        if (cap_check(g_thread_proc[g_cur_thread], CAP_CONSOLE) == 0) {
+            frame.rax = cast(u64, cast(i64, -1));
+            return cast(u64, frame);
+        }
         let dest: pointer(u8) = cast(pointer(u8), address(g_putstr_buf[0]));
         let result: i64 = user_string_copy(g_cur_cr3, frame.rdi, dest);
         frame.rax = cast(u64, result);
@@ -1430,6 +1601,12 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         sched_activate(next);
         return g_thread_rsp[next];
     } elseif (sysno == cast(u64, 2)) {
+        // The class check runs before the path is resolved, so a process without
+        // CAP_FS_READ learns nothing about the filesystem (ADR-0041 §2.5).
+        if (cap_check(g_thread_proc[g_cur_thread], CAP_FS_READ) == 0) {
+            frame.rax = cast(u64, cast(i64, -1));
+            return cast(u64, frame);
+        }
         let st: i64 = user_string_copy(g_cur_cr3, frame.rdi,
             cast(pointer(u8), address(g_syscall_path[0])));
         if (st != cast(i64, 0)) {
@@ -1529,6 +1706,14 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         }
         let ticks: u64 = (cast(u64, ms) + cast(u64, 9)) / cast(u64, 10);
         return ring3_block(frame, 2, g_ticks + ticks);
+    } elseif (sysno == cast(u64, 10)) {
+        let cpid: i32 = g_thread_proc[g_cur_thread];
+        if (cpid < 0 || cpid >= 4) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        frame.rax = g_proc_caps[cpid];
+        return cast(u64, frame);
     }
     frame.rax = cast(u64, cast(i64, -38));
     return cast(u64, frame);
@@ -1646,15 +1831,70 @@ unsafe function kex_validate(image: pointer(u8), size: u64): i32 {
     i = cast(u64, 0);
     while (i < dirs) {
         let at: u64 = dir + i * dstride;
+        let dtype: u64 = kex_read(image, at, 4);
         let dflags: u64 = kex_read(image, at + cast(u64, 4), 4);
         let off: u64 = kex_read(image, at + cast(u64, 8), 8);
         let len: u64 = kex_read(image, at + cast(u64, 16), 8);
-        if ((dflags & cast(u64, 1)) != cast(u64, 0) || off > size) { return 4; }
+        if (off > size) { return 4; }
         if (len > size - off) { return 4; }
+        if (dtype == cast(u64, 7)) {
+            // Known capability directory (ADR-0041 §2.6): the required flag is
+            // allowed, but the 24-byte KexCapability record must be complete.
+            if (len < cast(u64, 24)) { return 4; }
+        } elseif ((dflags & cast(u64, 1)) != cast(u64, 0)) {
+            return 4;
+        }
         i = i + cast(u64, 1);
     }
     if (entry_ok == 0) { return 5; }
     return 0;
+}
+
+// Read the KEX v2 capability manifest (ADR-0041 §2.6). Returns 0 when the
+// image carries no manifest, 1 when a valid manifest was read and 2 when the
+// record is malformed. The parsed values land in g_kex_caps_*.
+unsafe function kex_caps_read(image: pointer(u8), size: u64): i32 {
+    g_kex_caps_mask = cast(u64, 0);
+    g_kex_caps_maxmem = cast(u64, 0);
+    g_kex_caps_maxthreads = cast(u32, 0);
+    let dirs: u64 = kex_read(image, cast(u64, 48), 4);
+    if (dirs == cast(u64, 0)) { return 0; }
+    let dir: u64 = kex_read(image, cast(u64, 40), 8);
+    let dstride: u64 = kex_read(image, cast(u64, 52), 4);
+    let i: u64 = cast(u64, 0);
+    while (i < dirs) {
+        let at: u64 = dir + i * dstride;
+        if (kex_read(image, at, 4) == cast(u64, 7)) {
+            let off: u64 = kex_read(image, at + cast(u64, 8), 8);
+            let len: u64 = kex_read(image, at + cast(u64, 16), 8);
+            if (len < cast(u64, 24) || off > size || len > size - off) { return 2; }
+            g_kex_caps_mask = kex_read(image, off, 8);
+            g_kex_caps_maxmem = kex_read(image, off + cast(u64, 8), 8);
+            g_kex_caps_maxthreads = cast(u32, kex_read(image, off + cast(u64, 16), 4));
+            return 1;
+        }
+        i = i + cast(u64, 1);
+    }
+    return 0;
+}
+
+// Total loadable memory of a static image (ADR-0041 §2.6): the sum of the
+// mem_size of every KEX_SEG_LOAD and KEX_SEG_STACK segment.
+unsafe function kex_loadable_bytes(image: pointer(u8)): u64 {
+    let seg: u64 = kex_read(image, cast(u64, 24), 8);
+    let count: u64 = kex_read(image, cast(u64, 32), 4);
+    let stride: u64 = kex_read(image, cast(u64, 36), 4);
+    let total: u64 = cast(u64, 0);
+    let i: u64 = cast(u64, 0);
+    while (i < count) {
+        let at: u64 = seg + i * stride;
+        let kind: u64 = kex_read(image, at, 4);
+        if (kind == cast(u64, 1) || kind == cast(u64, 3)) {
+            total = total + kex_read(image, at + cast(u64, 32), 8);
+        }
+        i = i + cast(u64, 1);
+    }
+    return total;
 }
 
 // Write a field in the synthetic validation fixture.
@@ -1687,9 +1927,20 @@ unsafe function kex_map_owned(pid: i32, va: u64, flags: u64): u64 {
 // belong to the process and are released together on failure or teardown.
 // `argv_buf` holds `argc` packed NUL-terminated argument strings; argc == 0
 // keeps the original layout with table start top - 128 (ADR-0038).
-unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64, argv_buf: pointer(u8), argc: i32): i32 {
+// Create an address space from a validated static image. `grant` is the
+// issuer's capability grant; the effective mask is the grant intersected with
+// the image's manifest, so a manifest can only narrow the grant (ADR-0041).
+// Results: 0 failed, 1 loaded, 2 refused by the image's declared policy.
+unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64, argv_buf: pointer(u8), argc: i32, grant: u64): i32 {
     if (pid < 1 || pid >= 4 || g_proc_used[pid] != 0) { return 0; }
     if (kex_validate(image, size) != 0) { return 0; }
+    let caps_status: i32 = kex_caps_read(image, size);
+    if (caps_status == 2) { return 0; }
+    let effective: u64 = grant;
+    if (caps_status == 1) { effective = grant & g_kex_caps_mask; }
+    if (g_kex_caps_maxmem != cast(u64, 0) &&
+        kex_loadable_bytes(image) > g_kex_caps_maxmem) { return 2; }
+    g_proc_caps[pid] = effective;
     let root: u64 = vmm_new_table();
     if (root == cast(u64, 0)) { return 0; }
     g_proc_cr3[pid] = root;
@@ -1803,6 +2054,9 @@ unsafe function kex_load_process(pid: i32, image: pointer(u8), size: u64, argv_b
     dereference(words + aux + 11) = cast(u64, 0);
     g_proc_initial_rsp[pid] = rsp;
     g_proc_used[pid] = 1;
+    // Default-deny handle installation (ADR-0041 §2.4): the console trio only
+    // exists when the effective mask carries CAP_CONSOLE.
+    proc_handles_apply(pid, effective);
     return 1;
 }
 
@@ -5158,7 +5412,8 @@ unsafe function cmd_spawn(): void {
             return;
         }
         let image: pointer(u8) = kex_hello_data();
-        if (kex_load_process(pid, image, kex_hello_size(), cast(pointer(u8), 0), 0) == 0) {
+        if (kex_load_process(pid, image, kex_hello_size(), cast(pointer(u8), 0), 0,
+                             CAP_FS_READ | CAP_CONSOLE) != 1) {
             pmm_free_page(page);
             g_thread_stack[tid] = cast(u64, 0);
             kputs("spawn: bad image or no memory\n");
@@ -5166,7 +5421,6 @@ unsafe function cmd_spawn(): void {
         }
         entry = kex_read(image, cast(u64, 16), 8);
         g_proc_cwd[pid] = g_cwd_cluster;
-        proc_handles_init(pid);
         ustack = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
         g_thread_ustack[tid] = ustack;
     }
@@ -5249,21 +5503,37 @@ unsafe function kernel_wait_proc(pid: i32): i64 {
 unsafe function cmd_start(): void {
     let i: i32 = 5; // skip "start"
     while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
+    // Option tokens precede the path in any order (ADR-0041 §2.9): `-w` keeps
+    // its foreground meaning and `--caps=<profile>` selects the grant profile
+    // the issuer hands to the new process. The image manifest may narrow the
+    // grant but never widen it.
+    let wait_flag: i32 = 0;
+    let grant: u64 = CAP_FS_READ | CAP_CONSOLE; // the `default` profile
+    while (i < g_cmd_len && g_cmd[i] == cast(u8, 45)) {
+        let tend: i32 = i;
+        while (tend < g_cmd_len && g_cmd[tend] != cast(u8, 32)) { tend = tend + 1; }
+        let tlen: i32 = tend - i;
+        if (tlen == 2 && g_cmd[i + 1] == cast(u8, 119)) {
+            wait_flag = 1;
+        } elseif (tlen >= 7 && g_cmd[i + 1] == cast(u8, 45) && g_cmd[i + 2] == cast(u8, 99) &&
+                  g_cmd[i + 3] == cast(u8, 97) && g_cmd[i + 4] == cast(u8, 112) &&
+                  g_cmd[i + 5] == cast(u8, 115) && g_cmd[i + 6] == cast(u8, 61)) {
+            let profile: i64 = cap_profile_mask(i + 7, tlen - 7);
+            if (profile < 0) {
+                kputs("start: bad profile\n");
+                return;
+            }
+            grant = cast(u64, profile);
+        } else {
+            kputs("start: bad option\n");
+            return;
+        }
+        i = tend;
+        while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
+    }
     if (i >= g_cmd_len) {
         kputs("start: missing path\n");
         return;
-    }
-    // Optional leading `-w` foreground flag is consumed and never reaches argv.
-    let wait_flag: i32 = 0;
-    if (g_cmd[i] == cast(u8, 45) && i + 1 < g_cmd_len && g_cmd[i + 1] == cast(u8, 119) &&
-        (i + 2 >= g_cmd_len || g_cmd[i + 2] == cast(u8, 32))) {
-        wait_flag = 1;
-        i = i + 2;
-        while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
-        if (i >= g_cmd_len) {
-            kputs("start: missing path\n");
-            return;
-        }
     }
     let path_start: i32 = i;
     let path_len: i32 = 0;
@@ -5329,7 +5599,15 @@ unsafe function cmd_start(): void {
         return;
     }
     g_thread_stack[tid] = page;
-    if (kex_load_process(pid, image, size, path_ptr, argc) == 0) {
+    let loaded: i32 = kex_load_process(pid, image, size, path_ptr, argc, grant);
+    if (loaded == 2) {
+        pmm_free_page(page);
+        g_thread_stack[tid] = cast(u64, 0);
+        kfree(image);
+        kputs("start: not permitted\n");
+        return;
+    }
+    if (loaded != 1) {
         pmm_free_page(page);
         g_thread_stack[tid] = cast(u64, 0);
         kfree(image);
@@ -5338,7 +5616,6 @@ unsafe function cmd_start(): void {
     }
     let entry: u64 = kex_read(image, cast(u64, 16), 8);
     g_proc_cwd[pid] = g_cwd_cluster;
-    proc_handles_init(pid);
     let ustack: u64 = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
     g_thread_ustack[tid] = ustack;
     g_thread_proc[tid] = pid;
@@ -5358,14 +5635,17 @@ unsafe function cmd_start(): void {
         cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
     dereference(rsp0) = g_thread_stack[tid] + cast(u64, 4096);
     syscall_set_stack(g_thread_stack[tid] + cast(u64, 4096));
+    // Mask interrupts before making the child RUNNABLE and keep them masked
+    // until kernel_wait_proc marks thread 0 BLOCKED: otherwise a PIT tick in
+    // the sti -> kernel_wait_proc window can run a fast-exiting child whose
+    // sched_wake(0, ...) is dropped because thread 0 is still RUNNABLE.
     if (wait_flag != 0) { g_proc_waiter[pid] = 0; }
-    g_thread_state[tid] = 1;
     cpu_cli();
+    g_thread_state[tid] = 1;
     kputs("start ok id=");
     kput_u64(cast(u64, tid));
     kputs("\n");
     if (wait_flag != 0) {
-        cpu_sti();
         let code: i64 = kernel_wait_proc(pid);
         cpu_cli();
         kputs("wait ok id=");
@@ -5470,7 +5750,7 @@ unsafe function cmd_kill(): void {
 // source for both `help` output and command-name Tab completion; the
 // dispatch authority remains shell_exec_body.
 unsafe function shell_command_names(): pointer(u8) {
-    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat putstrtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn start ps kill fbinfo exit";
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat putstrtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn start ps kill fbinfo caps exit";
 }
 
 // Collect built-in command names whose names start with `prefix` into the
@@ -5662,6 +5942,10 @@ unsafe function shell_exec_body(): void {
         } else {
             kputs("FB inactive (VGA 80x25 text)\n");
         }
+        return;
+    }
+    if (cmd_eq("caps")) {
+        cmd_caps();
         return;
     }
     if (cmd_eq("pwd")) {
@@ -6242,6 +6526,11 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     // lifetime (ADR-0026). Its rsp is captured lazily by the first timer tick.
     g_proc_cr3[0] = cast(u64, 0x90000);
     g_proc_used[0] = 1;
+    // Capability classes, tables and the trust root (ADR-0041 §2.1/§2.3): the
+    // Hermes shell holds every defined class and issues the grant profiles to
+    // its children.
+    cap_init();
+    g_proc_caps[0] = CAP_ALL;
     let init_i: i32 = 0;
     while (init_i < 4) {
         g_proc_waiter[init_i] = -1;

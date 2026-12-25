@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.49
+version: 0.50
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -288,13 +288,15 @@ Exit criteria for P25: FR-35, ADR-0039 (`Accepted`), TC-042 (`Done`), the `kex_f
 | --- | --- | --- | --- |
 | E1 | Kernel module split along design boundaries and removal of empty legacy `src/`/`include/` directories (TC-041; L1 internal only) | L1 | All boot smoke checks, CTest document gates and deterministic golden verification pass with unchanged runtime behavior; RISK-03 closed |
 
-## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)
+## 27. Phase P26 — Capability handles and per-process rights boundary (complete)
 
-P26 turns the P25 handle table into a capability-carrying table with explicit `READ`/`WRITE`/`EXEC` rights masks, default-deny process creation (explicit handle inheritance only) and KEX v2 `KEX_DIR_CAPABILITY` parsing so user processes cannot exercise undeclared authority. The decision is fixed in ADR-0041 (`Accepted`) and the implementation is authorized in TC-044 (`Confirmed`); the class set, the trust root, the grant profiles and the manifest encoding are decided there.
+P26 turns the P25 handle table into a capability-carrying table with explicit per-process capability masks (`CAP_FS_READ`/`CAP_FS_WRITE`/`CAP_CONSOLE`/`CAP_SPAWN`), default-deny handle installation (console handles only under `CAP_CONSOLE`, no file handle inheritance), KEX v2 `KEX_DIR_CAPABILITY` manifest intersection and `max_memory_bytes` enforcement, the `getcaps` syscall and the Hermes `caps` and `start --caps=<profile>` interfaces. The decision is fixed in ADR-0041 (`Accepted`) and implemented by TC-044 (`Done`).
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P26.1 | Per-process capability rights masks, default-deny handle installation and `KEX_DIR_CAPABILITY` enforcement (ADR-0041 `Accepted` / TC-044 `Confirmed`) | L2 | A restricted KEX attempting an unauthorized write or undeclared syscall is refused by the kernel with a documented error code and no side effects |
+| P26.1 | Per-process capability rights masks, default-deny handle installation and `KEX_DIR_CAPABILITY` enforcement (ADR-0041 `Accepted` / TC-044 `Done`) | L2 | A restricted KEX attempting an unauthorized file read or console write is refused by the kernel with `-1` (`EPERM`) and no side effects; verified by the `kex_caps` boot check |
+
+Exit criteria for P26: FR-37, ADR-0041 (`Accepted`), TC-044 (`Done`), the `kex_caps` boot check passing alongside all prior checks with `--check-golden` and both golden hashes regenerated — all met. `CAP_FS_WRITE` and `CAP_SPAWN` remain declared but ungranted in P26 (no writable handle and no process-creation syscall); per-object policies belong to P27.
 
 ## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)
 

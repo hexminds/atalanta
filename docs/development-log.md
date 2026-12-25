@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.56
+version: 0.57
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -13,6 +13,26 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-25 — P26 capability rights, default-deny handles and KEX capability manifests (TC-044 / ADR-0041)
+
+**Scope**: ADR-0041 (`Accepted`, drafted and accepted by owner in `SESSION-20261225-12`); TC-044 (`Done`) implemented and verified. See `SESSION-20261225-13` for the full record.
+
+- Added per-process capability masks (`g_proc_caps[4]`) with `CAP_FS_READ` (`0x1`), `CAP_FS_WRITE` (`0x2`), `CAP_CONSOLE` (`0x4`) and `CAP_SPAWN` (`0x8`); effective mask = issuer grant profile (`default` `0x5`, `console` `0x4`, `none` `0x0`) intersected with the KEX manifest `requested_caps` (manifests only narrow, never widen). Hermes pid 0 holds `CAP_ALL`.
+- Default-deny handle installation (`proc_handles_apply`) installs console handles `0/1/2` only under `CAP_CONSOLE` and never inherits file handles. Syscall gates return the single new code `-1` (`EPERM`) for missing classes while preserving every ADR-0039 handle-level code (`iotest` still passes all 27 cases). `open` checks `CAP_FS_READ` before resolving the path.
+- KEX loader accepts `KEX_DIR_CAPABILITY` (type 7, `size >= 24`, `REQUIRED` flag allowed for type 7), intersects `requested_caps` and enforces non-zero `max_memory_bytes` against total `LOAD`+`STACK` `mem_size`, refusing violations with `start: not permitted` before any process runs.
+- Added syscall 10 `getcaps` and `user/runtime.ttm` `sys_getcaps`; added Hermes `caps` (37 built-in commands, prints the three grant profiles and class names) and `start [--caps=<profile>] [-w] <path>` with stable `start: bad profile`, `start: bad option` and `start: missing path` failures.
+- Added stdlib-only manifest post-processor `kex_add_capability` (CRC-32/IEEE via `zlib.crc32`) and four manifest-bearing `/bin` fixtures (`capcon.kex`, `capfs.kex`, `capnone.kex`, `capmem.kex`) seeded through the existing `fat32_format.format_fat32(kex_files)` parameter (`fat32_format.py` itself unchanged).
+- Fixed BUG-012, a pre-existing `start -w` lost-wakeup race exposed by fast-exiting capability-denied children: `cmd_start` kept interrupts enabled (`cpu_sti()`) between marking the child `RUNNABLE` and entering `kernel_wait_proc`, so a child running on a PIT tick could exit and call `sched_wake(0, ...)` while thread 0 was still `RUNNABLE`. Interrupts are now masked (`cpu_cli()`) before activating the child and stay masked until `kernel_wait_proc` marks thread 0 `BLOCKED`.
+
+**Verification**:
+
+- TDD red: final `kex_caps` case run against isolated `HEAD:kernel/kernel.mtm` -> `booted=True`, `kex_caps` failed (`capcon: FAIL`, `capfs: FAIL`, `start: file not found` for `--caps=console`), targeted summary `1 passed, 1 failed` (`tmp/tc044_red_final.log`).
+- Green: `python tools/build_os.py --check-golden` -> `45 passed, 0 failed` (27 boot rounds + build + persist + golden_image; `tmp/tc044_full_clean.log`). Both golden hashes regenerated from measured `--build-only` output (`e3ed6ddfeba32da552d11f5e889fbc5148a0be2eb36c4382092f9051c07adb90` floppy, `a63c580f1535f83fba9f0a86340c5605d3949ee2946df04e1320b4cd23cdfe25` root); `--build-only --check-golden` passed `3 passed, 0 failed` on two consecutive builds with identical hashes.
+- `python tools/build.py -c both --test` and all pre-commit document gates green.
+- Commit: made as one batch commit after explicit owner authorization in the follow-up turn (AGENTS.md §9).
+
+**Open items**: see [`development-status.md`](./development-status.md).
 
 ## 2026-12-25 — VBE 1024x768x32 linear framebuffer console and full-screen Hermes TUI (TC-043 / ADR-0040)
 

@@ -1,7 +1,7 @@
 ---
 title: KEX v2 Executable Format Specification and Atalanta Design
 doc_id: KEX-FORMAT
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -233,6 +233,19 @@ struct KexCapability {
 }
 ```
 
+**Atalanta static KEX capability contract (ADR-0041 §2.1/§2.3/§2.6):**
+
+| Bit of `requested_caps` | Name | Meaning | Enforced in P26 |
+| --- | --- | --- | --- |
+| `0x0000000000000001` | `CAP_FS_READ` | `open` of a regular FAT32 file for reading and `read` on file handles | yes |
+| `0x0000000000000002` | `CAP_FS_WRITE` | Open/write regular files for writing | declared, reserved (no writable handle exists) |
+| `0x0000000000000004` | `CAP_CONSOLE` | Console handles `0/1/2` and `putstr` | yes |
+| `0x0000000000000008` | `CAP_SPAWN` | Create a child process | declared, reserved (no process-creation syscall exists) |
+
+- Bits outside this table are ignored by the capability gate: the effective mask is `profile_mask AND requested_caps` where the grant profile comes from the creator (`default` `0x5`, `console` `0x4`, `none` `0x0`), so an image manifest can only narrow the grant, never widen it. An image without a manifest receives the full grant profile.
+- Validation and directory rules: a `KEX_DIR_CAPABILITY` (type 7) entry is a known directory and is accepted even with `KEX_DIR_FLAG_REQUIRED`; every other directory type with `KEX_DIR_FLAG_REQUIRED` is still rejected. Bounds checks (`file_offset <= size`, `entry_size <= file_size - file_offset`) are unchanged, and the manifest entry must have `size >= 24` for the full `KexCapability` record, otherwise the image is invalid.
+- `max_memory_bytes`: when non-zero, the sum of `mem_size` over all `KEX_SEG_LOAD` and `KEX_SEG_STACK` segments must not exceed it; otherwise loading is refused with `start: not permitted` and no process runs. `0` means unlimited. `max_threads` is recorded but not enforced (P26 has no thread-creation syscall) and `reserved` keeps its reserved meaning. `tools/build_os.py` writes manifests into built KEX fixtures with a stdlib-only post-processor (`kex_add_capability`) that appends the `KexDirEntry` and 24-byte payload into the free area after the directory table and recomputes `header_crc32` with CRC-32/IEEE (`zlib.crc32`).
+
 ## 4. Loader contract
 
 1. **Strict validation (zero-trust).**
@@ -253,7 +266,7 @@ struct KexCapability {
 
 The initial RSP is 16-byte aligned. Eight-byte words contain argc, the argv pointers and a zero terminator, the envp pointers and a zero terminator, then auxiliary type/value pairs terminated by a zero pair. The auxiliary types are 1 for base address, 2 for entry address, 3 for page size, 4 for the TLS template and 5 for the random seed address. Types 4 and 5 have value zero in this increment. The crt0 stub calls main(argc, argv, envp) with Win64 stack alignment and 32 bytes of shadow space, then calls exit with the return value.
 
-The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9; a negative result is an error. Syscalls 0..9: 0 `putstr(s)`, 1 `exit(status)`, 2 `open(path, flags)`, 3 `read(fd, buf, len)`, 4 `write(fd, buf, len)`, 5 `close(fd)`, 6 `wait(tid)`, 7 `getpid()`, 8 `yield()`, 9 `sleep(ms)`; unknown numbers return -38 (ADR-0039). RCX and R11 are clobbered by the instruction. An Atalanta-owned `user/runtime.ttm` stub provides `_start` and the `sys_*` wrappers; Matum user programs compile as Win64 objects and link with it via `tatum-link --target=kex --image-base=0x8000000000 -e _start` (ADR-0039 §2.5).
+The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9; a negative result is an error. Syscalls 0..10: 0 `putstr(s)`, 1 `exit(status)`, 2 `open(path, flags)`, 3 `read(fd, buf, len)`, 4 `write(fd, buf, len)`, 5 `close(fd)`, 6 `wait(tid)`, 7 `getpid()`, 8 `yield()`, 9 `sleep(ms)` (ADR-0039), and 10 `getcaps()` returning the caller's effective capability mask (ADR-0041); unknown numbers return -38. Capability-class violations return `-1` (`EPERM`), with handle-level errors unchanged (ADR-0041 §2.5). RCX and R11 are clobbered by the instruction. An Atalanta-owned `user/runtime.ttm` stub provides `_start` and the `sys_*` wrappers; Matum user programs compile as Win64 objects and link with it via `tatum-link --target=kex --image-base=0x8000000000 -e _start` (ADR-0039 §2.5).
 
 ## 5. Toolchain guidance
 
@@ -289,7 +302,7 @@ Atalanta adopts `CreateProcess` / `CreateThread` semantics. A **process** owns t
 - Header: `type == KEX_TYPE_EXEC`, `flags` includes `KEX_FLAG_STATIC` (and, for user programs, `KEX_FLAG_NO_EXEC_STACK`).
 - Segments: `KEX_SEG_LOAD` (with `file_size <= mem_size`, tail zero-filled as BSS) and `KEX_SEG_STACK` as the initial-stack hint.
 - Directory: scan-only compatibility. Unknown `type` without `KEX_DIR_FLAG_REQUIRED` is skipped; a `REQUIRED` unknown type rejects the load.
-- Deferred (rejected if `REQUIRED`, ignored otherwise): `KEX_TYPE_DYN`/`KEX_TYPE_REL`, `KEX_SEG_TLS`/`KEX_SEG_INTERP`/`KEX_SEG_RO_AFTER_RELOC`, and directories `DYNAMIC`/`DYNSYM`/`STRTAB`/`RELOC`/`HASH`/`SIGNATURE`/`CAPABILITY`/`DEBUG_INFO`/`RESOURCES`/`METADATA`.
+- Deferred (rejected if `REQUIRED`, ignored otherwise): `KEX_TYPE_DYN`/`KEX_TYPE_REL`, `KEX_SEG_TLS`/`KEX_SEG_INTERP`/`KEX_SEG_RO_AFTER_RELOC`, and directories `DYNAMIC`/`DYNSYM`/`STRTAB`/`RELOC`/`HASH`/`SIGNATURE`/`CAPABILITY`/`DEBUG_INFO`/`RESOURCES`/`METADATA` (`CAPABILITY` was subsequently implemented for static images by ADR-0041; see §3.3).
 
 ### 7.3 Matum is the only userland source language
 
@@ -321,7 +334,7 @@ The `int 0x80` path is replaced with `syscall`/`sysret`: configure `IA32_LSTAR`,
 
 ### 7.8 Non-goals (this increment)
 
-No dynamic linking / shared libraries, no TLS / TCB allocation, no `SIGNATURE`/`CAPABILITY` directories, no ASLR/PIE. The per-process handle table and `BLOCKED` state originally deferred here were implemented for static KEX v2 by ADR-0039.
+No dynamic linking / shared libraries, no TLS / TCB allocation, no `SIGNATURE` directories, no ASLR/PIE. The per-process handle table and `BLOCKED` state originally deferred here were implemented for static KEX v2 by ADR-0039, and `KEX_DIR_CAPABILITY` manifest parsing and narrowing were implemented by ADR-0041 (§3.3).
 
 ## 8. Resolved format decisions
 

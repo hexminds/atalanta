@@ -18,6 +18,7 @@ global sys_wait
 global sys_getpid
 global sys_yield
 global sys_sleep
+global sys_getcaps
 
 extern main
 
@@ -130,5 +131,11 @@ sys_yield:
 sys_sleep:
     mov rdi, rcx
     mov eax, 9
+    syscall
+    ret
+
+// 10 getcaps() -> RAX (ADR-0041 §2.8: the caller's effective capability mask)
+sys_getcaps:
+    mov eax, 10
     syscall
     ret

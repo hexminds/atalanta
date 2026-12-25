@@ -27,11 +27,13 @@ import hashlib
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -191,6 +193,163 @@ export unsafe function main(): i32 {
     return cast(i32, ok);
 }
 """
+
+
+# P26 fixtures (ADR-0041 §2.6): user programs that carry a KEX v2 capability
+# manifest. CAPCON declares only CAP_CONSOLE, so its `open` must be refused
+# with -1 (EPERM); CAPFS declares CAP_CONSOLE|CAP_FS_READ and reads /HELLO.TXT
+# whenever its effective mask still carries FS_READ (it reports the denial
+# otherwise); CAPNONE declares nothing, so it owns no console at all and must
+# end with exit code 7; CAPMEM declares a memory ceiling below its own image
+# size, so the loader must refuse it with `start: not permitted`.
+CAPCON_SOURCE = """extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_putstr(s: pointer(u8)): i64;
+
+export unsafe function main(): i32 {
+    let p_hello: pointer(u8) = "/HELLO.TXT";
+    let p_denied: pointer(u8) = "capcon: denied\n";
+    let p_fail: pointer(u8) = "capcon: FAIL\n";
+    let fd: i64 = sys_open(p_hello, 0);
+    if (fd != cast(i64, -1)) {
+        sys_putstr(p_fail);
+        return 1;
+    }
+    sys_putstr(p_denied);
+    return 0;
+}
+"""
+
+CAPFS_SOURCE = """extern function sys_getcaps(): i64;
+extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+extern function sys_putstr(s: pointer(u8)): i64;
+
+export unsafe function main(): i32 {
+    let buf: u8[64];
+    let b: pointer(u8) = cast(pointer(u8), address(buf[0]));
+    let p_hello: pointer(u8) = "/HELLO.TXT";
+    let p_denied: pointer(u8) = "capfs: denied\n";
+    let p_ok: pointer(u8) = "capfs: read ok\n";
+    let p_fail: pointer(u8) = "capfs: FAIL\n";
+    let caps: i64 = sys_getcaps();
+    let fd: i64 = sys_open(p_hello, 0);
+    if ((caps & cast(i64, 1)) == cast(i64, 0)) {
+        if (fd != cast(i64, -1)) {
+            sys_putstr(p_fail);
+            return 3;
+        }
+        sys_putstr(p_denied);
+        return 0;
+    }
+    if (caps != cast(i64, 5)) {
+        sys_putstr(p_fail);
+        return 4;
+    }
+    if (fd < 0) {
+        sys_putstr(p_fail);
+        return 2;
+    }
+    let n: i64 = sys_read(fd, b, 64);
+    sys_close(fd);
+    if (n <= 0) {
+        sys_putstr(p_fail);
+        return 1;
+    }
+    sys_write(1, b, n);
+    sys_putstr(p_ok);
+    return 0;
+}
+"""
+
+CAPNONE_SOURCE = """extern function sys_getcaps(): i64;
+extern function sys_putstr(s: pointer(u8)): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+
+export unsafe function main(): i32 {
+    let one: u8[2];
+    one[0] = cast(u8, 88);
+    let p_msg: pointer(u8) = "capnone: denied\n";
+    if (sys_getcaps() != cast(i64, 0)) { return 9; }
+    if (sys_write(1, cast(pointer(u8), address(one[0])), 1) != cast(i64, -9)) { return 8; }
+    if (sys_putstr(p_msg) != cast(i64, -1)) { return 6; }
+    return 7;
+}
+"""
+
+CAPMEM_SOURCE = """extern function sys_putstr(s: pointer(u8)): i64;
+
+export unsafe function main(): i32 {
+    let p_msg: pointer(u8) = "capmem: loaded\n";
+    sys_putstr(p_msg);
+    return 0;
+}
+"""
+
+# Capability classes (ADR-0041 §2.1) and the KEX v2 capability manifest layout
+# (KEX v2 §3.3). `kex_add_capability` appends a manifest to a built image: the
+# directory table of a matumc or tatum-link image is empty and the bytes after
+# it are free, so the 24-byte KexCapability payload and one KexDirEntry fit
+# without touching the loadable segments. The header CRC-32 is CRC-32/IEEE,
+# which zlib reproduces exactly, so the patched image stays byte-deterministic
+# (INV-08) and the build keeps to the Python 3 standard library (INV-05).
+CAP_FS_READ = 0x01
+CAP_FS_WRITE = 0x02
+CAP_CONSOLE = 0x04
+CAP_SPAWN = 0x08
+KEX_DIR_CAPABILITY = 7
+KEX_CAPABILITY_SIZE = 24
+KEX_HEADER_SIZE = 72
+KEX_DIR_ENTRY_SIZE = 24
+
+
+def kex_add_capability(image: bytes, requested_caps: int, max_memory_bytes: int = 0,
+                       max_threads: int = 0) -> bytes:
+    """Return `image` with a KEX v2 capability manifest appended."""
+    data = bytearray(image)
+    if len(data) < KEX_HEADER_SIZE:
+        raise ValueError("image is shorter than a KEX header")
+    dir_off = struct.unpack_from("<Q", data, 40)[0]
+    dir_count = struct.unpack_from("<I", data, 48)[0]
+    dir_stride = struct.unpack_from("<I", data, 52)[0]
+    if dir_stride != KEX_DIR_ENTRY_SIZE:
+        raise ValueError(f"unexpected KEX directory stride {dir_stride}")
+    seg_off = struct.unpack_from("<Q", data, 24)[0]
+    seg_count = struct.unpack_from("<I", data, 32)[0]
+    seg_stride = struct.unpack_from("<I", data, 36)[0]
+    entry_off = dir_off + dir_count * dir_stride
+    payload_off = entry_off + dir_stride
+    # The manifest must not overlap the loadable segment data.
+    first_data = len(data)
+    for i in range(seg_count):
+        off = struct.unpack_from("<Q", data, seg_off + i * seg_stride + 8)[0]
+        size = struct.unpack_from("<Q", data, seg_off + i * seg_stride + 24)[0]
+        if size and off < first_data:
+            first_data = off
+    if payload_off + KEX_CAPABILITY_SIZE > min(len(data), first_data):
+        raise ValueError("no room for a capability manifest")
+    struct.pack_into("<IIQQ", data, entry_off, KEX_DIR_CAPABILITY, 0,
+                     payload_off, KEX_CAPABILITY_SIZE)
+    struct.pack_into("<QQII", data, payload_off, requested_caps,
+                     max_memory_bytes, max_threads, 0)
+    struct.pack_into("<I", data, 48, dir_count + 1)
+    header = bytearray(data[:KEX_HEADER_SIZE])
+    header[68:72] = b"\x00\x00\x00\x00"
+    struct.pack_into("<I", data, 68, zlib.crc32(bytes(header)))
+    return bytes(data)
+
+
+def inject_capability(path: Path, requested_caps: int, max_memory_bytes: int = 0) -> bool:
+    """Add a KEX v2 capability manifest to a built fixture (ADR-0041 §2.7)."""
+    try:
+        data = kex_add_capability(path.read_bytes(), requested_caps, max_memory_bytes)
+    except (OSError, ValueError) as exc:
+        print(f"  [build] capability manifest failed for {path.name}: {exc}")
+        return False
+    path.write_bytes(data)
+    print(f"  [build] {path.name} capability manifest ok (caps=0x{requested_caps:02x})")
+    return True
 
 
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -466,6 +625,25 @@ def build(tmp: Path) -> bool:
         ok = compile_runtime_kex("iotest", IOTEST_SOURCE, tmp / "runtime.obj", tmp / "iotest.kex")
     if ok:
         ok = compile_runtime_kex("sleep", SLEEP_SOURCE, tmp / "runtime.obj", tmp / "sleep.kex")
+    if ok:
+        ok = compile_runtime_kex("capcon", CAPCON_SOURCE, tmp / "runtime.obj", tmp / "capcon.kex")
+    if ok:
+        ok = compile_runtime_kex("capfs", CAPFS_SOURCE, tmp / "runtime.obj", tmp / "capfs.kex")
+    if ok:
+        ok = compile_runtime_kex("capnone", CAPNONE_SOURCE, tmp / "runtime.obj", tmp / "capnone.kex")
+    if ok:
+        ok = compile_runtime_kex("capmem", CAPMEM_SOURCE, tmp / "runtime.obj", tmp / "capmem.kex")
+    # Capability manifests (ADR-0041 §2.7): capcon declares CAP_CONSOLE only,
+    # capfs declares CAP_CONSOLE|CAP_FS_READ, capnone declares nothing and
+    # capmem declares a memory ceiling below its own loadable size.
+    if ok:
+        ok = inject_capability(tmp / "capcon.kex", CAP_CONSOLE)
+    if ok:
+        ok = inject_capability(tmp / "capfs.kex", CAP_CONSOLE | CAP_FS_READ)
+    if ok:
+        ok = inject_capability(tmp / "capnone.kex", 0)
+    if ok:
+        ok = inject_capability(tmp / "capmem.kex", CAP_CONSOLE | CAP_FS_READ, 16)
     if ok:
         ok = build_hello_kex(tmp, (tmp / "hello.kex").read_bytes())
 
@@ -904,6 +1082,10 @@ def main() -> int:
             ("fileio.kex", (tmp / "fileio.kex").read_bytes()),
             ("iotest.kex", (tmp / "iotest.kex").read_bytes()),
             ("sleep.kex", (tmp / "sleep.kex").read_bytes()),
+            ("capcon.kex", (tmp / "capcon.kex").read_bytes()),
+            ("capfs.kex", (tmp / "capfs.kex").read_bytes()),
+            ("capnone.kex", (tmp / "capnone.kex").read_bytes()),
+            ("capmem.kex", (tmp / "capmem.kex").read_bytes()),
         ]))
         root_sha = hashlib.sha256(root_img.read_bytes()).hexdigest()
         print(f"[image] {root_img.name} sha256={root_sha}")
@@ -1661,6 +1843,47 @@ def main() -> int:
               and "clear\nroot@hermes: /home/root # " in serial_fb
               and "fb_clear_ok" in serial_fb,
               f"serial={serial_fb[:1600]!r}")
+
+
+        # Boot 27: P26 capability rights (ADR-0041 §2.3-§2.6). /bin/capcon.kex
+        # declares only CAP_CONSOLE, so its `open` must be refused with -1;
+        # /bin/capfs.kex declares CAP_CONSOLE|CAP_FS_READ and reads /HELLO.TXT
+        # while its effective mask still carries FS_READ; `start --caps=console`
+        # shows the trust-root ceiling (a manifest cannot widen the grant);
+        # /bin/capnone.kex declares nothing, owns no console and must exit with
+        # code 7; /bin/capmem.kex declares a memory ceiling below its own image
+        # size and must be refused with `start: not permitted`.
+        os_caps = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_caps.img")
+        serial_caps, _, _ = boot_and_drive(tmp, os_caps, root_img, [
+            (b"start -w /bin/capcon.kex\n", "capcon: denied\r\nwait ok id=1 exit=0\n", 6.0),
+            (b"start -w /bin/capfs.kex\n", "capfs: read ok\r\nwait ok id=1 exit=0\n", 6.0),
+            (b"start --caps=console -w /bin/capfs.kex\n", "capfs: denied\r\nwait ok id=1 exit=0\n", 6.0),
+            (b"start -w /bin/capnone.kex\n", "wait ok id=1 exit=7\n", 6.0),
+            (b"start /bin/capmem.kex\n", "start: not permitted", 6.0),
+            (b"start --caps=bogus /bin/capcon.kex\n", "start: bad profile", 3.0),
+            (b"start --bogus /bin/capcon.kex\n", "start: bad option", 3.0),
+            (b"start --caps=console -w\n", "start: missing path", 3.0),
+            (b"caps\n", "profile none mask=0x0000000000000000 classes=none\nroot@hermes: /home/root # ", 4.0),
+        ])
+        check("kex_caps",
+              "start ok id=1\ncapcon: denied\r\nwait ok id=1 exit=0\n" in serial_caps
+              and "start ok id=1\nHello Atalanta FAT32!\ncapfs: read ok\r\nwait ok id=1 exit=0\n" in serial_caps
+              and "start ok id=1\ncapfs: denied\r\nwait ok id=1 exit=0\n" in serial_caps
+              and serial_caps.count("capfs: read ok") == 1
+              and serial_caps.count("capfs: denied") == 1
+              and "start ok id=1\nwait ok id=1 exit=7\n" in serial_caps
+              and "start: not permitted" in serial_caps
+              and "start: bad profile" in serial_caps
+              and "start: bad option" in serial_caps
+              and "start: missing path" in serial_caps
+              and "profile default mask=0x0000000000000005 classes=fs_read,console\n" in serial_caps
+              and "profile console mask=0x0000000000000004 classes=console\n" in serial_caps
+              and "profile none mask=0x0000000000000000 classes=none\n" in serial_caps
+              and "capcon: FAIL" not in serial_caps
+              and "capfs: FAIL" not in serial_caps
+              and "capmem: loaded" not in serial_caps
+              and "PANIC" not in serial_caps,
+              f"serial={serial_caps[:4000]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

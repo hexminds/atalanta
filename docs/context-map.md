@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 12 KB / 70 lines
+### `docs/development-status.md` — 15 KB / 72 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 `Accepted` / TC-043 `Done`); P25 complete — blocking scheduler, exit status, handle I/O syscalls and user runtime (ADR-0039 `Accepted` / TC-042 `Done`); P24 and E1 complete (ADR-0038 / TC-040, TC-041); P22/P23 complete (ADR-0035/0036 / TC-036/TC-038); P21 ring-3 user mode (ADR-0034 `Accepted` / TC-035 `Done`); P20 heap (ADR-0033 `Accepted` / TC-033 `Done`); P26 capability rights accepted (ADR-0041 `Accepted` / TC-044 `Confirmed`)` | 16 | 2.3 |
-| `## Status highlights` | 22 | 3.8 |
-| `## Next steps (recommended order)` | 32 | 0.5 |
-| `## Open items and known issues` | 37 | 4.0 |
-| `## Key numbers (measured 2026-12-25)` | 53 | 0.6 |
-| `## Document map and maintenance` | 65 | 0.3 |
+| `## Current phase: P26 capability rights, default-deny handles and KEX capability manifests complete (ADR-0041 `Accepted` / TC-044 `Done`, FR-37 `Implemented`); VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 / TC-043); P25 blocking scheduler, exit status, handle I/O syscalls and user runtime complete (ADR-0039 / TC-042)` | 16 | 2.4 |
+| `## Status highlights` | 22 | 4.3 |
+| `## Next steps (recommended order)` | 32 | 0.4 |
+| `## Open items and known issues` | 37 | 5.8 |
+| `## Key numbers (measured 2026-12-25)` | 55 | 0.7 |
+| `## Document map and maintenance` | 67 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -67,16 +67,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 30 KB / 82 lines
+### `docs/requirements.md` — 32 KB / 83 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 27.9 |
-| `## 2. Non-functional requirements` | 58 | 1.2 |
-| `## 3. Users` | 68 | 0.3 |
-| `## 4. Rules` | 76 | 0.4 |
+| `## 1. Functional requirements` | 16 | 30.0 |
+| `## 2. Non-functional requirements` | 59 | 1.2 |
+| `## 3. Users` | 69 | 0.3 |
+| `## 4. Rules` | 77 | 0.4 |
 
-### `docs/high-level-design.md` — 57 KB / 365 lines
+### `docs/high-level-design.md` — 61 KB / 373 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -115,19 +115,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 33. Static KEX loading and syscall entry` | 339 | 3.2 |
 | `## 34. User string validation` | 350 | 0.6 |
 | `## 35. Decided by ADR-0039` | 356 | 4.3 |
+| `## 36. Decided by ADR-0041` | 365 | 4.2 |
 
-### `docs/testing.md` — 19 KB / 99 lines
+### `docs/testing.md` — 21 KB / 100 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 15.9 |
-| `## 4. External dependencies` | 77 | 0.3 |
-| `## 5. Golden policy` | 81 | 0.4 |
-| `## 6. Test data` | 85 | 0.1 |
-| `## 7. Forbidden practices` | 89 | 0.2 |
-| `## 8. Reporting` | 96 | 0.2 |
+| `## 3. Tests` | 47 | 17.1 |
+| `## 4. External dependencies` | 78 | 0.3 |
+| `## 5. Golden policy` | 82 | 0.4 |
+| `## 6. Test data` | 86 | 0.1 |
+| `## 7. Forbidden practices` | 90 | 0.2 |
+| `## 8. Reporting` | 97 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -150,11 +151,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 45 | 0.2 |
 | `## 5. Known gaps` | 49 | 0.6 |
 
-### `docs/traceability.md` — 18 KB / 63 lines
+### `docs/traceability.md` — 19 KB / 64 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 60 | 6.7 |
+| `## Gaps` | 61 | 6.9 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 
@@ -180,7 +181,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 42 KB / 318 lines
+### `docs/plan/roadmap.md` — 42 KB / 320 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -210,10 +211,10 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 24. Phase P24 — Disk KEX loading and Hermes `start` (complete)` | 263 | 1.6 |
 | `## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (complete)` | 273 | 1.6 |
 | `## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)` | 283 | 1.5 |
-| `## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)` | 291 | 0.9 |
-| `## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)` | 299 | 0.8 |
-| `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 307 | 0.4 |
-| `## 30. Sequencing rules` | 311 | 0.5 |
+| `## 27. Phase P26 — Capability handles and per-process rights boundary (complete)` | 291 | 1.3 |
+| `## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)` | 301 | 0.8 |
+| `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 309 | 0.4 |
+| `## 30. Sequencing rules` | 313 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 
