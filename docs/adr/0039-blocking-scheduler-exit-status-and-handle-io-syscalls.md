@@ -1,8 +1,8 @@
 ---
 title: Blocking scheduler, exit status and handle I/O syscalls
 adr_id: ADR-0039
-version: 0.1
-status: Proposed
+version: 0.2
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
 deciders: funnyddq
@@ -143,7 +143,7 @@ Negative and accepted trade-offs:
 
 Obligations created by this decision (discharged at implementation):
 
-- Add the new P25 functional requirement (numbered at implementation) to [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md).
+- Added FR-35 to [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) at implementation.
 - Update [`../high-level-design.md`](../high-level-design.md) (scheduler states, exit/wait, handle table, syscall table, runtime stub), [`../kex-executable-format.md`](../kex-executable-format.md) (§4.1 syscall table/runtime), [`../testing.md`](../testing.md) (new checks and counts), [`../glossary.md`](../glossary.md), [`../plan/roadmap.md`](../plan/roadmap.md) (P25 complete), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md); mark ADR-0039 `Accepted` and the P25 task card `Confirmed`/`Done` per process.
 - Add boot smoke checks for `start -w /bin/fileio.kex` (file read, console write, `wait ok ... exit=23`, cleanup) and blocked/`sleep`/`yield`/`kill` behaviour, plus kernel self-tests for every negative syscall path (invalid handles, kernel/unmapped/read-only buffers, bad lengths/flags, unknown syscall), and update existing `ps`/count expectations where needed.
 - Regenerate both golden hashes, the generated indexes, `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
@@ -169,3 +169,14 @@ Obligations created by this decision (discharged at implementation):
 - Revisit when IPC, pipes or console stdin input for user processes is wanted: fd 0 read currently `-ENOSYS`, and the shell's streaming stdin abstraction may need to become handle-backed.
 - Revisit when files larger than 262144 bytes or demand paging arrive: `open`/`read` size caps and cluster re-walk costs would change.
 - Revisit if any userland binary or test requires `int 0x80` compatibility (none exists in the tree).
+
+
+## 6. Implementation notes (2026-12-25)
+
+Implemented as TC-042 (`Done`) with `user/runtime.ttm`, the P25 fixtures `/bin/fileio.kex`, `/bin/iotest.kex` and `/bin/sleep.kex` seeded into `atalanta-root.img`, and boot checks `kex_file_io`, `kex_blocked_sleep` and `kex_syscall_errors`.
+
+- The measured exit code of `fileio.kex` is `22` (the 22 bytes of `Hello Atalanta FAT32!\n`), not the `23` estimated during drafting; the check asserts `wait ok id=1 exit=22`.
+- One additional fixture `iotest.kex` drives 27 positive and negative syscall cases (bad/free/out-of-range fds, kernel/unmapped/read-only buffers, bad lengths/flags, self/free wait targets, `getpid`/`yield`/`sleep(0)`, close semantics) and exits `0` on success; Boot 25 asserts `iotest: OK` and `wait ok id=1 exit=0`.
+- Matum's C11 frontend passes a string literal to an `extern` function as a two-slot `String {ptr, len}` pair; P25 fixtures bind literals to a `pointer(u8)` local before calling `sys_*` wrappers so the Win64 register layout matches the runtime stubs.
+- `g_proc_waiter[proc] = 0` makes thread 0 (the Hermes shell) a valid waiter, so `sched_wake` accepts `tid >= 0` while timer sleep-wakeup scanning still starts at thread 1.
+- Both golden hashes were regenerated: floppy `554232440f7c5f8c9673a766aeaf582112f6d737f588cebec5014405bdc23fa5`, root `663cecd2b823cdd54256a56b0a53307963435f379c6200d112a360d529e1149f`.

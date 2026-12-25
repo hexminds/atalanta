@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.53
+version: 0.54
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -13,6 +13,28 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-25 — P25 Blocking scheduler, exit status and handle I/O (TC-042 / ADR-0039)
+
+**Scope**: ADR-0039 advanced to `Accepted`; TC-042 (`Done`) implemented.
+
+- Replaced `g_thread_used` with the three-state kernel `g_thread_state[8]` (`FREE` / `RUNNABLE` / `BLOCKED`), a 64-bit `g_ticks` counter and per-thread wait metadata (`g_thread_wait_kind`, `g_thread_wait_arg`, `g_thread_wait_result`, `g_thread_wake_pending`, `g_thread_syscall_block`).
+- Added scheduler helpers `sched_pick_next`, `sched_activate` and `sched_wake` (accepting waiter `tid >= 0` so the shell thread 0 can be waited on); `timer_irq_handler` increments `g_ticks`, wakes expired sleepers and falls back to the current frame when no thread is RUNNABLE.
+- Implemented ring-3 blocking (`ring3_block`, `ring3_yield`, `kernel_wait_proc`): save the syscall frame and switch when another thread is runnable, otherwise park in `sti`/`hlt`/`cli` until woken.
+- Recorded `exit(status)` in `g_proc_exit_code[proc]` with a single registered waiter; `kill` wakes a waiter with exit code 255. `wait(tid)` returns `-3`, `-22` or `-16` on its documented errors.
+- Added the 8-slot per-process handle table (0/1/2 console handles, 3..7 read-only FAT32 file handles; `open` rejects non-zero flags and files above 262144 bytes; `read`/`write` capped at 4096 bytes per call) and user-buffer validation via `user_page_perm`, `user_range_ok`, `user_copy_out`.
+- System call table is now 0 `putstr`, 1 `exit`, 2 `open`, 3 `read`, 4 `write`, 5 `close`, 6 `wait`, 7 `getpid`, 8 `yield`, 9 `sleep`; unknown numbers return `-38`. Retired the `int 0x80` entry (`idt_set_gate_user`, `isr_syscall_stub`, `syscall_putstr`, `syscall_exit`).
+- Added `user/runtime.ttm` (Tatum Win64), a Matum compilation/link step in `tools/build_os.py` and three new kernel fixtures: `fileio.kex`, `iotest.kex` and `sleep.kex`.
+- Hermes `start [-w] <path> [args...]` consumes `-w`, waits for the child and prints `wait ok id=<tid> exit=<code>`.
+
+**Verification**:
+
+- `python tools/build_os.py --check-golden` → `43 passed, 0 failed`.
+- `python tools/build_os.py --build-only --check-golden` twice → each `3 passed, 0 failed`, identical hashes (floppy `554232440f7c5f8c9673a766aeaf582112f6d737f588cebec5014405bdc23fa5`, root `663cecd2b823cdd54256a56b0a53307963435f379c6200d112a360d529e1149f`).
+- `python tools/build.py -c both --test` → 6/6 Debug and 6/6 Release.
+- Document gates (`check_docs --selftest`, `gen_test_docs --check`, `doc_version --check`, `gen_ai_index --check`, `gen_context_map --check`, `check_context_budget` and `--boot`) green.
+
+**Open items**: see [`development-status.md`](development-status.md).
 
 ## 2026-12-18 — P1 Foundation (TC-001 / ADR-0001)
 

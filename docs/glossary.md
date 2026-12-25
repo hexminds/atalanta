@@ -1,7 +1,7 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.30
+version: 0.31
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -116,6 +116,10 @@ source_of_truth: true
 | **crt0** | The user runtime entry stub at the KEX entry address, which reads the initial stack, calls main using the Win64 convention and exits with its return value (ADR-0036) | "kernel entry" |
 | **syscall/sysret fast path** | The x86-64 system-call entry and return using the configured MSRs and a kernel stack; RAX carries the syscall number and RDI the first argument (ADR-0036) | "interrupt gate" (when referring to the fast path) |
 
+| **`BLOCKED` state** | A thread state (`g_thread_state = 2`) that keeps the thread's slot, stacks and mapping while omitting it from scheduling; set by `wait`/`sleep` or a kernel foreground wait and cleared by `sched_wake` (ADR-0039) | "zombie" (a process state, not a thread state) |
+| **Handle table** | A per-process fixed 8-slot table (`pid*8 + fd`): fds 0/1/2 are permanent console handles and 3..7 are read-only FAT32 file handles opened through `open` (ADR-0039) | "file descriptor" (POSIX wording) |
+| **`start -w`** | Hermes foreground process creation: `start -w <path> [args...]` registers the shell as the child's waiter, blocks until exit and prints `wait ok id=<tid> exit=<code>` after `start ok id=<tid>` (ADR-0039) | "run", "exec" |
+| **User runtime stub** | `user/runtime.ttm`, the Atalanta-owned Tatum assembly `_start` plus `sys_*` syscall wrappers linked into static KEX v2 user programs (ADR-0039) | "libc" |
 ## 5. Naming rules
 
 1. One concept has one name in all documents and code.

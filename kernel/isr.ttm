@@ -23,14 +23,11 @@ global isr_spurious_stub
 global isr_irq1_addr
 global isr_irq0_addr
 global isr_spurious_addr
-global isr_syscall_addr
 global isr_exc_stub_table_addr
 global read_cr2
 global trigger_ud
 global trigger_int3
 global invlpg_addr
-global syscall_putstr
-global syscall_exit
 global syscall_fast_init
 global syscall_set_stack
 
@@ -203,35 +200,6 @@ isr_irq0_addr:
     lea rax, [rel isr_irq0_stub]
     ret
 
-// int 0x80 syscall entry (ADR-0034): a software interrupt pushes no error
-// code, so the frame above the 15 saved GPRs is exactly the 5-qword iretq
-// frame -- identical to isr_irq0_stub. Save 15 GPRs, pass the frame pointer
-// (RCX) to syscall_dispatch, then swap RSP to the returned value (same frame
-// for putstr, the next task's frame for exit) and iretq back.
-isr_syscall_stub:
-    push rax
-    push rbx
-    push rcx
-    push rdx
-    push rsi
-    push rdi
-    push rbp
-    push r8
-    push r9
-    push r10
-    push r11
-    push r12
-    push r13
-    push r14
-    push r15
-
-    mov rbp, rsp
-    mov rcx, rbp
-    and rsp, -16
-    sub rsp, 32
-    call syscall_dispatch
-    mov rsp, rax
-
 syscall_iret_restore:
     pop r15
     pop r14
@@ -326,10 +294,6 @@ syscall_fast_entry:
 syscall_fast_switch:
     mov rsp, rax
     jmp syscall_iret_restore
-
-isr_syscall_addr:
-    lea rax, [rel isr_syscall_stub]
-    ret
 
 isr_spurious_addr:
     lea rax, [rel isr_spurious_stub]
@@ -565,23 +529,6 @@ isr_exc_stub_table:
 isr_exc_stub_table_addr:
     lea rax, [rel isr_exc_stub_table]
     ret
-
-// ---- Ring-3 syscall thunks (ADR-0034) ----
-// Ordinary functions a ring-3 task can `call` (CPL stays 3): they load the
-// syscall number into RAX and the argument into RDI, then raise int 0x80,
-// which switches to ring 0 through the DPL-3 gate. On iretq back, the stub
-// restores all 15 GPRs, so RAX/RDI/RCX are preserved for the caller.
-syscall_putstr:
-    mov rax, 0
-    mov rdi, rcx
-    int 0x80
-    ret
-
-syscall_exit:
-    mov rax, 1
-    int 0x80
-.hang:
-    jmp .hang
 
 section .data
 syscall_stack_top: dq 0

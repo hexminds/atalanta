@@ -98,6 +98,101 @@ ARGS_SOURCE = '''export unsafe function main(argc: i64, argv: pointer(pointer(u8
 '''
 
 
+# P25 fixtures (ADR-0039 §2.5): compiled as Matum Win64 objects and linked
+# with the Atalanta-owned user/runtime.ttm stub by tatum-link into static KEX
+# v2 images. FILEIO reads /HELLO.TXT through open/read, closes it, writes the
+# bytes to stdout and exits with the byte count.
+FILEIO_SOURCE = """extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+
+export unsafe function main(): i32 {
+    let buf: u8[64];
+    let hello: pointer(u8) = "/HELLO.TXT";
+    let fd: i64 = sys_open(hello, 0);
+    if (fd < 0) { return 1; }
+    let n: i64 = sys_read(fd, cast(pointer(u8), address(buf[0])), 64);
+    sys_close(fd);
+    if (n < 0) { return 2; }
+    sys_write(1, cast(pointer(u8), address(buf[0])), n);
+    return cast(i32, n);
+}
+"""
+
+# Sleeps far longer than the smoke test so `ps` can observe a BLOCKED thread
+# and `kill` can reclaim it.
+SLEEP_SOURCE = """extern function sys_sleep(ms: i64): i64;
+
+export unsafe function main(): i32 {
+    sys_sleep(60000);
+    return 0;
+}
+"""
+
+# Exercises the ADR-0039 syscall table including every negative error path:
+# invalid/free/out-of-range handles, kernel and unmapped user buffers,
+# read-only code pages used as I/O buffers, bad lengths/flags and self/free
+# wait targets. Prints "iotest: OK" and exits 0 when all 27 checks pass;
+# otherwise exits with the number of checks that passed.
+IOTEST_SOURCE = """extern function sys_putstr(s: pointer(u8)): i64;
+extern function sys_getpid(): i64;
+extern function sys_yield(): i64;
+extern function sys_sleep(ms: i64): i64;
+extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+extern function sys_wait(tid: i64): i64;
+
+export unsafe function main(): i32 {
+    let buf: u8[64];
+    let b: pointer(u8) = cast(pointer(u8), address(buf[0]));
+    let p_nope: pointer(u8) = "/NOPE.TXT";
+    let p_hello: pointer(u8) = "/HELLO.TXT";
+    let p_bin: pointer(u8) = "/bin";
+    let p_big: pointer(u8) = "/bin/TOOLARGE.BIN";
+    let p_ok: pointer(u8) = "iotest: OK\\n";
+    let p_fail: pointer(u8) = "iotest: FAIL\\n";
+    let ok: i64 = 0;
+    if (sys_getpid() == 1) { ok = ok + 1; }
+    if (sys_yield() == 0) { ok = ok + 1; }
+    if (sys_sleep(0) == 0) { ok = ok + 1; }
+    if (sys_wait(0) == cast(i64, -22)) { ok = ok + 1; }
+    if (sys_wait(1) == cast(i64, -22)) { ok = ok + 1; }
+    if (sys_wait(2) == cast(i64, -3)) { ok = ok + 1; }
+    if (sys_wait(9) == cast(i64, -3)) { ok = ok + 1; }
+    if (sys_open(p_nope, 0) == cast(i64, -2)) { ok = ok + 1; }
+    if (sys_open(p_hello, 1) == cast(i64, -22)) { ok = ok + 1; }
+    if (sys_open(p_bin, 0) == cast(i64, -21)) { ok = ok + 1; }
+    if (sys_open(p_big, 0) == cast(i64, -27)) { ok = ok + 1; }
+    let fd: i64 = sys_open(p_hello, 0);
+    if (fd >= 0) { ok = ok + 1; }
+    if (sys_read(fd, cast(pointer(u8), 0x1000), 8) == cast(i64, -14)) { ok = ok + 1; }
+    if (sys_read(fd, cast(pointer(u8), 0x8020000000), 8) == cast(i64, -14)) { ok = ok + 1; }
+    if (sys_read(fd, b, 5000) == cast(i64, -22)) { ok = ok + 1; }
+    if (sys_read(fd + 100, b, 4) == cast(i64, -9)) { ok = ok + 1; }
+    if (sys_write(0, b, 4) == cast(i64, -9)) { ok = ok + 1; }
+    if (sys_write(fd, b, 4) == cast(i64, -9)) { ok = ok + 1; }
+    if (sys_write(1, cast(pointer(u8), 0x1000), 4) == cast(i64, -14)) { ok = ok + 1; }
+    if (sys_read(fd, p_hello, 4) == cast(i64, -14)) { ok = ok + 1; }
+    if (sys_close(1) == cast(i64, -9)) { ok = ok + 1; }
+    if (sys_read(0, b, 4) == cast(i64, -38)) { ok = ok + 1; }
+    if (sys_read(1, b, 4) == cast(i64, -9)) { ok = ok + 1; }
+    if (sys_write(1, b, 0) == 0) { ok = ok + 1; }
+    if (sys_read(fd, b, 64) == 22) { ok = ok + 1; }
+    if (sys_close(fd) == 0) { ok = ok + 1; }
+    if (sys_close(fd) == cast(i64, -9)) { ok = ok + 1; }
+    if (ok == 27) {
+        sys_putstr(p_ok);
+        return 0;
+    }
+    sys_putstr(p_fail);
+    return cast(i32, ok);
+}
+"""
+
+
 def check(name: str, ok: bool, detail: str = "") -> None:
     global passed, failed
     if ok:
@@ -232,6 +327,47 @@ def compile_user_kex(name: str, source_text: str, out_path: Path) -> bool:
     return True
 
 
+def build_user_runtime(tmp: Path) -> bool:
+    """Assemble the Atalanta-owned user/runtime.ttm stub (ADR-0039 §2.5)."""
+    out = tmp / "runtime.obj"
+    rc, out_text, _ = run_tool([
+        TATUM, "-f", "win64", "-o", str(out), str(ROOT / "user" / "runtime.ttm"),
+    ])
+    if rc != 0 or not out.is_file():
+        print(f"  [build] user/runtime.ttm failed (rc={rc})\n{out_text}")
+        return False
+    print("  [build] user/runtime.ttm -> runtime.obj ok")
+    return True
+
+
+def compile_runtime_kex(name: str, source_text: str, runtime_obj: Path, out_path: Path) -> bool:
+    """Compile a Matum object and link it with user/runtime.ttm into a KEX."""
+    with tempfile.TemporaryDirectory(prefix="atalanta_rt_", dir=MATUMC_DIR) as scratch:
+        work = Path(scratch)
+        src, asm, obj = work / f"{name}.mtm", work / f"{name}.asm", work / f"{name}.obj"
+        rt, image = work / "runtime.obj", work / f"{name}.kex"
+        src.write_text(source_text, encoding="utf-8")
+        rc, out, _ = run_tool([
+            MATUMC, "--target=x64-freestanding", "--object-format=win64",
+            "-c", str(asm), "-o", str(obj), str(src),
+        ])
+        if rc != 0 or not obj.is_file():
+            print(f"  [build] {name} object failed (rc={rc})\n{out}")
+            return False
+        shutil.copyfile(runtime_obj, rt)
+        rc, out, _ = run_tool([
+            TATUM_LINK, "--target=kex", "--image-base=0x8000000000", "-e", "_start",
+            "-o", str(image), str(obj), str(rt),
+        ])
+        if rc != 0 or not image.is_file():
+            print(f"  [build] {name} KEX link failed (rc={rc})\n{out}")
+            return False
+        data = image.read_bytes()
+    out_path.write_bytes(data)
+    print(f"  [build] {name} KEX (runtime) -> disk fixture ok ({len(data)} bytes)")
+    return True
+
+
 def build_hello_kex(tmp: Path, data: bytes) -> bool:
     """Embed the compiled hello KEX bytes in a kernel object (spawn hello)."""
     source = tmp / "hello_kex.ttm"
@@ -320,6 +456,14 @@ def build(tmp: Path) -> bool:
         ok = compile_user_kex("hello", HELLO_SOURCE, tmp / "hello.kex")
     if ok:
         ok = compile_user_kex("args", ARGS_SOURCE, tmp / "args.kex")
+    if ok:
+        ok = build_user_runtime(tmp)
+    if ok:
+        ok = compile_runtime_kex("fileio", FILEIO_SOURCE, tmp / "runtime.obj", tmp / "fileio.kex")
+    if ok:
+        ok = compile_runtime_kex("iotest", IOTEST_SOURCE, tmp / "runtime.obj", tmp / "iotest.kex")
+    if ok:
+        ok = compile_runtime_kex("sleep", SLEEP_SOURCE, tmp / "runtime.obj", tmp / "sleep.kex")
     if ok:
         ok = build_hello_kex(tmp, (tmp / "hello.kex").read_bytes())
 
@@ -753,6 +897,9 @@ def main() -> int:
         root_img.write_bytes(fat32_format.format_fat32([
             ("hello.kex", (tmp / "hello.kex").read_bytes()),
             ("args.kex", (tmp / "args.kex").read_bytes()),
+            ("fileio.kex", (tmp / "fileio.kex").read_bytes()),
+            ("iotest.kex", (tmp / "iotest.kex").read_bytes()),
+            ("sleep.kex", (tmp / "sleep.kex").read_bytes()),
         ]))
         root_sha = hashlib.sha256(root_img.read_bytes()).hexdigest()
         print(f"[image] {root_img.name} sha256={root_sha}")
@@ -1430,6 +1577,67 @@ def main() -> int:
               and "Heap self-test: OK" in serial_disk
               and "PANIC code=144 desc=kfree: double free" in serial_disk,
               f"serial={serial_disk[:1600]!r}")
+
+        # Boot 23: P25 handle file I/O and foreground `start -w` (ADR-0039).
+        # /bin/fileio.kex opens /HELLO.TXT, reads it through the validated
+        # handle table, closes it, writes the bytes to stdout and exits with
+        # the byte count. `start -w` registers the shell as waiter before the
+        # child runs, emits `start ok`, blocks until exit, then atomically
+        # emits `wait ok ... exit=22`; `-w` is never passed to argv.
+        os_fileio = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_fileio.img")
+        serial_fileio, _, _ = boot_and_drive(tmp, os_fileio, root_img, [
+            (b"start -w /bin/fileio.kex\n", "wait ok id=1 exit=22", 6.0),
+            (b"start -w /bin/args.kex one two\n", "argc=3 argv: /bin/args.kex one two", 6.0),
+            (b"", "wait ok id=1 exit=0", 5.0),
+            (b"start -w\n", "start: missing path", 3.0),
+            (b"ps\n", "0 main running", 3.0),
+        ])
+        check("kex_file_io",
+              "start ok id=1\nHello Atalanta FAT32!\nwait ok id=1 exit=22\n" in serial_fileio
+              and "argc=3 argv: /bin/args.kex one two" in serial_fileio
+              and "wait ok id=1 exit=0" in serial_fileio
+              and "start: missing path" in serial_fileio
+              and serial_fileio.count("0 main running") == 1
+              and " runnable" not in serial_fileio
+              and " blocked" not in serial_fileio,
+              f"serial={serial_fileio[:2000]!r}")
+
+        # Boot 24: P25 blocking sleep/kill (ADR-0039 §2.1). /bin/sleep.kex
+        # calls sleep(60000); after a short settle `ps` shows thread 1 as
+        # `blocked`, and `kill 1` reclaims the blocked thread and process.
+        os_blocked = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_blocked.img")
+        serial_blocked, _, _ = boot_and_drive(tmp, os_blocked, root_img, [
+            (b"start /bin/sleep.kex\n", "start ok id=1", 4.0),
+            (b"", "NO_WAIT_MARKER", 0.8),
+            (b"ps\n", "1 /bin/sleep.kex blocked", 3.0),
+            (b"kill 1\n", "kill ok", 3.0),
+            (b"ps\n", "0 main running", 3.0),
+        ])
+        check("kex_blocked_sleep",
+              "1 /bin/sleep.kex blocked" in serial_blocked
+              and "kill ok" in serial_blocked
+              and serial_blocked.count("0 main running") == 1
+              and "/bin/sleep.kex runnable" not in serial_blocked,
+              f"serial={serial_blocked[:1600]!r}")
+
+        # Boot 25: P25 syscall error paths (ADR-0039 §2.4). /bin/iotest.kex
+        # runs 27 checks covering getpid/yield/sleep(0), wait errors, open
+        # errors (ENOENT/EINVAL/EISDIR/EFBIG), read/write validation of bad
+        # handles, kernel/unmapped/read-only user buffers, bad lengths and
+        # close semantics; exit code 0 means every check returned the
+        # documented value.
+        os_iotest = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_iotest.img")
+        serial_iotest, _, _ = boot_and_drive(tmp, os_iotest, root_img, [
+            (b"start -w /bin/iotest.kex\n", "start ok id=1", 6.0),
+            (b"", "wait ok id=1 exit=0", 6.0),
+            (b"ps\n", "0 main running", 3.0),
+        ])
+        check("kex_syscall_errors",
+              "iotest: OK" in serial_iotest
+              and "wait ok id=1 exit=0" in serial_iotest
+              and "0 main running" in serial_iotest
+              and "iotest: FAIL" not in serial_iotest,
+              f"serial={serial_iotest[:2000]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

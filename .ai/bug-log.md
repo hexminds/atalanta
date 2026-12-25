@@ -111,3 +111,23 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 ### BUG-009 resolution
 
 TC-039 replaced the unchecked read with a bounded copy after page-permission validation. The final `putstr_validation` and `kex_load` boot checks passed, with 39 total checks including Golden verification.
+
+## BUG-010
+
+- **Recorded**: 2026-12-25 (TC-042 bring-up)
+- **Symptom**: `start -w /bin/fileio.kex` printed `start ok id=1` and then hung forever; the same happened for `start -w /bin/iotest.kex` (which still printed its own output) while `kex_blocked_sleep` and all existing checks passed.
+- **Trigger**: any foreground `start -w` whose child exits through syscall 1 while the shell (thread 0) is parked in `kernel_wait_proc`.
+- **Root cause**: `sched_wake` treated `tid <= 0` as invalid, so the registered waiter `g_proc_waiter[proc] = 0` was never woken; the child was reaped and the shell went back to `hlt` with `wake_pending == 0`.
+- **Fix**: `sched_wake` now accepts `tid >= 0` (`if (tid < 0 || tid >= 8) return;`); the timer sleep-wakeup scan still starts at thread 1.
+- **Verification**: `python tools/build_os.py --check-golden` = `43 passed, 0 failed`, with `kex_file_io` asserting `wait ok id=1 exit=22` and `exit=0` for args; both golden hashes regenerated from measured output.
+- **Lesson**: the fixed shell thread (id 0) is a legitimate waiter; validity checks on wake targets must distinguish `-1`/unused slots from thread 0.
+
+## BUG-011
+
+- **Recorded**: 2026-12-25 (TC-042 bring-up)
+- **Symptom**: `fileio.kex` could not open `/HELLO.TXT` and `iotest.kex` wrote a 10-byte string when asked for 4 bytes (`/HELLO.TXT` appeared on COM1).
+- **Trigger**: passing a Matum string literal directly to an `extern function(path: pointer(u8), ...)` in object mode.
+- **Root cause**: the Matum C11 frontend lowers string literals as a two-slot `String {ptr, len}` value; passing one to an `extern` function expands it into two argument slots, shifting `flags`/`len` into the wrong registers.
+- **Fix**: fixtures bind each literal to `let p: pointer(u8) = "...";` before calling `sys_open`/`sys_putstr`/etc.; the runtime stub register mapping is unchanged.
+- **Verification**: `kex_file_io` (exit 22, `Hello Atalanta FAT32!`) and `kex_syscall_errors` (`iotest: OK`, exit 0) passed in the full `--check-golden` run.
+- **Lesson**: document the object-mode literal lowering rule for all future user fixtures; prefer a bound `pointer(u8)` local for every extern call with a literal.

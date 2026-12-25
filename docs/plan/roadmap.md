@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.46
+version: 0.47
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -270,15 +270,15 @@ P24 upgrades the KEX v2 static loader from the embedded `hello` demo to loading 
 
 Exit criteria for P24: the new P24 functional requirement (added at implementation), the design documents, ADR-0038 (`Accepted`), TC-040 (`Done`), the `kex_disk_exec` check and the documentation are updated in the same batch; both golden hashes are regenerated because the kernel and the FAT32 root fixtures change. All are met.
 
-## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (planned)
+## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (complete)
 
-P25 adds a `BLOCKED` thread state with `wait`/`sleep`/`yield` so Hermes can foreground-wait for a child process and collect its exit status without interleaved output, together with a per-process fixed handle table (`0=stdin`, `1=stdout`, `2=stderr`, plus opened files) and validated `read`/`write`/`open`/`close`/`wait`/`getpid` syscalls reusing the ADR-0037 page-permission validation model. Drafted as ADR-0039 (`Proposed`); implementation starts only after the owner accepts the ADR and confirms the P25 task card.
+P25 added a `BLOCKED` thread state with `wait`/`sleep`/`yield` and a 64-bit tick counter, per-process exit codes delivered through a single registered waiter with immediate reaping (no zombie state), a per-process fixed 8-slot handle table (`0=stdin`, `1=stdout`, `2=stderr`, `3..7` read-only FAT32 files), validated syscalls 2..9 (`open`/`read`/`write`/`close`/`wait`/`getpid`/`yield`/`sleep`) with a stable negative error table reusing the ADR-0037 page-permission validation model, the Atalanta-owned `user/runtime.ttm` runtime stub, Hermes foreground `start -w <path> [args...]` (`wait ok id=<tid> exit=<code>`), and retirement of the `int 0x80` gate. Implemented as ADR-0039 (`Accepted`) / TC-042 (`Done`).
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P25.1 | `BLOCKED` thread state, `wait`/`sleep`/`yield` scheduling, per-process handle table and validated file/console I/O syscalls, Hermes foreground `start -w`, and retirement of the `int 0x80` transition gate (ADR-0039 `Proposed` / TC TBD) | L2 | A disk KEX reads a FAT32 file through `open`/`read`, writes through `write` and returns an exit code collected by `wait`; invalid handles and unmapped/kernel user buffers return negative error codes without panicking |
+| P25.1 | `BLOCKED` thread state, `wait`/`sleep`/`yield` scheduling, per-process handle table and validated file/console I/O syscalls, Hermes foreground `start -w`, and retirement of the `int 0x80` transition gate (ADR-0039 `Accepted` / TC-042 `Done`) | L2 | A disk KEX reads a FAT32 file through `open`/`read`, writes through `write` and returns an exit code collected by `wait`; invalid handles and unmapped/kernel user buffers return negative error codes without panicking |
 
-Exit criteria for P25: new FR, ADR (`Accepted`), task card (`Done`), boot smoke checks and synchronized documentation; floppy and root golden hashes regenerated.
+Exit criteria for P25: FR-35, ADR-0039 (`Accepted`), TC-042 (`Done`), the `kex_file_io`, `kex_blocked_sleep` and `kex_syscall_errors` boot checks and synchronized documentation; floppy and root golden hashes regenerated — all met.
 
 ## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)
 

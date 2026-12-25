@@ -1,0 +1,134 @@
+// user/runtime.ttm — Atalanta-owned KEX v2 user runtime (ADR-0039 §2.5)
+// Assembled with: tatum -f win64 -o runtime.obj user/runtime.ttm
+// Linked with Matum-compiled user objects by
+// tatum-link --target=kex --image-base=0x8000000000 -e _start.
+
+bits 64
+
+section .text
+
+global _start
+global sys_putstr
+global sys_exit
+global sys_open
+global sys_read
+global sys_write
+global sys_close
+global sys_wait
+global sys_getpid
+global sys_yield
+global sys_sleep
+
+extern main
+
+// _start: KEX §4.1 initial stack is [argc][argv[0..argc-1]][0][0][auxv...];
+// envp points at the empty envp terminator (rsp + 16 + argc*8). Calls the
+// Matum main(argc, argv, envp) with the Win64 ABI and passes its i32 result to
+// sys_exit(status); never returns.
+_start:
+    mov rcx, [rsp]          // argc
+    lea rdx, [rsp + 8]      // argv
+    mov r8, rcx
+    shl r8, 3
+    add r8, 16
+    add r8, rsp             // envp = rsp + 16 + argc*8
+
+    mov rax, rsp
+    and rsp, -16
+    sub rsp, 32             // Win64 shadow space
+    call main
+    mov rdi, rax
+    mov eax, 1
+    syscall
+.start_hang:
+    jmp .start_hang
+
+// 0 putstr(s: RDI) -> RAX
+sys_putstr:
+    push rdi
+    push rsi
+    mov rdi, rcx
+    xor eax, eax
+    syscall
+    pop rsi
+    pop rdi
+    ret
+
+// 1 exit(status: RDI) -> does not return
+sys_exit:
+    mov rdi, rcx
+    mov eax, 1
+    syscall
+.exit_hang:
+    jmp .exit_hang
+
+// 2 open(path: RDI, flags: RSI) -> RAX
+sys_open:
+    push rdi
+    push rsi
+    mov rdi, rcx
+    mov rsi, rdx
+    mov eax, 2
+    syscall
+    pop rsi
+    pop rdi
+    ret
+
+// 3 read(fd: RDI, buf: RSI, len: RDX) -> RAX
+sys_read:
+    push rdi
+    push rsi
+    mov rdi, rcx
+    mov rsi, rdx
+    mov rdx, r8
+    mov eax, 3
+    syscall
+    pop rsi
+    pop rdi
+    ret
+
+// 4 write(fd: RDI, buf: RSI, len: RDX) -> RAX
+sys_write:
+    push rdi
+    push rsi
+    mov rdi, rcx
+    mov rsi, rdx
+    mov rdx, r8
+    mov eax, 4
+    syscall
+    pop rsi
+    pop rdi
+    ret
+
+// 5 close(fd: RDI) -> RAX
+sys_close:
+    mov rdi, rcx
+    mov eax, 5
+    syscall
+    ret
+
+// 6 wait(tid: RDI) -> RAX
+sys_wait:
+    mov rdi, rcx
+    mov eax, 6
+    syscall
+    ret
+
+// 7 getpid() -> RAX
+sys_getpid:
+    mov eax, 7
+    syscall
+    ret
+
+// 8 yield() -> RAX
+sys_yield:
+    mov eax, 8
+    syscall
+    ret
+
+// 9 sleep(ms: RDI) -> RAX
+sys_sleep:
+    mov rdi, rcx
+    mov eax, 9
+    syscall
+    ret

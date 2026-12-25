@@ -20,9 +20,6 @@ extern function invlpg_addr(addr: u64): void;
 extern function lgdt_load(gdtr: pointer(byte)): void;
 extern function ltr_load(selector: u16): void;
 extern function load_cr3(cr3: u64): void;
-extern function isr_syscall_addr(): u64;
-extern function syscall_putstr(s: pointer(u8)): void;
-extern function syscall_exit(): void;
 extern function syscall_fast_init(): void;
 extern function syscall_set_stack(top: u64): void;
 extern function kex_hello_data(): pointer(u8);
@@ -215,14 +212,31 @@ let g_proc_initial_rsp: u64[4];
 let g_fast_syscalls: u64 = cast(u64, 0);
 let g_proc_cwd: u32[4];
 let g_proc_name: u8[64];    // 16 bytes per slot, NUL-terminated
+let g_proc_exit_code: i64[4];
+let g_proc_waiter: i32[4];  // waiting thread id per process, -1 when none
 
-let g_thread_used: i32[8];
+// Thread states (ADR-0039 §2.1): 0 FREE, 1 RUNNABLE, 2 BLOCKED.
+let g_thread_state: i32[8];
 let g_thread_rsp: u64[8];
 let g_thread_stack: u64[8];
 let g_thread_ustack: u64[8];
 let g_thread_proc: i32[8];
 let g_thread_name: u8[128]; // 16 bytes per slot, NUL-terminated
+let g_thread_wait_kind: i32[8];   // 0 none, 1 wait for process, 2 sleep until tick
+let g_thread_wait_arg: u64[8];    // target pid or wake tick
+let g_thread_wait_result: i64[8];
+let g_thread_wake_pending: i32[8];
+let g_thread_syscall_block: i32[8]; // blocked ring-3 waiter with a saved syscall frame
+let g_ticks: u64 = cast(u64, 0);
 let g_cur_thread: i32 = 0;
+
+// Per-process fixed 8-slot handle table (ADR-0039 §2.3): pid * 8 + fd.
+// kind: 0 free, 1 console (fds 0/1/2), 2 read-only FAT32 file.
+let g_handle_kind: i32[32];
+let g_handle_cluster: u32[32];
+let g_handle_size: u32[32];
+let g_handle_pos: u32[32];
+let g_syscall_path: u8[4096];
 // CR3 of the process currently mapped; saved so the scheduler only reloads
 // CR3 (and flushes the TLB) when switching between different processes.
 let g_cur_cr3: u64 = cast(u64, 0x90000);
@@ -882,19 +896,6 @@ unsafe function idt_set_gate(vec: i32, handler: u64): void {
     g_idt[vec * 2 + 1] = hi;
 }
 
-// DPL-3 interrupt gate (ADR-0034): identical to idt_set_gate but the gate
-// type is 0xEE00 (DPL=3) so a ring-3 task may raise int 0x80 to enter the
-// kernel. Only the int 0x80 vector uses this; every other gate stays DPL=0.
-unsafe function idt_set_gate_user(vec: i32, handler: u64): void {
-    let lo: u64 = (handler & cast(u64, 0xFFFF)) |
-                  (cast(u64, 0x18) << cast(u64, 16)) |
-                  (cast(u64, 0xEE00) << cast(u64, 32)) |
-                  (((handler >> cast(u64, 16)) & cast(u64, 0xFFFF)) << cast(u64, 48));
-    let hi: u64 = (handler >> cast(u64, 32)) & cast(u64, 0xFFFFFFFF);
-    g_idt[vec * 2] = lo;
-    g_idt[vec * 2 + 1] = hi;
-}
-
 unsafe function pic_init(): void {
     // ICW1
     outb(cast(u16, 0x20), cast(u8, 0x11));
@@ -931,7 +932,6 @@ unsafe function idt_init(): void {
     }
     idt_set_gate(0x20, irq0_addr);
     idt_set_gate(0x21, irq1_addr);
-    idt_set_gate_user(0x80, isr_syscall_addr());
 
     let exc_table: pointer(u64) = cast(pointer(u64), isr_exc_stub_table_addr());
     let j: i32 = 0;
@@ -1020,55 +1020,148 @@ export unsafe function kbd_irq_handler(): void {
 // into it. CR3 follows the PROCESS (not the thread): it is loaded (and the TLB
 // implicitly flushed) only when the next thread belongs to a different
 // process; TSS.RSP0 is written per thread.
-export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
-    outb(cast(u16, 0x20), cast(u8, 0x20)); // EOI to master PIC
-
-    g_thread_rsp[g_cur_thread] = cast(u64, frame);
-
-    let next: i32 = g_cur_thread;
-    let tries: i32 = 0;
-    while (tries < 8) {
-        next = next + 1;
-        if (next >= 8) { next = 0; }
-        if (g_thread_used[next] != 0) { break; }
-        tries = tries + 1;
+// ---- Blocking scheduler (ADR-0039 §2.1) ----
+// Pick the first RUNNABLE thread scanning round-robin after `from`; -1 when
+// none is runnable.
+unsafe function sched_pick_next(from: i32): i32 {
+    let k: i32 = 1;
+    while (k <= 8) {
+        let idx: i32 = (from + k) & 7;
+        if (g_thread_state[idx] == 1) { return idx; }
+        k = k + 1;
     }
+    return -1;
+}
+
+// Activate thread `next`: update g_cur_thread, reload CR3 only when the
+// target belongs to another process, and refresh TSS.RSP0/syscall stack for
+// ring-3 threads.
+unsafe function sched_activate(next: i32): void {
     g_cur_thread = next;
-    let next_rsp: u64 = g_thread_rsp[g_cur_thread];
-    let next_cr3: u64 = g_proc_cr3[g_thread_proc[g_cur_thread]];
+    let p: i32 = g_thread_proc[next];
+    let next_cr3: u64 = g_proc_cr3[p];
     if (next_cr3 != g_cur_cr3) {
         load_cr3(next_cr3);
         g_cur_cr3 = next_cr3;
     }
-    if (g_thread_ustack[g_cur_thread] != cast(u64, 0)) {
+    if (g_thread_ustack[next] != cast(u64, 0)) {
         let rsp0: pointer(u64) = cast(pointer(u64),
             cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
-        dereference(rsp0) = g_thread_stack[g_cur_thread] + cast(u64, 4096);
-        syscall_set_stack(g_thread_stack[g_cur_thread] + cast(u64, 4096));
+        dereference(rsp0) = g_thread_stack[next] + cast(u64, 4096);
+        syscall_set_stack(g_thread_stack[next] + cast(u64, 4096));
     }
-    return next_rsp;
 }
 
-// Resolve a user-readable 4 KiB page. Check permissions at every level.
-// Page tables and frames are in the supervisor identity mapping.
-unsafe function user_page_phys(root: u64, addr: u64): u64 {
+// Wake a BLOCKED thread with `result`. A waiter parked in a ring-3 syscall
+// (syscall_block) gets the result patched into its saved frame's RAX; a
+// parked kernel-mode waiter picks it up from wait_result in its idle loop.
+unsafe function sched_wake(tid: i32, result: i64): void {
+    if (tid < 0 || tid >= 8) { return; }
+    if (g_thread_state[tid] != 2) { return; }
+    g_thread_state[tid] = 1;
+    g_thread_wait_result[tid] = result;
+    g_thread_wake_pending[tid] = 1;
+    g_thread_wait_kind[tid] = 0;
+    if (g_thread_syscall_block[tid] != 0) {
+        let fr: pointer(IrqContext) = cast(pointer(IrqContext), g_thread_rsp[tid]);
+        fr.rax = cast(u64, result);
+        g_thread_syscall_block[tid] = 0;
+    }
+}
+
+export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
+    outb(cast(u16, 0x20), cast(u8, 0x20)); // EOI to master PIC
+    g_ticks = g_ticks + cast(u64, 1);
+
+    // Wake one-shot sleepers whose deadline has been reached.
+    let i: i32 = 1;
+    while (i < 8) {
+        if (g_thread_state[i] == 2 && g_thread_wait_kind[i] == 2 &&
+            g_thread_wait_arg[i] != cast(u64, 0) &&
+            g_thread_wait_arg[i] <= g_ticks) {
+            sched_wake(i, 0);
+        }
+        i = i + 1;
+    }
+
+    g_thread_rsp[g_cur_thread] = cast(u64, frame);
+
+    let next: i32 = sched_pick_next(g_cur_thread);
+    if (next < 0) { return cast(u64, frame); }
+    if (next == g_cur_thread) { return cast(u64, frame); }
+    sched_activate(next);
+    return g_thread_rsp[next];
+}
+
+// Resolve a user page checking `mask` (5 = P|US readable, 7 = +RW) at every
+// paging level. Returns the physical page base or 0 when not permitted.
+unsafe function user_page_perm(root: u64, addr: u64, mask: u64): u64 {
     if (root == cast(u64, 0) || addr < cast(u64, 0x8000000000) ||
         addr >= cast(u64, 0x8040000000)) { return cast(u64, 0); }
     let pml4: pointer(u64) = cast(pointer(u64), root);
     let e: u64 = dereference(pml4 + 1);
-    if ((e & cast(u64, 5)) != cast(u64, 5)) { return cast(u64, 0); }
+    if ((e & mask) != mask) { return cast(u64, 0); }
     let pdpt: pointer(u64) = cast(pointer(u64), e & cast(u64, 0xFFFFF000));
     e = dereference(pdpt);
-    if ((e & cast(u64, 0x85)) != cast(u64, 5)) { return cast(u64, 0); }
+    if ((e & mask) != mask || (e & cast(u64, 0x80)) != cast(u64, 0)) { return cast(u64, 0); }
     let pd: pointer(u64) = cast(pointer(u64), e & cast(u64, 0xFFFFF000));
     let pd_index: i32 = cast(i32, (addr >> cast(u64, 21)) & cast(u64, 0x1FF));
     e = dereference(pd + pd_index);
-    if ((e & cast(u64, 0x85)) != cast(u64, 5)) { return cast(u64, 0); }
+    if ((e & mask) != mask || (e & cast(u64, 0x80)) != cast(u64, 0)) { return cast(u64, 0); }
     let pt: pointer(u64) = cast(pointer(u64), e & cast(u64, 0xFFFFF000));
     let pt_index: i32 = cast(i32, (addr >> cast(u64, 12)) & cast(u64, 0x1FF));
     e = dereference(pt + pt_index);
-    if ((e & cast(u64, 5)) != cast(u64, 5)) { return cast(u64, 0); }
+    if ((e & mask) != mask) { return cast(u64, 0); }
     return e & cast(u64, 0xFFFFF000);
+}
+
+// Validate the full user range [addr, addr+len) with ADR-0037 page-permission
+// checks before any side effect: 1 ok, 0 invalid (overflow, out of user range
+// or insufficient permissions).
+unsafe function user_range_ok(root: u64, addr: u64, len: u64, mask: u64): i32 {
+    if (len == cast(u64, 0)) { return 1; }
+    if (addr < cast(u64, 0x8000000000) || addr >= cast(u64, 0x8040000000)) { return 0; }
+    let end: u64 = addr + len;
+    if (end < addr || end > cast(u64, 0x8040000000)) { return 0; }
+    let cur: u64 = addr;
+    while (cur < end) {
+        if (user_page_perm(root, cur, mask) == cast(u64, 0)) { return 0; }
+        let next: u64 = (cur & ~cast(u64, 4095)) + cast(u64, 4096);
+        if (next <= cur) { return 0; }
+        cur = next;
+    }
+    return 1;
+}
+
+// Copy len bytes from a kernel buffer to a user buffer previously validated
+// writable (mask 7).
+unsafe function user_copy_out(root: u64, addr: u64, src: pointer(u8), len: u64): void {
+    let i: u64 = cast(u64, 0);
+    let page: u64 = cast(u64, 0);
+    while (i < len) {
+        let va: u64 = addr + i;
+        let off: u64 = va & cast(u64, 4095);
+        if (i == cast(u64, 0) || off == cast(u64, 0)) {
+            page = user_page_perm(root, va, cast(u64, 7));
+        }
+        dereference(cast(pointer(u8), page + off)) = dereference(src + cast(i64, i));
+        i = i + cast(u64, 1);
+    }
+}
+
+// Emit len bytes from a user buffer previously validated readable (mask 5).
+unsafe function user_console_write(root: u64, addr: u64, len: u64): void {
+    let i: u64 = cast(u64, 0);
+    let page: u64 = cast(u64, 0);
+    while (i < len) {
+        let va: u64 = addr + i;
+        let off: u64 = va & cast(u64, 4095);
+        if (i == cast(u64, 0) || off == cast(u64, 0)) {
+            page = user_page_perm(root, va, cast(u64, 5));
+        }
+        kputc(dereference(cast(pointer(u8), page + off)));
+        i = i + cast(u64, 1);
+    }
 }
 
 // Both syscall gates mask interrupts on this single-core kernel. The shared
@@ -1082,7 +1175,7 @@ unsafe function user_string_copy(root: u64, addr: u64, dest: pointer(u8)): i64 {
             current >= cast(u64, 0x8040000000)) { return cast(i64, -14); }
         let offset: u64 = current & cast(u64, 4095);
         if (i == cast(u64, 0) || offset == cast(u64, 0)) {
-            page = user_page_phys(root, current);
+            page = user_page_perm(root, current, cast(u64, 5));
             if (page == cast(u64, 0)) { return cast(i64, -14); }
         }
         let ch: u8 = dereference(cast(pointer(u8), page + offset));
@@ -1093,11 +1186,176 @@ unsafe function user_string_copy(root: u64, addr: u64, dest: pointer(u8)): i64 {
     return cast(i64, -36);
 }
 
-// Syscall dispatcher (ADR-0036). Called from the fast or interrupt entry with
-// RCX = frame pointer (15 saved GPRs + iretq frame). RAX selects the syscall:
-//   0 = putstr(RDI) -> print NUL-terminated string, return the same frame
-//   1 = exit        -> unregister the thread, reclaim its process when it was
-//                      the last thread, and return the shell's frame
+// ---- Handle syscalls (ADR-0039 §2.3) ----
+// Install the three permanent console handles 0/1/2 for a new user process.
+unsafe function proc_handles_init(pid: i32): void {
+    let i: i32 = 0;
+    while (i < 8) {
+        let idx: i32 = pid * 8 + i;
+        g_handle_kind[idx] = 0;
+        g_handle_cluster[idx] = cast(u32, 0);
+        g_handle_size[idx] = cast(u32, 0);
+        g_handle_pos[idx] = cast(u32, 0);
+        i = i + 1;
+    }
+    let b: i32 = pid * 8;
+    g_handle_kind[b + 0] = 1;
+    g_handle_kind[b + 1] = 1;
+    g_handle_kind[b + 2] = 1;
+}
+
+// open(path, flags): g_syscall_path holds the validated NUL-terminated path.
+unsafe function handle_open(pid: i32, plen: i32): i64 {
+    let saved: u32 = g_cwd_cluster;
+    g_cwd_cluster = g_proc_cwd[pid];
+    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_syscall_path[0])), plen,
+        cast(pointer(u8), address(g_fat32_target[0])));
+    g_cwd_cluster = saved;
+    if (g_path_status != 0) { return cast(i64, -2); }
+    let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_fat32_found == 0) { return cast(i64, -2); }
+    if ((cast(i32, g_fat32_found_attr) & 0x10) != 0) { return cast(i64, -21); }
+    if (cast(u64, g_fat32_file_size) > cast(u64, 262144)) { return cast(i64, -27); }
+    let base: i32 = pid * 8;
+    let slot: i32 = 3;
+    while (slot < 8 && g_handle_kind[base + slot] != 0) { slot = slot + 1; }
+    if (slot >= 8) { return cast(i64, -24); }
+    g_handle_kind[base + slot] = 2;
+    g_handle_cluster[base + slot] = clu;
+    g_handle_size[base + slot] = g_fat32_file_size;
+    g_handle_pos[base + slot] = cast(u32, 0);
+    return cast(i64, slot);
+}
+
+unsafe function handle_read(frame: pointer(IrqContext), pid: i32): i64 {
+    let fd: u64 = frame.rdi;
+    let len: u64 = frame.rdx;
+    if (len > cast(u64, 4096)) { return cast(i64, -22); }
+    if (fd >= cast(u64, 8)) { return cast(i64, -9); }
+    let idx: i32 = pid * 8 + cast(i32, fd);
+    let kind: i32 = g_handle_kind[idx];
+    if (kind == 0) { return cast(i64, -9); }
+    if (kind == 1) {
+        if (fd == cast(u64, 0)) { return cast(i64, -38); }
+        return cast(i64, -9);
+    }
+    if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 7)) == 0) { return cast(i64, -14); }
+    let pos: u64 = cast(u64, g_handle_pos[idx]);
+    let size: u64 = cast(u64, g_handle_size[idx]);
+    let want: u64 = len;
+    if (want > size - pos) { want = size - pos; }
+    let cluster_bytes: u64 = cast(u64, g_fat32_sectors_per_cluster) * cast(u64, 512);
+    let clu: u32 = g_handle_cluster[idx];
+    let skip: u64 = pos / cluster_bytes;
+    while (skip > 0) {
+        clu = fat32_next_cluster(clu);
+        if (clu < cast(u32, 2) || clu >= cast(u32, 0x0FFFFFF8)) {
+            panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
+            return cast(i64, -14);
+        }
+        skip = skip - 1;
+    }
+    let off_in: u64 = pos % cluster_bytes;
+    let done: u64 = 0;
+    while (done < want) {
+        let lba: u32 = fat32_cluster_lba(clu);
+        let sec: u32 = cast(u32, off_in / cast(u64, 512));
+        let sec_off: u64 = off_in % cast(u64, 512);
+        ata_read_sector(lba + sec, cast(pointer(u8), address(g_ata_buf[0])));
+        let chunk: u64 = cast(u64, 512) - sec_off;
+        if (chunk > want - done) { chunk = want - done; }
+        user_copy_out(g_cur_cr3, frame.rsi + done,
+            cast(pointer(u8), address(g_ata_buf[0])) + cast(i64, sec_off), chunk);
+        done = done + chunk;
+        off_in = off_in + chunk;
+        if (off_in >= cluster_bytes && done < want) {
+            clu = fat32_next_cluster(clu);
+            if (clu < cast(u32, 2) || clu >= cast(u32, 0x0FFFFFF8)) {
+                panic_storage(cast(u64, 0x81), "FAT32 bad cluster chain");
+                return cast(i64, -14);
+            }
+            off_in = cast(u64, 0);
+        }
+    }
+    g_handle_pos[idx] = cast(u32, pos + done);
+    return cast(i64, done);
+}
+
+unsafe function handle_write(frame: pointer(IrqContext), pid: i32): i64 {
+    let fd: u64 = frame.rdi;
+    let len: u64 = frame.rdx;
+    if (len > cast(u64, 4096)) { return cast(i64, -22); }
+    if (fd >= cast(u64, 8)) { return cast(i64, -9); }
+    let idx: i32 = pid * 8 + cast(i32, fd);
+    if (g_handle_kind[idx] != 1) { return cast(i64, -9); }
+    if (fd == cast(u64, 0)) { return cast(i64, -9); }
+    if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 5)) == 0) { return cast(i64, -14); }
+    user_console_write(g_cur_cr3, frame.rsi, len);
+    return cast(i64, len);
+}
+
+// Block the current ring-3 thread in a syscall until woken. If another thread
+// is runnable the syscall entry frame is saved and the next thread's frame is
+// returned (frame swap); otherwise the thread parks in place with interrupts
+// enabled so the tick can still wake it or schedule others.
+unsafe function ring3_block(frame: pointer(IrqContext), kind: i32, arg: u64): u64 {
+    let id: i32 = g_cur_thread;
+    g_thread_wait_kind[id] = kind;
+    g_thread_wait_arg[id] = arg;
+    g_thread_wait_result[id] = 0;
+    g_thread_wake_pending[id] = 0;
+    g_thread_state[id] = 2;
+    let next: i32 = sched_pick_next(id);
+    if (next >= 0) {
+        g_thread_rsp[id] = cast(u64, frame);
+        g_thread_syscall_block[id] = 1;
+        sched_activate(next);
+        return g_thread_rsp[next];
+    }
+    while (g_thread_state[id] == 2) {
+        cpu_sti();
+        cpu_hlt();
+        cpu_cli();
+    }
+    let res: i64 = g_thread_wait_result[id];
+    g_thread_wait_kind[id] = 0;
+    g_thread_wait_arg[id] = cast(u64, 0);
+    g_thread_wake_pending[id] = 0;
+    frame.rax = cast(u64, res);
+    return cast(u64, frame);
+}
+
+// yield(): switch to the next RUNNABLE thread when one exists.
+unsafe function ring3_yield(frame: pointer(IrqContext)): u64 {
+    let id: i32 = g_cur_thread;
+    frame.rax = cast(u64, 0);
+    let k: i32 = 1;
+    let next: i32 = -1;
+    while (k < 8) {
+        let idx: i32 = (id + k) & 7;
+        if (g_thread_state[idx] == 1) { next = idx; break; }
+        k = k + 1;
+    }
+    if (next < 0) { return cast(u64, frame); }
+    g_thread_rsp[id] = cast(u64, frame);
+    g_thread_syscall_block[id] = 0;
+    sched_activate(next);
+    return g_thread_rsp[next];
+}
+
+// Syscall dispatcher (ADR-0036, ADR-0039 §2.4). Called from the fast entry
+// with RCX = frame pointer (15 saved GPRs + iretq frame). RAX selects:
+//   0 putstr(s)                   -> 0, -14 or -36
+//   1 exit(status)                -> does not return; exit code status & 0xFF
+//   2 open(path, flags)           -> fd or negative
+//   3 read(fd, buf, len)          -> bytes or negative
+//   4 write(fd, buf, len)         -> bytes or negative
+//   5 close(fd)                   -> 0 or negative
+//   6 wait(tid)                   -> exit code 0..255 or negative
+//   7 getpid()                    -> pid 1..3
+//   8 yield()                     -> 0
+//   9 sleep(ms)                   -> 0 or negative
+// Unknown numbers return -38.
 export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
     let sysno: u64 = frame.rax;
     if (sysno == cast(u64, 0)) {
@@ -1108,36 +1366,158 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         return cast(u64, frame);
     } elseif (sysno == cast(u64, 1)) {
         let id: i32 = g_cur_thread;
-        if (id != 0) {
-            let proc: i32 = g_thread_proc[id];
-            let kstack: u64 = g_thread_stack[id];
-            let ustack: u64 = g_thread_ustack[id];
-            let process_owns_stack: i32 = 0;
-            if (g_proc_page_count[proc] != 0) { process_owns_stack = 1; }
-            // Unregister the thread so the scheduler never resumes it.
-            g_thread_used[id] = 0;
-            g_thread_rsp[id] = cast(u64, 0);
-            g_thread_stack[id] = cast(u64, 0);
-            g_thread_ustack[id] = cast(u64, 0);
-            g_thread_proc[id] = -1;
-            // Return to the shell (process 0); switch to the fixed boot table
-            // BEFORE tearing down the dying process's page tables (which may
-            // be the ones currently loaded).
-            g_cur_thread = 0;
-            load_cr3(cast(u64, 0x90000));
-            g_cur_cr3 = cast(u64, 0x90000);
-            if (proc != 0 && proc_thread_count(proc) == 0) {
-                proc_teardown(proc);
-            }
-            // Free the thread's own kernel stack last: the exit path is still
-            // executing on it until the stub swaps RSP.
-            if (ustack != cast(u64, 0) && process_owns_stack == 0) {
-                pmm_free_page(ustack);
-            }
-            pmm_free_page(kstack);
+        if (id == 0) { return cast(u64, frame); }
+        let code: i64 = cast(i64, frame.rdi & cast(u64, 0xFF));
+        let proc: i32 = g_thread_proc[id];
+        let kstack: u64 = g_thread_stack[id];
+        let ustack: u64 = g_thread_ustack[id];
+        let process_owns_stack: i32 = 0;
+        if (proc != 0 && g_proc_page_count[proc] != 0) { process_owns_stack = 1; }
+        // Unregister the thread so the scheduler never resumes it.
+        g_thread_state[id] = 0;
+        g_thread_rsp[id] = cast(u64, 0);
+        g_thread_stack[id] = cast(u64, 0);
+        g_thread_ustack[id] = cast(u64, 0);
+        g_thread_proc[id] = -1;
+        g_thread_wait_kind[id] = 0;
+        g_thread_wait_arg[id] = cast(u64, 0);
+        g_thread_wake_pending[id] = 0;
+        g_thread_syscall_block[id] = 0;
+        // Detach the dying thread from any process's waiter slot.
+        let p: i32 = 1;
+        while (p < 4) {
+            if (g_proc_waiter[p] == id) { g_proc_waiter[p] = -1; }
+            p = p + 1;
         }
-        return g_thread_rsp[g_cur_thread];
+        if (proc != 0) {
+            g_proc_exit_code[proc] = code;
+            let w: i32 = g_proc_waiter[proc];
+            if (w >= 0) {
+                g_proc_waiter[proc] = -1;
+                sched_wake(w, code);
+            }
+        }
+        // Leave the dying address space before tearing down its page tables.
+        load_cr3(cast(u64, 0x90000));
+        g_cur_cr3 = cast(u64, 0x90000);
+        if (proc != 0 && proc_thread_count(proc) == 0) {
+            proc_teardown(proc);
+        }
+        // Free the thread's own kernel stack last: the exit path is still
+        // executing on it until the stub swaps RSP.
+        if (ustack != cast(u64, 0) && process_owns_stack == 0) {
+            pmm_free_page(ustack);
+        }
+        pmm_free_page(kstack);
+        let next: i32 = sched_pick_next(id);
+        if (next < 0) {
+            g_cur_thread = 0;
+            return g_thread_rsp[0];
+        }
+        sched_activate(next);
+        return g_thread_rsp[next];
+    } elseif (sysno == cast(u64, 2)) {
+        let st: i64 = user_string_copy(g_cur_cr3, frame.rdi,
+            cast(pointer(u8), address(g_syscall_path[0])));
+        if (st != cast(i64, 0)) {
+            frame.rax = cast(u64, st);
+            return cast(u64, frame);
+        }
+        if (frame.rsi != cast(u64, 0)) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        let pid: i32 = g_thread_proc[g_cur_thread];
+        if (pid <= 0) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        let plen: i32 = 0;
+        while (g_syscall_path[plen] != cast(u8, 0)) { plen = plen + 1; }
+        let r: i64 = handle_open(pid, plen);
+        frame.rax = cast(u64, r);
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 3)) {
+        let pid: i32 = g_thread_proc[g_cur_thread];
+        if (pid <= 0) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        let r: i64 = handle_read(frame, pid);
+        frame.rax = cast(u64, r);
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 4)) {
+        let pid: i32 = g_thread_proc[g_cur_thread];
+        if (pid <= 0) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        let r: i64 = handle_write(frame, pid);
+        frame.rax = cast(u64, r);
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 5)) {
+        let fd: u64 = frame.rdi;
+        let pid: i32 = g_thread_proc[g_cur_thread];
+        if (pid <= 0) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        if (fd >= cast(u64, 8)) {
+            frame.rax = cast(u64, cast(i64, -9));
+            return cast(u64, frame);
+        }
+        let idx: i32 = pid * 8 + cast(i32, fd);
+        if (g_handle_kind[idx] != 2) {
+            frame.rax = cast(u64, cast(i64, -9));
+            return cast(u64, frame);
+        }
+        g_handle_kind[idx] = 0;
+        g_handle_cluster[idx] = cast(u32, 0);
+        g_handle_size[idx] = cast(u32, 0);
+        g_handle_pos[idx] = cast(u32, 0);
+        frame.rax = cast(u64, 0);
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 6)) {
+        let raw: u64 = frame.rdi;
+        if (raw >= cast(u64, 8)) {
+            frame.rax = cast(u64, cast(i64, -3));
+            return cast(u64, frame);
+        }
+        let tid: i32 = cast(i32, raw);
+        if (g_thread_state[tid] == 0) {
+            frame.rax = cast(u64, cast(i64, -3));
+            return cast(u64, frame);
+        }
+        if (tid == g_cur_thread) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        let tp: i32 = g_thread_proc[tid];
+        if (tp <= 0) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        if (g_proc_waiter[tp] >= 0) {
+            frame.rax = cast(u64, cast(i64, -16));
+            return cast(u64, frame);
+        }
+        g_proc_waiter[tp] = g_cur_thread;
+        return ring3_block(frame, 1, cast(u64, tp));
+    } elseif (sysno == cast(u64, 7)) {
+        frame.rax = cast(u64, g_thread_proc[g_cur_thread]);
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 8)) {
+        return ring3_yield(frame);
+    } elseif (sysno == cast(u64, 9)) {
+        let ms: i64 = cast(i64, frame.rdi);
+        if (ms <= 0) {
+            frame.rax = cast(u64, 0);
+            return cast(u64, frame);
+        }
+        let ticks: u64 = (cast(u64, ms) + cast(u64, 9)) / cast(u64, 10);
+        return ring3_block(frame, 2, g_ticks + ticks);
     }
+    frame.rax = cast(u64, cast(i64, -38));
     return cast(u64, frame);
 }
 
@@ -1610,7 +1990,7 @@ unsafe function proc_thread_count(proc: i32): i32 {
     let n: i32 = 0;
     let i: i32 = 0;
     while (i < 8) {
-        if (g_thread_used[i] != 0 && g_thread_proc[i] == proc) {
+        if (g_thread_state[i] != 0 && g_thread_proc[i] == proc) {
             n = n + 1;
         }
         i = i + 1;
@@ -1628,6 +2008,13 @@ unsafe function proc_teardown(proc: i32): void {
     g_proc_cr3[proc] = cast(u64, 0);
     g_proc_code[proc] = cast(u64, 0);
     g_proc_cwd[proc] = cast(u32, 0);
+    g_proc_exit_code[proc] = 0;
+    g_proc_waiter[proc] = -1;
+    let h: i32 = 0;
+    while (h < 8) {
+        g_handle_kind[proc * 8 + h] = 0;
+        h = h + 1;
+    }
     if (code != cast(u64, 0)) {
         pmm_free_page(code);
     }
@@ -2077,7 +2464,7 @@ unsafe function proctest_self_test(): void {
 
     // Baseline: process 0 (kernel) + thread 0 (shell) only, on the fixed table.
     if (g_proc_used[0] != 1) { ok = 0; }
-    if (g_thread_used[0] != 1) { ok = 0; }
+    if (g_thread_state[0] != 1) { ok = 0; }
     if (g_thread_proc[0] != 0) { ok = 0; }
     if (g_cur_cr3 != cast(u64, 0x90000)) { ok = 0; }
 
@@ -2103,7 +2490,7 @@ unsafe function proctest_self_test(): void {
         g_proc_cr3[pid] = cr3;
         g_proc_code[pid] = code;
         g_proc_cwd[pid] = g_cwd_cluster;
-        g_thread_used[tid] = 1;
+        g_thread_state[tid] = 1;
         g_thread_rsp[tid] = kstack + cast(u64, 4096);
         g_thread_stack[tid] = kstack;
         g_thread_ustack[tid] = ustack;
@@ -2134,7 +2521,7 @@ unsafe function proctest_self_test(): void {
     // cleanup is unconditional so a failed check above never leaks the
     // temporary thread into the scheduler after interrupts are re-enabled.
     if (registered != 0) {
-        g_thread_used[tid] = 0;
+        g_thread_state[tid] = 0;
         g_thread_rsp[tid] = cast(u64, 0);
         g_thread_stack[tid] = cast(u64, 0);
         g_thread_ustack[tid] = cast(u64, 0);
@@ -4730,7 +5117,7 @@ unsafe function cmd_spawn(): void {
     // Threads live in a fixed 8-slot table (thread 0 = shell). Every new
     // thread gets its own kernel stack.
     let tid: i32 = 1;
-    while (tid < 8 && g_thread_used[tid] != 0) { tid = tid + 1; }
+    while (tid < 8 && g_thread_state[tid] != 0) { tid = tid + 1; }
     if (tid >= 8) {
         kputs("spawn: table full\n");
         return;
@@ -4766,6 +5153,7 @@ unsafe function cmd_spawn(): void {
         }
         entry = kex_read(image, cast(u64, 16), 8);
         g_proc_cwd[pid] = g_cwd_cluster;
+        proc_handles_init(pid);
         ustack = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
         g_thread_ustack[tid] = ustack;
     }
@@ -4800,7 +5188,7 @@ unsafe function cmd_spawn(): void {
     } else {
         thread_seed(tid, entry);
     }
-    g_thread_used[tid] = 1;
+    g_thread_state[tid] = 1;
 
     // The confirmation is atomic (BUG-008): the freshly spawned thread is
     // already runnable, so a PIT tick can preempt the shell between the three
@@ -4813,17 +5201,56 @@ unsafe function cmd_spawn(): void {
     cpu_sti();
 }
 
-// Hermes `start <path> [args...]` (ADR-0038 §2.4): a Windows-style
-// asynchronous process creation, not a POSIX execve. Reads a bounded KEX
+// Park the shell thread (tid 0) in kernel mode until process `pid` exits and
+// return its exit code (ADR-0039 §2.2). The single registered waiter slot
+// guarantees the wake cannot be lost: autonomy is re-checked under CLI.
+unsafe function kernel_wait_proc(pid: i32): i64 {
+    cpu_cli();
+    let id: i32 = g_cur_thread;
+    g_thread_wait_kind[id] = 1;
+    g_thread_wait_arg[id] = cast(u64, pid);
+    g_thread_wait_result[id] = 0;
+    g_thread_wake_pending[id] = 0;
+    g_thread_state[id] = 2;
+    while (g_thread_wake_pending[id] == 0) {
+        cpu_sti();
+        cpu_hlt();
+        cpu_cli();
+    }
+    let res: i64 = g_thread_wait_result[id];
+    g_thread_wake_pending[id] = 0;
+    g_thread_wait_kind[id] = 0;
+    g_thread_wait_arg[id] = cast(u64, 0);
+    g_thread_state[id] = 1;
+    cpu_sti();
+    return res;
+}
+
+// Hermes `start [-w] <path> [args...]` (ADR-0038 §2.4, ADR-0039 §2.2): a
+// Windows-style process creation, not a POSIX execve. Reads a bounded KEX
 // image from FAT32, creates a new process (slots 1..3) plus primary thread
 // (slots 1..7), fills the crt0 initial stack with argc/argv, and returns the
-// thread id. Every failure frees the heap image and reports a stable message.
+// thread id. With -w the shell registers as the child's waiter and blocks
+// until it exits, then reports `wait ok id=<tid> exit=<code>`. Every failure
+// frees the heap image and reports a stable message.
 unsafe function cmd_start(): void {
     let i: i32 = 5; // skip "start"
     while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
     if (i >= g_cmd_len) {
         kputs("start: missing path\n");
         return;
+    }
+    // Optional leading `-w` foreground flag is consumed and never reaches argv.
+    let wait_flag: i32 = 0;
+    if (g_cmd[i] == cast(u8, 45) && i + 1 < g_cmd_len && g_cmd[i + 1] == cast(u8, 119) &&
+        (i + 2 >= g_cmd_len || g_cmd[i + 2] == cast(u8, 32))) {
+        wait_flag = 1;
+        i = i + 2;
+        while (i < g_cmd_len && g_cmd[i] == cast(u8, 32)) { i = i + 1; }
+        if (i >= g_cmd_len) {
+            kputs("start: missing path\n");
+            return;
+        }
     }
     let path_start: i32 = i;
     let path_len: i32 = 0;
@@ -4869,7 +5296,7 @@ unsafe function cmd_start(): void {
         return;
     }
     let tid: i32 = 1;
-    while (tid < 8 && g_thread_used[tid] != 0) { tid = tid + 1; }
+    while (tid < 8 && g_thread_state[tid] != 0) { tid = tid + 1; }
     if (tid >= 8) {
         kfree(image);
         kputs("start: table full\n");
@@ -4898,6 +5325,7 @@ unsafe function cmd_start(): void {
     }
     let entry: u64 = kex_read(image, cast(u64, 16), 8);
     g_proc_cwd[pid] = g_cwd_cluster;
+    proc_handles_init(pid);
     let ustack: u64 = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
     g_thread_ustack[tid] = ustack;
     g_thread_proc[tid] = pid;
@@ -4917,24 +5345,37 @@ unsafe function cmd_start(): void {
         cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
     dereference(rsp0) = g_thread_stack[tid] + cast(u64, 4096);
     syscall_set_stack(g_thread_stack[tid] + cast(u64, 4096));
-    g_thread_used[tid] = 1;
+    if (wait_flag != 0) { g_proc_waiter[pid] = 0; }
+    g_thread_state[tid] = 1;
     cpu_cli();
     kputs("start ok id=");
     kput_u64(cast(u64, tid));
     kputs("\n");
+    if (wait_flag != 0) {
+        cpu_sti();
+        let code: i64 = kernel_wait_proc(pid);
+        cpu_cli();
+        kputs("wait ok id=");
+        kput_u64(cast(u64, tid));
+        kputs(" exit=");
+        kput_u64(cast(u64, code));
+        kputs("\n");
+    }
     cpu_sti();
 }
 
 unsafe function cmd_ps(): void {
     let i: i32 = 0;
     while (i < 8) {
-        if (g_thread_used[i] != 0) {
+        if (g_thread_state[i] != 0) {
             kput_u64(cast(u64, i));
             kputs(" ");
             let p: pointer(u8) = cast(pointer(u8), address(g_thread_name[0])) + (i * 16);
             kputs(p);
             if (i == g_cur_thread) {
                 kputs(" running\n");
+            } elseif (g_thread_state[i] == 2) {
+                kputs(" blocked\n");
             } else {
                 kputs(" runnable\n");
             }
@@ -4966,7 +5407,7 @@ unsafe function cmd_kill(): void {
         return;
     }
     let tid: i32 = cast(i32, id);
-    if (g_thread_used[tid] == 0) {
+    if (g_thread_state[tid] == 0) {
         kputs("kill: bad id\n");
         return;
     }
@@ -4978,11 +5419,30 @@ unsafe function cmd_kill(): void {
     let proc: i32 = g_thread_proc[tid];
     let stack_page: u64 = g_thread_stack[tid];
     let ustack_page: u64 = g_thread_ustack[tid];
-    g_thread_used[tid] = 0;
+    g_thread_state[tid] = 0;
     g_thread_rsp[tid] = cast(u64, 0);
     g_thread_stack[tid] = cast(u64, 0);
     g_thread_ustack[tid] = cast(u64, 0);
     g_thread_proc[tid] = -1;
+    g_thread_wait_kind[tid] = 0;
+    g_thread_wait_arg[tid] = cast(u64, 0);
+    g_thread_wake_pending[tid] = 0;
+    g_thread_syscall_block[tid] = 0;
+    // Detach the killed thread from any process's waiter slot.
+    let p: i32 = 1;
+    while (p < 4) {
+        if (g_proc_waiter[p] == tid) { g_proc_waiter[p] = -1; }
+        p = p + 1;
+    }
+    // A killed user process exits with code 255 so a registered waiter wakes.
+    if (proc != 0) {
+        g_proc_exit_code[proc] = 255;
+        let w: i32 = g_proc_waiter[proc];
+        if (w >= 0) {
+            g_proc_waiter[proc] = -1;
+            sched_wake(w, 255);
+        }
+    }
     if (ustack_page != cast(u64, 0) && (proc == 0 || g_proc_page_count[proc] == 0)) {
         pmm_free_page(ustack_page);
     }
@@ -5635,8 +6095,24 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     // lifetime (ADR-0026). Its rsp is captured lazily by the first timer tick.
     g_proc_cr3[0] = cast(u64, 0x90000);
     g_proc_used[0] = 1;
+    let init_i: i32 = 0;
+    while (init_i < 4) {
+        g_proc_waiter[init_i] = -1;
+        g_proc_exit_code[init_i] = 0;
+        init_i = init_i + 1;
+    }
+    init_i = 0;
+    while (init_i < 8) {
+        g_thread_proc[init_i] = -1;
+        g_thread_state[init_i] = 0;
+        g_thread_wait_kind[init_i] = 0;
+        g_thread_wait_arg[init_i] = cast(u64, 0);
+        g_thread_wake_pending[init_i] = 0;
+        g_thread_syscall_block[init_i] = 0;
+        init_i = init_i + 1;
+    }
     g_thread_proc[0] = 0;
-    g_thread_used[0] = 1;
+    g_thread_state[0] = 1;
     thread_name_set(0, "main");
     g_cur_thread = 0;
     g_cur_cr3 = cast(u64, 0x90000);

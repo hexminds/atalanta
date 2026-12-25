@@ -1,7 +1,7 @@
 ---
 title: KEX v2 Executable Format Specification and Atalanta Design
 doc_id: KEX-FORMAT
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -253,7 +253,7 @@ struct KexCapability {
 
 The initial RSP is 16-byte aligned. Eight-byte words contain argc, the argv pointers and a zero terminator, the envp pointers and a zero terminator, then auxiliary type/value pairs terminated by a zero pair. The auxiliary types are 1 for base address, 2 for entry address, 3 for page size, 4 for the TLS template and 5 for the random seed address. Types 4 and 5 have value zero in this increment. The crt0 stub calls main(argc, argv, envp) with Win64 stack alignment and 32 bytes of shadow space, then calls exit with the return value.
 
-The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9. Syscall 0 prints a NUL-terminated string and syscall 1 exits. RCX and R11 are clobbered by the instruction.
+The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9; a negative result is an error. Syscalls 0..9: 0 `putstr(s)`, 1 `exit(status)`, 2 `open(path, flags)`, 3 `read(fd, buf, len)`, 4 `write(fd, buf, len)`, 5 `close(fd)`, 6 `wait(tid)`, 7 `getpid()`, 8 `yield()`, 9 `sleep(ms)`; unknown numbers return -38 (ADR-0039). RCX and R11 are clobbered by the instruction. An Atalanta-owned `user/runtime.ttm` stub provides `_start` and the `sys_*` wrappers; Matum user programs compile as Win64 objects and link with it via `tatum-link --target=kex --image-base=0x8000000000 -e _start` (ADR-0039 §2.5).
 
 ## 5. Toolchain guidance
 
@@ -321,7 +321,7 @@ The `int 0x80` path is replaced with `syscall`/`sysret`: configure `IA32_LSTAR`,
 
 ### 7.8 Non-goals (this increment)
 
-No dynamic linking / shared libraries, no TLS / TCB allocation, no `SIGNATURE`/`CAPABILITY` directories, no ASLR/PIE, no per-process handle table, no `BLOCKED` state.
+No dynamic linking / shared libraries, no TLS / TCB allocation, no `SIGNATURE`/`CAPABILITY` directories, no ASLR/PIE. The per-process handle table and `BLOCKED` state originally deferred here were implemented for static KEX v2 by ADR-0039.
 
 ## 8. Resolved format decisions
 
