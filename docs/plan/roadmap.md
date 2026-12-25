@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.44
+version: 0.45
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -280,13 +280,13 @@ P25 adds a `BLOCKED` thread state with `wait`/`sleep`/`yield` so Hermes can fore
 
 Exit criteria for P25: new FR, ADR (`Accepted`), task card (`Done`), boot smoke checks and synchronized documentation; floppy and root golden hashes regenerated.
 
-## 26. Engineering health slot — Kernel modularization and legacy cleanup (planned, between P24 and P25)
+## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)
 
-[`kernel/kernel.mtm`](../../kernel/kernel.mtm) has grown past 5,800 lines in a single translation unit, and empty legacy `src/` and `include/atalanta/` directories keep RISK-03 open. Before P25 adds blocking scheduling and handle tables, evaluate Matum multi-file compilation/linking to split the kernel along the [`../high-level-design.md`](../high-level-design.md) §6 module boundaries, remove the empty legacy directories and close RISK-03.
+[`kernel/kernel.mtm`](../../kernel/kernel.mtm) has grown past 5,800 lines in a single translation unit, and empty legacy `src/` and `include/atalanta/` directories keep RISK-03 open. Before P25 adds blocking scheduling and handle tables, evaluate Matum multi-file compilation/linking to split the kernel along the [`../high-level-design.md`](../high-level-design.md) §6 module boundaries, remove the empty legacy directories and close RISK-03. Result (TC-041 `Done`): `kernel/console.mtm` (COM1/VGA), `kernel/heap.mtm` (heap allocator) and `kernel/ata.mtm` (ATA PIO) are separate Matum units compiled with `matumc` and linked by `tatum-link` with the core `kernel/kernel.mtm` object, the ISR object and the embedded hello-KEX object; `matumc` supports cross-unit calls through `export`/`extern function` but has no `extern` variables, so the three settled modules were extracted first and the core keeps its shared state. The empty legacy `src/` and `include/atalanta/` directories were removed (no tracked files) and RISK-03 is `Closed`. All are met.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| E1 | Kernel module split along design boundaries and removal of empty legacy `src/`/`include/` directories (TC TBD; L1 if internal only, L2 if build contract changes) | L1 | All boot smoke checks, CTest document gates and deterministic golden verification pass with unchanged runtime behavior; RISK-03 closed |
+| E1 | Kernel module split along design boundaries and removal of empty legacy `src/`/`include/` directories (TC-041; L1 internal only) | L1 | All boot smoke checks, CTest document gates and deterministic golden verification pass with unchanged runtime behavior; RISK-03 closed |
 
 ## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)
 

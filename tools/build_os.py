@@ -264,14 +264,10 @@ def build(tmp: Path) -> bool:
     krn_obj = tmp / "kernel.obj"
     krn_exe = tmp / "kernel.exe"
 
-    scratch_asm = MATUMC_DIR / "atalanta_kernel.asm"
-    scratch_obj = MATUMC_DIR / "atalanta_kernel.obj"
-
     steps = [
         ("mbr.ttm -> mbr.bin", [TATUM, "-f", "bin", "-o", str(mbr_bin), str(BOOT_DIR / "mbr.ttm")]),
         ("loader.ttm -> loader.bin", [TATUM, "-f", "bin", "-o", str(ldr_bin), str(BOOT_DIR / "loader.ttm")]),
         ("isr.ttm -> isr.obj", [TATUM, "-f", "win64", "-o", str(isr_obj), str(KERNEL_DIR / "isr.ttm")]),
-        ("kernel.mtm -> kernel.obj", [MATUMC, "--target=x64-freestanding", "--entry", "kernel_main", "-c", str(scratch_asm), "-o", str(scratch_obj), str(KERNEL_DIR / "kernel.mtm")]),
     ]
 
     ok = True
@@ -284,14 +280,41 @@ def build(tmp: Path) -> bool:
         else:
             print(f"  [build] {name} ok")
 
-    # Copy matumc's object back into the local workspace for linking.
-    if ok:
-        try:
-            shutil.copyfile(scratch_obj, krn_obj)
-            print("  [build] kernel.obj -> workspace ok")
-        except OSError as exc:
+    # Kernel units (TC-041): compile each Matum unit to its own object, then
+    # link them together with the ISR stubs and the embedded KEX object.
+    kernel_units = [
+        ("kernel", KERNEL_DIR / "kernel.mtm"),
+        ("console", KERNEL_DIR / "console.mtm"),
+        ("heap", KERNEL_DIR / "heap.mtm"),
+        ("ata", KERNEL_DIR / "ata.mtm"),
+    ]
+    kernel_objs = []
+    for unit_name, src in kernel_units:
+        if not ok:
+            break
+        scratch_asm = MATUMC_DIR / f"atalanta_{unit_name}.asm"
+        scratch_obj = MATUMC_DIR / f"atalanta_{unit_name}.obj"
+        rc, out, _dur = run_tool([
+            MATUMC, "--target=x64-freestanding", "--entry", "kernel_main",
+            "-c", str(scratch_asm), "-o", str(scratch_obj), str(src),
+        ])
+        if rc != 0 or not scratch_obj.is_file():
             ok = False
-            print(f"  [build] kernel.obj -> workspace failed ({exc})")
+            print(f"  [build] {src.name} -> {unit_name}.obj failed (rc={rc})")
+            print(out)
+        else:
+            try:
+                shutil.copyfile(scratch_obj, tmp / f"{unit_name}.obj")
+                kernel_objs.append(tmp / f"{unit_name}.obj")
+                print(f"  [build] {src.name} -> {unit_name}.obj ok")
+            except OSError as exc:
+                ok = False
+                print(f"  [build] {src.name} -> {unit_name}.obj failed ({exc})")
+        for path in (scratch_asm, scratch_obj):
+            try:
+                path.unlink()
+            except OSError:
+                pass
 
     if ok:
         ok = compile_user_kex("hello", HELLO_SOURCE, tmp / "hello.kex")
@@ -302,9 +325,10 @@ def build(tmp: Path) -> bool:
 
     # Link the kernel object with the ISR stubs into a PE64 executable.
     if ok:
+        link_inputs = [str(obj) for obj in kernel_objs] + [str(isr_obj), str(tmp / "hello_kex.obj")]
         rc, out, _dur = run_tool(
             [TATUM_LINK, "--image-base", "0x100000", "-e", "kernel_main",
-             "-o", str(krn_exe), str(krn_obj), str(isr_obj), str(tmp / "hello_kex.obj")],
+             "-o", str(krn_exe)] + link_inputs,
         )
         if rc != 0:
             ok = False
@@ -316,11 +340,6 @@ def build(tmp: Path) -> bool:
     if ok:
         print(f"  [build] kernel.exe size = {krn_exe.stat().st_size} bytes")
 
-    for path in (scratch_asm, scratch_obj):
-        try:
-            path.unlink()
-        except OSError:
-            pass
 
     if ok and not krn_exe.is_file():
         ok = False

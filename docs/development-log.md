@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.51
+version: 0.52
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -665,3 +665,18 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - Synced `docs/adr/0038-disk-kex-loading-and-hermes-exec.md` (renamed from `exec` to `start`, `Accepted`), `docs/adr/README.md`, `docs/plan/roadmap.md` (§24 aligned to ADR-0038 and marked complete), `docs/requirements.md` (FR-34), `docs/traceability.md`, `docs/high-level-design.md` §33, `docs/testing.md`, `docs/development-status.md`, `TC-040` (`Done`) and this log.
 
 **Verification**: TDD red phase — with the new `kex_disk_exec` check and pre-change kernel, `python tools/build_os.py` reported `38 passed, 1 failed` (`[FAIL] kex_disk_exec`; `Unknown command: start ...`). Green phase — `python tools/build_os.py --check-golden` reported `40 passed, 0 failed` (default `39 passed, 0 failed`: 1 build + 1 `persist_disk` + 37 boot), including `kex_disk_exec` and `golden_image`; `--build-only --check-golden` stays `3 passed, 0 failed`. Determinism: repeated builds reproduce `d6b6d2a8afec99d08d95d51a798c2477bf26ab13cfa7e3a3700f5f3ce8b88d00` (floppy) and `3bc5371202cefe1833af0813301e3a3c995db698b7340b7966a4e9a9991e0b5b` (root). Document gates re-run green.
+
+## 2026-12-25 — E1: Kernel module split and legacy cleanup (TC-041 / L1)
+
+**Scope**: begin the E1 engineering-health slot between P24 and P25 by proving a multi-object Matum/Tatum kernel build and closing RISK-03, with no runtime behavior change.
+
+- `kernel/console.mtm` (new): COM1 serial + VGA text driver (`serial_init`/`serial_putc`/`serial_has_rx`/`serial_getc`/`vga_clear`/`vga_putc` exported; `vga_set_cursor`/`vga_scroll` local) and `g_vga_row`/`g_vga_col`, moved verbatim from `kernel/kernel.mtm`.
+- `kernel/heap.mtm` (new): boundary-tag heap allocator (`heap_init`/`kmalloc`/`kfree`/`heap_self_test` exported) and `g_heap_*`, moved verbatim; calls exported `pmm_alloc_page`/`pmm_free_page`/`vmm_map_page`/`guard`/`kputs`.
+- `kernel/ata.mtm` (new): ATA PIO driver (`ata_read_sector`/`ata_write_sector` exported), moved verbatim; calls exported `inb`/`inw`/`outb`/`outw`/`panic_storage`; `g_ata_buf` stays in the core as the FAT32/VFS sector buffer.
+- `kernel/kernel.mtm`: now 5,655 lines; removed the moved code/globals, added `extern function` declarations for the extracted entry points, and marked `kputs`/`pmm_alloc_page`/`pmm_free_page`/`vmm_map_page`/`guard`/`panic_storage` as `export unsafe function`.
+- `tools/build_os.py`: compiles `kernel.mtm`, `console.mtm`, `heap.mtm`, `ata.mtm` separately with unique `atalanta_<unit>.asm/.obj` scratch paths inside `MATUMC_DIR`, copies each object back, cleans up scratch files, and links `kernel.obj console.obj heap.obj ata.obj isr.obj hello_kex.obj` in fixed order; build driver interface unchanged.
+- `tools/golden-images.sha256`: floppy hash regenerated (`d6b6d2a8…` → `54e15d30d1ea933d1265f62e431cb1f1ed347280f1b640e7bfb878b2254af4b5`); root hash unchanged (`3bc53712…`) after measurement.
+- Removed the empty legacy `src/` and `include/atalanta/` directories (`git ls-files src include` was empty) and closed RISK-03.
+- Synchronized `docs/high-level-design.md` §6/§7 (multi-object kernel build, module ownership), `docs/plan/roadmap.md` §26 (E1 complete), `docs/plan/risks.md` (RISK-03 `Closed`), `docs/development-status.md` (0.55), this log (0.52), `TC-041` (`Done`) and `SESSION-20261225-08`.
+
+**Verification**: baseline at `fdf4c16` was `python tools/build_os.py --check-golden` = `40 passed, 0 failed`. After the split, with the old manifest, the full run reported `39 passed, 1 failed` (all 37 boot checks incl. `kex_disk_exec`, `build_image`, `persist_disk` passed; `golden_image` failed on the measured floppy mismatch `manifest=d6b6d2a8… actual=54e15d30…`), and `--build-only --check-golden` reported `2 passed, 1 failed` — confirming the Golden gate observes the link-layout change. After writing the measured floppy hash, `python tools/build_os.py --check-golden` = `40 passed, 0 failed`; `python tools/build_os.py --build-only --check-golden` = `3 passed, 0 failed` on two consecutive runs with identical hashes (deterministic, INV-08); root image unchanged. Legacy directory absence verified (`test ! -e src && test ! -e include`). Document gates re-run green.

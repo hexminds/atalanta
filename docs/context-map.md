@@ -43,16 +43,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 15 KB / 70 lines
+### `docs/development-status.md` — 16 KB / 72 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P24 complete — disk KEX loading and Hermes `start` (ADR-0038 `Accepted` / TC-040 `Done`); P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 4.2 |
-| `## Status highlights` | 22 | 3.8 |
-| `## Next steps (recommended order)` | 31 | 0.5 |
-| `## Open items and known issues` | 37 | 4.3 |
-| `## Key numbers (measured 2026-12-25)` | 53 | 0.6 |
-| `## Document map and maintenance` | 65 | 0.3 |
+| `## Current phase: E1 complete — kernel module split and legacy cleanup (TC-041 `Done`); P24 complete — disk KEX loading and Hermes `start` (ADR-0038 `Accepted` / TC-040 `Done`); P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 4.4 |
+| `## Status highlights` | 22 | 4.5 |
+| `## Next steps (recommended order)` | 32 | 0.4 |
+| `## Open items and known issues` | 38 | 4.7 |
+| `## Key numbers (measured 2026-12-25)` | 55 | 0.6 |
+| `## Document map and maintenance` | 67 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 
@@ -76,7 +76,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Users` | 66 | 0.3 |
 | `## 4. Rules` | 74 | 0.4 |
 
-### `docs/high-level-design.md` — 50 KB / 353 lines
+### `docs/high-level-design.md` — 52 KB / 355 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -85,35 +85,35 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Kernel contract (INV-07)` | 41 | 1.3 |
 | `## 4. Console driver` | 52 | 0.3 |
 | `## 5. Build pipeline` | 60 | 1.1 |
-| `## 6. Module duties` | 76 | 3.4 |
-| `## 7. Host build (Windows-first)` | 94 | 0.3 |
-| `## 8. Decided by ADR-0002` | 98 | 0.5 |
-| `## 9. Decided by ADR-0006` | 106 | 0.7 |
-| `## 10. Decided by ADR-0008` | 117 | 0.9 |
-| `## 11. Decided by ADR-0009` | 126 | 1.0 |
-| `## 12. Decided by ADR-0010` | 135 | 1.1 |
-| `## 13. Decided by ADR-0012` | 143 | 1.3 |
-| `## 14. Decided by ADR-0011` | 151 | 1.6 |
-| `## 15. Decided by ADR-0013` | 161 | 1.6 |
-| `## 16. Decided by ADR-0014` | 170 | 1.6 |
-| `## 17. Decided by ADR-0015` | 179 | 2.3 |
-| `## 18. Decided by ADR-0016` | 188 | 1.7 |
-| `## 19. Decided by ADR-0017` | 198 | 2.0 |
-| `## 20. Decided by ADR-0018` | 210 | 1.4 |
-| `## 21. Decided by ADR-0019` | 220 | 1.4 |
-| `## 22. Decided by ADR-0020` | 230 | 1.2 |
-| `## 23. Decided by ADR-0021` | 240 | 1.6 |
-| `## 24. Decided by ADR-0022` | 249 | 2.2 |
-| `## 25. Decided by ADR-0026` | 259 | 1.9 |
-| `## 26. Decided by ADR-0027` | 269 | 1.3 |
-| `## 27. Decided by ADR-0029` | 278 | 1.4 |
-| `## 28. Decided by ADR-0030` | 287 | 1.5 |
-| `## 29. Decided by ADR-0033` | 296 | 0.9 |
-| `## 30. Decided by ADR-0034` | 305 | 1.4 |
-| `## 31. Decided by ADR-0035` | 316 | 2.1 |
-| `## 32. Decided by ADR-0036` | 327 | 2.0 |
-| `## 33. Static KEX loading and syscall entry` | 337 | 3.2 |
-| `## 34. User string validation` | 348 | 0.6 |
+| `## 6. Module duties` | 76 | 3.7 |
+| `## 7. Host build (Windows-first)` | 94 | 1.3 |
+| `## 8. Decided by ADR-0002` | 100 | 0.5 |
+| `## 9. Decided by ADR-0006` | 108 | 0.7 |
+| `## 10. Decided by ADR-0008` | 119 | 0.9 |
+| `## 11. Decided by ADR-0009` | 128 | 1.0 |
+| `## 12. Decided by ADR-0010` | 137 | 1.1 |
+| `## 13. Decided by ADR-0012` | 145 | 1.3 |
+| `## 14. Decided by ADR-0011` | 153 | 1.6 |
+| `## 15. Decided by ADR-0013` | 163 | 1.6 |
+| `## 16. Decided by ADR-0014` | 172 | 1.6 |
+| `## 17. Decided by ADR-0015` | 181 | 2.3 |
+| `## 18. Decided by ADR-0016` | 190 | 1.7 |
+| `## 19. Decided by ADR-0017` | 200 | 2.0 |
+| `## 20. Decided by ADR-0018` | 212 | 1.4 |
+| `## 21. Decided by ADR-0019` | 222 | 1.4 |
+| `## 22. Decided by ADR-0020` | 232 | 1.2 |
+| `## 23. Decided by ADR-0021` | 242 | 1.6 |
+| `## 24. Decided by ADR-0022` | 251 | 2.2 |
+| `## 25. Decided by ADR-0026` | 261 | 1.9 |
+| `## 26. Decided by ADR-0027` | 271 | 1.3 |
+| `## 27. Decided by ADR-0029` | 280 | 1.4 |
+| `## 28. Decided by ADR-0030` | 289 | 1.5 |
+| `## 29. Decided by ADR-0033` | 298 | 0.9 |
+| `## 30. Decided by ADR-0034` | 307 | 1.4 |
+| `## 31. Decided by ADR-0035` | 318 | 2.1 |
+| `## 32. Decided by ADR-0036` | 329 | 2.0 |
+| `## 33. Static KEX loading and syscall entry` | 339 | 3.2 |
+| `## 34. User string validation` | 350 | 0.6 |
 
 ### `docs/testing.md` — 18 KB / 97 lines
 
@@ -208,7 +208,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (complete)` | 250 | 3.2 |
 | `## 24. Phase P24 — Disk KEX loading and Hermes `start` (complete)` | 263 | 1.6 |
 | `## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (planned)` | 273 | 1.1 |
-| `## 26. Engineering health slot — Kernel modularization and legacy cleanup (planned, between P24 and P25)` | 283 | 0.9 |
+| `## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)` | 283 | 1.5 |
 | `## 27. Phase P26 — Capability handles and per-process rights boundary (planned, ADR-0032 Step 4)` | 291 | 0.7 |
 | `## 28. Phase P27 — Object metadata layer and zero-guess loader (planned, ADR-0032 Steps 3 & 5)` | 299 | 0.8 |
 | `## 29. Phase P28 — Cross-host byte-identity and userland migration (external trigger)` | 307 | 0.4 |

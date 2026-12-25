@@ -1,0 +1,118 @@
+// kernel/console.mtm — COM1 serial + VGA text console driver (TC-041 / E1)
+// Extracted verbatim from kernel/kernel.mtm; owns the VGA cursor state and
+// exports the driver entry points the core console layer calls.
+
+extern function outb(port: u16, val: u8): void;
+extern function inb(port: u16): u8;
+
+// ---- VGA text cursor state ----
+let g_vga_row: i32 = 0;
+let g_vga_col: i32 = 0;
+
+// ---- Serial COM1 (0x3F8) + Bochs Debug Port (0xE9) ----
+export unsafe function serial_init(): void {
+    outb(cast(u16, 0x3F9), cast(u8, 0x00)); // Disable interrupts
+    outb(cast(u16, 0x3FB), cast(u8, 0x80)); // Enable DLAB
+    outb(cast(u16, 0x3F8), cast(u8, 0x03)); // 38400 baud (divisor 3)
+    outb(cast(u16, 0x3F9), cast(u8, 0x00));
+    outb(cast(u16, 0x3FB), cast(u8, 0x03)); // 8N1
+    outb(cast(u16, 0x3FA), cast(u8, 0xC7)); // Enable FIFO
+    outb(cast(u16, 0x3FC), cast(u8, 0x0B)); // IRQs enabled, RTS/DSR set
+}
+
+export unsafe function serial_putc(ch: u8): void {
+    // Also mirror to Bochs 0xE9 debug port
+    outb(cast(u16, 0xE9), ch);
+    let spins: i32 = 0;
+    while (spins < 10000) {
+        let lsr: u8 = inb(cast(u16, 0x3FD));
+        if ((cast(i32, lsr) & 0x20) != 0) {
+            break;
+        }
+        spins = spins + 1;
+    }
+    outb(cast(u16, 0x3F8), ch);
+}
+
+export unsafe function serial_has_rx(): i32 {
+    let lsr: u8 = inb(cast(u16, 0x3FD));
+    if ((cast(i32, lsr) & 0x01) != 0) {
+        return 1;
+    }
+    return 0;
+}
+
+export unsafe function serial_getc(): u8 {
+    return inb(cast(u16, 0x3F8));
+}
+
+// ---- VGA Text Mode (0xB8000, 80x25) ----
+unsafe function vga_set_cursor(row: i32, col: i32): void {
+    let pos: i32 = row * 80 + col;
+    outb(cast(u16, 0x3D4), cast(u8, 0x0F));
+    outb(cast(u16, 0x3D5), cast(u8, pos & 0xFF));
+    outb(cast(u16, 0x3D4), cast(u8, 0x0E));
+    outb(cast(u16, 0x3D5), cast(u8, (pos >> 8) & 0xFF));
+}
+
+export unsafe function vga_clear(): void {
+    let vga: pointer(u16) = cast(pointer(u16), 0xB8000);
+    let i: i32 = 0;
+    while (i < 2000) {
+        dereference(vga + i) = cast(u16, 0x0720);
+        i = i + 1;
+    }
+    g_vga_row = 0;
+    g_vga_col = 0;
+    vga_set_cursor(0, 0);
+}
+
+unsafe function vga_scroll(): void {
+    let vga: pointer(u16) = cast(pointer(u16), 0xB8000);
+    let i: i32 = 0;
+    while (i < 1920) {
+        dereference(vga + i) = dereference(vga + (i + 80));
+        i = i + 1;
+    }
+    while (i < 2000) {
+        dereference(vga + i) = cast(u16, 0x0720);
+        i = i + 1;
+    }
+    g_vga_row = 24;
+}
+
+export unsafe function vga_putc(ch: u8): void {
+    let c: i32 = cast(i32, ch);
+    if (c == 13) {
+        g_vga_col = 0;
+        vga_set_cursor(g_vga_row, g_vga_col);
+        return;
+    }
+    if (c == 10) {
+        g_vga_col = 0;
+        g_vga_row = g_vga_row + 1;
+        if (g_vga_row >= 25) { vga_scroll(); }
+        vga_set_cursor(g_vga_row, g_vga_col);
+        return;
+    }
+    if (c == 8) {
+        if (g_vga_col > 0) {
+            g_vga_col = g_vga_col - 1;
+            let vga: pointer(u16) = cast(pointer(u16), 0xB8000);
+            let idx: i32 = g_vga_row * 80 + g_vga_col;
+            dereference(vga + idx) = cast(u16, 0x0720);
+            vga_set_cursor(g_vga_row, g_vga_col);
+        }
+        return;
+    }
+    let vga: pointer(u16) = cast(pointer(u16), 0xB8000);
+    let idx: i32 = g_vga_row * 80 + g_vga_col;
+    dereference(vga + idx) = cast(u16, 0x0F00 | (c & 0xFF));
+    g_vga_col = g_vga_col + 1;
+    if (g_vga_col >= 80) {
+        g_vga_col = 0;
+        g_vga_row = g_vga_row + 1;
+        if (g_vga_row >= 25) { vga_scroll(); }
+    }
+    vga_set_cursor(g_vga_row, g_vga_col);
+}

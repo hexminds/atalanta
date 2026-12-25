@@ -1,10 +1,10 @@
 ---
 title: Risk Register
 doc_id: PLAN-RISKS
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-25
 category: plan
 source_of_truth: true
 ---
@@ -17,7 +17,7 @@ source_of_truth: true
 | --- | --- | --- | --- | --- |
 | RISK-01 | The process overhead discourages small fixes, so work happens without cards and drifts from the documents. | Medium | Keep L0/L1 cheap; the card and gates are lightweight; review the process if it blocks an L0 fix. | Active |
 | RISK-02 | Document and code drift because a gate covers only part of the framework. | High | Each rule names its gate; adding a rule adds a self-test; traceability is checked. | Active |
-| RISK-03 | The superseded C11 scaffold survives into the kernel and confuses contributors about the real scope. | Medium | The roadmap and status label it superseded; its removal is a P2 exit criterion awaiting owner authorization. | Active |
+| RISK-03 | The superseded C11 scaffold survives into the kernel and confuses contributors about the real scope. | Medium | Closed by E1 / TC-041 (2026-12-25): the empty legacy `src/` and `include/atalanta/` directories were removed after `git ls-files src include` confirmed no tracked files; no tracked source references them. | Closed |
 | RISK-04 | Matum/Tatum lack a capability the kernel needs mid-flight, stalling a task group. | High | The first kernel ADR validates the boot format and mode against the toolchains before code; gaps are recorded as an ADR, not papered over. | Active |
 | RISK-05 | The boot smoke test cannot assert machine state, so a silent fault passes unnoticed. | High | The smoke test asserts a known post-boot console state; a panic must be visible (INV-06). | Active |
 | RISK-06 | Cross-platform determinism of the image fails only in CI, not locally. | Medium | Byte-compare the image as part of the matrix; local deterministic-build check covers the common path. | Active |

@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.37
+version: 0.38
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -80,12 +80,12 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | Bootloader | Load and jump. It owns no kernel policy. |
 | Kernel entry | Machine state that must exist before any kernel code runs. |
 | IDT/ISR | Descriptor table and the minimal return-safe handler. |
-| Console | Framebuffer ownership and text output. |
-| Block device driver | 512-byte sector reads and writes from the ATA primary master; owns no filesystem policy. |
+| Console | VGA framebuffer ownership and text output plus the COM1 serial driver; the capture-aware `kputc`/`kputs` formatting layer stays in the core. Implementation: `kernel/console.mtm` (serial + VGA) and `kernel/kernel.mtm` (capture/direct output) (§7). |
+| Block device driver | 512-byte sector reads and writes from the ATA primary master (`kernel/ata.mtm`); owns no state or filesystem policy (`g_ata_buf` is the core FAT32/VFS sector buffer). |
 | FAT32 driver | Volume parse, file reads, single-cluster creation, in-place single-cluster overwrite, single-cluster append, delete (cluster-chain free), multi-cluster create/overwrite/append up to four clusters (chain link/extend/free), VFAT LFN read/write (assemble/decode LFN entries, UTF-8 <-> UTF-16LE conversion, short-alias generation, LFN delete) and component-wise directory lookup/create/remove (`fat32_find_in`, `fat32_mkdir`, `fat32_rmdir`); owns no path policy. |
 | VFS | The single `/` mount, absolute/relative path resolution by name (long name preferred, 8.3 fallback) (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of a file plus directory create/enter/remove; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
-| Heap allocator | `heap_init`/`kmalloc`/`kfree`: 16-byte-aligned first-fit allocation over a boundary-tag free list (16-byte header + 8-byte footer), immediate forward/backward coalescing, 4 KiB PMM-backed arena growth and a null return on OOM; owns no path or filesystem policy. |
+| Heap allocator | `heap_init`/`kmalloc`/`kfree` in `kernel/heap.mtm`: 16-byte-aligned first-fit allocation over a boundary-tag free list (16-byte header + 8-byte footer), immediate forward/backward coalescing, 4 KiB PMM-backed arena growth and a null return on OOM; owns no path or filesystem policy. |
 | Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the thread's kernel stack, a GDT ordered for SYSRET, and the `syscall`/`sysret` entry and return. The dispatcher handles `putstr`/`exit` keyed by RAX; the DPL-3 interrupt gate remains available during transition (§33). |
 | VMM / per-process address spaces | Per-process page tables and CR3 switching: `vmm_new_table`/`vmm_free_table` allocate/release a private 4-level table per ring-3 task (`PML4[0] = 0x91003` shares the supervisor-only kernel identity map and heap arena, `PML4[1]` maps only that task's own `U/S` user code/stack as 4 KiB pages), `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` take a `root` CR3 and stop hardcoding `0x90000`, and the scheduler loads the incoming task's `CR3` and `TSS.RSP0` on every switch; owns the ring-3 isolation boundary (ADR-0035). |
 | Process/thread model | The Windows NT `CreateProcess`/`CreateThread` split: a fixed 4-slot process table (address space `CR3`, image frames, working directory) and a fixed 8-slot thread table (saved-context frame, kernel stack and user context); the scheduler round-robins threads, reloads `CR3` only when the next thread belongs to a different process and writes `TSS.RSP0` per thread; the last thread's exit tears down its process (page table + image frames); `EFER.NXE` plus the NX PTE bit enforce W^X (code `U/S + R`, data/stack `U/S + R/W + NX`); owns the process/thread ownership and teardown policy (ADR-0036, §32). |
@@ -94,6 +94,8 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 ## 7. Host build (Windows-first)
 
 The build entry point runs on Windows and produces the same image across repeated builds (INV-08). The Linux/macOS host targets are deferred until Matum's `x64-freestanding` target is ported to those hosts (NFR-04, ADR-0003). Platform-specific behavior is isolated in the build entry point, not in the kernel sources.
+
+The kernel is compiled as four Matum translation units — `kernel/kernel.mtm` (core: console capture/formatting, IDT/PIC, keyboard, PMM/VMM, KEX, FAT32/VFS, shell, scheduler, `kernel_main`), `kernel/console.mtm` (COM1 serial + VGA text driver), `kernel/heap.mtm` (kernel heap allocator) and `kernel/ata.mtm` (ATA PIO block driver) — each with `matumc --target=x64-freestanding --entry kernel_main` into its own COFF object (`TC-041 / E1`). `tatum-link` links `kernel.obj console.obj heap.obj ata.obj isr.obj hello_kex.obj` in that fixed order into the PE64 kernel. Matum's C frontend exposes cross-unit calls only through functions: the defining unit marks an entry point `export unsafe function ...` (COFF `PUBLIC`) and the caller declares `extern function ...`; the parser has no `extern` variable declaration, so each unit owns file-local globals and passes state through exported functions. Sharing an object-level ABI keeps the runtime contract of each module row in §6 unchanged.
 
 ## 8. Decided by ADR-0002
 
