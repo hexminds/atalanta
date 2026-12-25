@@ -6,7 +6,7 @@
 
 | Date | Session | Topic | Location |
 | --- | --- | --- | --- |
-| 2026-12-25 | `SESSION-20261225-12` | P26 capability rights: ADR-0041 and TC-044 drafted | [SESSION-20261225-12.md](SESSION-20261225-12.md) |
+| 2026-12-25 | `SESSION-20261225-12` | P26 capability rights: ADR-0041 and TC-044 drafted and accepted | [SESSION-20261225-12.md](SESSION-20261225-12.md) |
 | 2026-12-25 | `SESSION-20261225-11` | VBE 1024x768x32 framebuffer console and full-screen Hermes TUI | [SESSION-20261225-11.md](SESSION-20261225-11.md) |
 | 2026-12-25 | `SESSION-20261225-10` | Session Handoff — 2026-12-25 (P25 / TC-042 / ADR-0039) | [SESSION-20261225-10.md](SESSION-20261225-10.md) |
 | 2026-12-25 | `SESSION-20261225-09` | P25 ADR drafted (ADR-0039 Proposed) | [SESSION-20261225-09.md](SESSION-20261225-09.md) |

@@ -47,10 +47,10 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 `Accepted` / TC-043 `Done`); P25 complete — blocking scheduler, exit status, handle I/O syscalls and user runtime (ADR-0039 `Accepted` / TC-042 `Done`); P24 and E1 complete (ADR-0038 / TC-040, TC-041); P22/P23 complete (ADR-0035/0036 / TC-036/TC-038); P21 ring-3 user mode (ADR-0034 `Accepted` / TC-035 `Done`); P20 heap (ADR-0033 `Accepted` / TC-033 `Done`); P26 capability rights drafted (ADR-0041 `Proposed` / TC-044 `Draft`)` | 16 | 2.3 |
+| `## Current phase: VBE 1024x768x32 framebuffer console and full-screen Hermes TUI complete (ADR-0040 `Accepted` / TC-043 `Done`); P25 complete — blocking scheduler, exit status, handle I/O syscalls and user runtime (ADR-0039 `Accepted` / TC-042 `Done`); P24 and E1 complete (ADR-0038 / TC-040, TC-041); P22/P23 complete (ADR-0035/0036 / TC-036/TC-038); P21 ring-3 user mode (ADR-0034 `Accepted` / TC-035 `Done`); P20 heap (ADR-0033 `Accepted` / TC-033 `Done`); P26 capability rights accepted (ADR-0041 `Accepted` / TC-044 `Confirmed`)` | 16 | 2.3 |
 | `## Status highlights` | 22 | 3.8 |
 | `## Next steps (recommended order)` | 32 | 0.5 |
-| `## Open items and known issues` | 37 | 3.9 |
+| `## Open items and known issues` | 37 | 4.0 |
 | `## Key numbers (measured 2026-12-25)` | 53 | 0.6 |
 | `## Document map and maintenance` | 65 | 0.3 |
 

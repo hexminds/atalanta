@@ -2,7 +2,7 @@
 card_id: TC-044
 title: Capability rights masks, default-deny handle inheritance and KEX capability manifest enforcement
 level: L2
-status: Draft
+status: Confirmed
 owner: funnyddq
 created: 2026-12-25
 related_adr: [ADR-0041]
@@ -88,5 +88,7 @@ L2 because the change adds a user-visible syscall (`getcaps`, number 10), a new 
 - [ ] `docs/testing.md`, `docs/plan/roadmap.md` §27, `docs/development-status.md` and `docs/development-log.md`
 
 ## Actual Changes / Deviations (fill in when done)
+
+Owner approved on 2026-12-25: ADR-0041 is `Accepted` and TC-044 is `Confirmed`. Implementation starts in the same batch with the `kex_caps` boot smoke case written first (red phase).
 
 <Change list, red/green evidence, version bumps, deviations and why; write "none" if none.>

@@ -1,8 +1,8 @@
 ---
 title: Capability rights masks, default-deny handle inheritance and KEX capability manifest enforcement
 adr_id: ADR-0041
-version: 0.1
-status: Proposed
+version: 0.2
+status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
 deciders: funnyddq
