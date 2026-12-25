@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.53
+version: 0.54
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -76,6 +76,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0036](0036-ring3-batch-c-process-thread-kex-loader.md) | Ring 3 Batch C — Windows-style process/thread model, KEX static loader and the syscall/sysret fast path | Accepted |
 | [ADR-0037](0037-user-pointer-validation.md) | User pointer validation for putstr | Accepted |
 | [ADR-0038](0038-disk-kex-loading-and-hermes-exec.md) | Disk KEX loading, argc/argv stack setup and Hermes start | Accepted |
+| [ADR-0039](0039-blocking-scheduler-exit-status-and-handle-io-syscalls.md) | Blocking scheduler, exit status and handle I/O syscalls | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.52
+version: 0.53
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -680,3 +680,13 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - Synchronized `docs/high-level-design.md` §6/§7 (multi-object kernel build, module ownership), `docs/plan/roadmap.md` §26 (E1 complete), `docs/plan/risks.md` (RISK-03 `Closed`), `docs/development-status.md` (0.55), this log (0.52), `TC-041` (`Done`) and `SESSION-20261225-08`.
 
 **Verification**: baseline at `fdf4c16` was `python tools/build_os.py --check-golden` = `40 passed, 0 failed`. After the split, with the old manifest, the full run reported `39 passed, 1 failed` (all 37 boot checks incl. `kex_disk_exec`, `build_image`, `persist_disk` passed; `golden_image` failed on the measured floppy mismatch `manifest=d6b6d2a8… actual=54e15d30…`), and `--build-only --check-golden` reported `2 passed, 1 failed` — confirming the Golden gate observes the link-layout change. After writing the measured floppy hash, `python tools/build_os.py --check-golden` = `40 passed, 0 failed`; `python tools/build_os.py --build-only --check-golden` = `3 passed, 0 failed` on two consecutive runs with identical hashes (deterministic, INV-08); root image unchanged. Legacy directory absence verified (`test ! -e src && test ! -e include`). Document gates re-run green.
+
+## 2026-12-25 — P25 ADR drafted: blocking scheduler, exit status and handle I/O syscalls (ADR-0039, Proposed)
+
+**Scope**: draft ADR-0039 (`Proposed`) for roadmap phase P25 before implementation: `BLOCKED` thread state with `wait`/`sleep`/`yield`, process exit codes and Hermes foreground `start -w`, per-process handle table with validated `open`/`read`/`write`/`close`/`wait`/`getpid` syscalls, an Atalanta-owned user runtime stub, and retirement of the `int 0x80` transition gate.
+
+- New `docs/adr/0039-blocking-scheduler-exit-status-and-handle-io-syscalls.md` (`Proposed`): defines `g_thread_state` (`FREE`/`RUNNABLE`/`BLOCKED`), `g_ticks`, wait metadata and lost-wakeup guarding; syscall-frame blocking plus in-place `sti`/`hlt` parking for kernel-mode waits; exit code `status & 0xFF` delivered through a single registered process waiter with immediate reaping (no zombie slots); Hermes `start [-w] <path> [args...]` with atomic `wait ok id=<tid> exit=<code>`; 8-entry per-process handle table (`0/1/2` console, `3..7` read-only FAT32 files), syscall numbers 2..9 and the stable error table (`-2`, `-3`, `-9`, `-12`, `-14`, `-16`, `-21`, `-22`, `-24`, `-27`, `-36`, `-38`); `user/runtime.ttm` linked as a Win64 object with `tatum-link --target=kex`; `int 0x80` removal; non-goals, consequences, alternatives and review triggers.
+- Registered ADR-0039 in `docs/adr/README.md` (0.53 -> 0.54), updated `docs/plan/roadmap.md` §25 task row to ADR-0039 `Proposed` / TC TBD (0.45 -> 0.46), synced `docs/development-status.md` (0.55 -> 0.56: planned line, document counts, key numbers, next steps), regenerated `docs/context-map.md` and the `.ai` indexes.
+- No kernel, tool, test or generated image code was changed; implementation stays blocked on owner acceptance of ADR-0039 and confirmation of the P25 task card.
+
+**Verification**: `python tests/check_docs.py --selftest` = OK (73 docs, 72 unique ids, 472 links, 1,494 id refs, 39 requirements traced, 39 ADRs, 18 indexed); `python tests/gen_test_docs.py --check` = OK (6 registered cases); `python tests/doc_version.py --check` = OK (3 changed docs bumped); `python tools/gen_ai_index.py --check` and `python tools/gen_context_map.py --check` = OK; `python tools/check_context_budget.py` = OK; `--boot` startup ~9,069 tokens / 20,000 cap; `git diff --check` clean. Drafting feasibility probe (temporary, cleaned): Matum object-mode compile + `tatum -f win64` runtime object + `tatum-link --target=kex --image-base=0x8000000000 -e _start` produced a 4,360-byte KEX v2 with flags `0x32` accepted by the kernel's static loader contract.

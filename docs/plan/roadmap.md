@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.45
+version: 0.46
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -272,11 +272,11 @@ Exit criteria for P24: the new P24 functional requirement (added at implementati
 
 ## 25. Phase P25 — Blocking scheduler (`BLOCKED` state) and minimal handle/I/O syscalls (planned)
 
-P25 adds a `BLOCKED` thread state with `wait`/`sleep`/`yield` so Hermes can foreground-wait for a child process and collect its exit status without interleaved output, together with a per-process fixed handle table (`0=stdin`, `1=stdout`, `2=stderr`, plus opened files) and validated `read`/`write`/`open`/`close`/`wait`/`getpid` syscalls reusing the ADR-0037 page-permission validation model.
+P25 adds a `BLOCKED` thread state with `wait`/`sleep`/`yield` so Hermes can foreground-wait for a child process and collect its exit status without interleaved output, together with a per-process fixed handle table (`0=stdin`, `1=stdout`, `2=stderr`, plus opened files) and validated `read`/`write`/`open`/`close`/`wait`/`getpid` syscalls reusing the ADR-0037 page-permission validation model. Drafted as ADR-0039 (`Proposed`); implementation starts only after the owner accepts the ADR and confirms the P25 task card.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P25.1 | `BLOCKED` thread state, `wait`/`sleep`/`yield` scheduling, per-process handle table and validated file/console I/O syscalls (ADR TBD / TC TBD) | L2 | A disk KEX reads a FAT32 file through `open`/`read`, writes through `write` and returns an exit code collected by `wait`; invalid handles and unmapped/kernel user buffers return negative error codes without panicking |
+| P25.1 | `BLOCKED` thread state, `wait`/`sleep`/`yield` scheduling, per-process handle table and validated file/console I/O syscalls, Hermes foreground `start -w`, and retirement of the `int 0x80` transition gate (ADR-0039 `Proposed` / TC TBD) | L2 | A disk KEX reads a FAT32 file through `open`/`read`, writes through `write` and returns an exit code collected by `wait`; invalid handles and unmapped/kernel user buffers return negative error codes without panicking |
 
 Exit criteria for P25: new FR, ADR (`Accepted`), task card (`Done`), boot smoke checks and synchronized documentation; floppy and root golden hashes regenerated.
 
