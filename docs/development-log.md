@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.49
+version: 0.50
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -643,3 +643,13 @@ Built the hello program with Matum and Tatum, embedded the resulting KEX in the 
 The integration red run had 36 passed and 1 failed; the green run had 37 passed and 0 failed. The linked-image self-test checks RX/R/RW permissions, BSS zero-fill and stack NX. The floppy hash was regenerated. TC-038's reference to an unstarted FR-31 conflicts with the existing implemented process/thread requirement and ADR-0036's obligation to add a new FR. The owner continued with the recommended new requirement identifier. FR-32 now covers the KEX and syscall increment; FR-31 retains the process/thread definition.
 
 The requirement, traceability, design, glossary, roadmap and getting-started documents are synchronized. The golden check passed 38 checks with 0 failures, and Debug and Release each passed 6 CTest cases.
+
+## 2026-12-25 — User pointer validation decision pending (TC-039)
+
+The security document still states that the kernel has no privilege boundary, in conflict with the accepted ring-3 decisions. Review stopped before implementation. ADR-0037 and TC-039 record the proposed validation contract and await owner review. See SESSION-20261225-05.
+
+## 2026-12-25 — User string validation (TC-039)
+
+The owner accepted ADR-0037 and confirmed TC-039. The kernel checks user permissions at every paging level and copies at most 4096 bytes before output. Invalid addresses return -14 and missing terminators return -36 without output. FR-33 and the security boundary description are synchronized.
+
+The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Golden run passed 39 checks, and Debug and Release each passed 6 CTest cases. The floppy Golden was regenerated. See SESSION-20261225-06.

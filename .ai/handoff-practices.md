@@ -61,3 +61,7 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 - Add an entry when this session hit a pitfall that the next session will likely hit again.
 - Do not add runtime numbers, task status, commit hashes or personal paths.
 - When this file conflicts with an authoritative source, the source wins; record the conflict in a handoff instead of "fixing" it here.
+
+## 6. User-mode security boundary
+
+- **Trigger**: reviewing syscall safety after a privilege-boundary change. **Symptom**: the security document may still describe the earlier boot-only boundary. **Criterion**: compare the security document with accepted ADRs and record conflicts before implementation. **Source**: `docs/process/change-control.md` §4.

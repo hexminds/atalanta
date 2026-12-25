@@ -1,7 +1,7 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.46
+version: 0.47
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -47,6 +47,7 @@ source_of_truth: true
 | FR-30 | [`high-level-design.md`](high-level-design.md) §1, §6, §31 (per-process address spaces) | ADR-0035 | `kernel/kernel.mtm` (`vmm_new_table`, `vmm_free_table`, `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` with a `root` parameter, `g_task_cr3`, `load_cr3`, per-switch `TSS.RSP0` update), `kernel/isr.ttm` (`load_cr3`), `tools/build_os.py` (Boot 20) | Boot smoke test (`ring3_hello`), VMM self-test (`per_task_pagetable`) | Implemented |
 | FR-31 | [`high-level-design.md`](high-level-design.md) §1, §6, §32 (process/thread model, W^X/NX) | ADR-0036 | `kernel/kernel.mtm` (`g_proc_*` process table, `g_thread_*` thread table, `proc_thread_count`, `proc_teardown`, W^X/NX PTE mapping, per-process `CR3` / per-thread `TSS.RSP0` switch, `proctest_self_test`), `boot/loader.ttm` (`EFER.NXE`), `tools/build_os.py` (Boot 21) | Boot smoke test (`process_thread`), `ring3_hello` unchanged | Implemented |
 | FR-32 | [`high-level-design.md`](high-level-design.md) §33, [`kex-executable-format.md`](kex-executable-format.md) | ADR-0036 | `kernel/kernel.mtm` (`kex_validate`, `kex_load_process`, `syscall_fast_dispatch`), `kernel/isr.ttm` (MSRs and fast entry/return), `boot/loader.ttm` (EFER.SCE), `tools/build_os.py` (Matum/Tatum KEX build) | `kex_validation`, `kex_load`, `ring3_hello`, `--check-golden` | Implemented |
+| FR-33 | [`high-level-design.md`](high-level-design.md) §34, [`security-privacy.md`](security-privacy.md) §1–§5 | ADR-0037 | `kernel/kernel.mtm` (`user_page_phys`, `user_string_copy`, `syscall_dispatch`, `putstr_self_test`), `tools/build_os.py` | `putstr_validation`, `kex_load` | Implemented |
 | NFR-01 | [`high-level-design.md`](high-level-design.md) §5 | ADR-0002 | `tools/build_os.py` (`pack_floppy`, `fat32_format.py`) | Build determinism | Implemented |
 | NFR-02 | [`security-privacy.md`](security-privacy.md) §2 | — | `kernel/` | Code review; no I/O or external link | Implemented |
 | NFR-03 | [`operations.md`](operations.md) §2 | — | `tools/build_os.py` | Measured timing recorded in the status snapshot | Implemented |

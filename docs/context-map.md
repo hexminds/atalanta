@@ -43,11 +43,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 17 KB / 69 lines
+### `docs/development-status.md` — 18 KB / 69 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.5 |
+| `## Current phase: user pointer validation complete (ADR-0037 `Accepted` / TC-039 `Done`); P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.5 |
 | `## Status highlights` | 22 | 5.1 |
 | `## Next steps (recommended order)` | 31 | 0.4 |
 | `## Open items and known issues` | 37 | 3.8 |
@@ -67,16 +67,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 26 KB / 77 lines
+### `docs/requirements.md` — 26 KB / 79 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 23.6 |
-| `## 2. Non-functional requirements` | 53 | 1.2 |
-| `## 3. Users` | 63 | 0.3 |
-| `## 4. Rules` | 71 | 0.4 |
+| `## 1. Functional requirements` | 16 | 24.1 |
+| `## 2. Non-functional requirements` | 55 | 1.2 |
+| `## 3. Users` | 65 | 0.3 |
+| `## 4. Rules` | 73 | 0.4 |
 
-### `docs/high-level-design.md` — 48 KB / 345 lines
+### `docs/high-level-design.md` — 49 KB / 351 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -113,19 +113,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 31. Decided by ADR-0035` | 316 | 2.1 |
 | `## 32. Decided by ADR-0036` | 327 | 2.0 |
 | `## 33. Static KEX loading and syscall entry` | 337 | 1.6 |
+| `## 34. User string validation` | 346 | 0.6 |
 
-### `docs/testing.md` — 17 KB / 95 lines
+### `docs/testing.md` — 17 KB / 96 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 13.2 |
-| `## 4. External dependencies` | 73 | 0.3 |
-| `## 5. Golden policy` | 77 | 0.4 |
-| `## 6. Test data` | 81 | 0.1 |
-| `## 7. Forbidden practices` | 85 | 0.2 |
-| `## 8. Reporting` | 92 | 0.2 |
+| `## 3. Tests` | 47 | 13.5 |
+| `## 4. External dependencies` | 74 | 0.3 |
+| `## 5. Golden policy` | 78 | 0.4 |
+| `## 6. Test data` | 82 | 0.1 |
+| `## 7. Forbidden practices` | 86 | 0.2 |
+| `## 8. Reporting` | 93 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -138,21 +139,21 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. Release and rollback` | 82 | 0.3 |
 | `## 6. Backup and recovery` | 89 | 0.2 |
 
-### `docs/security-privacy.md` — 3 KB / 52 lines
+### `docs/security-privacy.md` — 3 KB / 53 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Trust boundary` | 16 | 0.7 |
-| `## 2. Threat model` | 27 | 1.1 |
-| `## 3. Resource limits` | 37 | 0.3 |
-| `## 4. Filesystem and privacy` | 44 | 0.2 |
-| `## 5. Known gaps` | 48 | 0.5 |
+| `## 2. Threat model` | 27 | 1.3 |
+| `## 3. Resource limits` | 38 | 0.3 |
+| `## 4. Filesystem and privacy` | 45 | 0.2 |
+| `## 5. Known gaps` | 49 | 0.6 |
 
-### `docs/traceability.md` — 17 KB / 59 lines
+### `docs/traceability.md` — 17 KB / 60 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 56 | 6.4 |
+| `## Gaps` | 57 | 6.4 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 

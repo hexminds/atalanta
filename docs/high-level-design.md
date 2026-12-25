@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.35
+version: 0.36
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -342,3 +342,9 @@ The full decision is in [`adr/0036-ring3-batch-c-process-thread-kex-loader.md`](
 - The build compiles the Matum hello program with Tatum KEX output and embeds the resulting bytes in a kernel object. `spawn hello` loads that image and seeds the primary thread at the header's entry address. The crt0 stub calls main and exits.
 - The GDT orders kernel code/data and user data/code for `syscall`/`sysret`. The kernel sets IA32_STAR, IA32_LSTAR and IA32_SFMASK, and enables EFER.SCE at boot. The scheduler updates the syscall kernel-stack pointer and TSS.RSP0 for the incoming user thread. The fast entry constructs the dispatcher frame on that stack; a returning call uses SYSRET, while exit restores a saved scheduler frame with IRET. The DPL-3 interrupt gate remains available during transition.
 - Dynamic linking, relocation, TLS, filesystem executable discovery and blocking remain outside this increment (ADR-0036).
+
+## 34. User string validation
+
+- `putstr` walks the current process's page tables and requires present and user-accessible entries at every level. It accepts only 4 KiB mappings in the first 1 GiB of the private user subtree.
+- The dispatcher copies at most 4096 bytes including the NUL into a kernel buffer before output. RAX is zero on success, -14 for an invalid address and -36 for a missing terminator. Failures emit no bytes. Both entry paths share the dispatcher.
+- The syscall entry masks interrupts on the single-core kernel. The shared buffer is used only while the entry remains masked (ADR-0037).

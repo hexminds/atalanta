@@ -224,6 +224,8 @@ let g_gdtr: u8[16];
 let g_tss: u64[16];
 // Synthetic KEX header and tables used only by the validation self-test.
 let g_kex_test: u8[196];
+let g_putstr_buf: u8[4096];
+let g_putstr_frame: u64[24];
 
 // IRQ0 saved-context frame. Layout matches isr_irq0_stub: the stub pushes
 // rax first and r15 last, and because each push decrements RSP the frame base
@@ -1145,6 +1147,50 @@ export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
     return next_rsp;
 }
 
+// Resolve a user-readable 4 KiB page. Check permissions at every level.
+// Page tables and frames are in the supervisor identity mapping.
+unsafe function user_page_phys(root: u64, addr: u64): u64 {
+    if (root == cast(u64, 0) || addr < cast(u64, 0x8000000000) ||
+        addr >= cast(u64, 0x8040000000)) { return cast(u64, 0); }
+    let pml4: pointer(u64) = cast(pointer(u64), root);
+    let e: u64 = dereference(pml4 + 1);
+    if ((e & cast(u64, 5)) != cast(u64, 5)) { return cast(u64, 0); }
+    let pdpt: pointer(u64) = cast(pointer(u64), e & cast(u64, 0xFFFFF000));
+    e = dereference(pdpt);
+    if ((e & cast(u64, 0x85)) != cast(u64, 5)) { return cast(u64, 0); }
+    let pd: pointer(u64) = cast(pointer(u64), e & cast(u64, 0xFFFFF000));
+    let pd_index: i32 = cast(i32, (addr >> cast(u64, 21)) & cast(u64, 0x1FF));
+    e = dereference(pd + pd_index);
+    if ((e & cast(u64, 0x85)) != cast(u64, 5)) { return cast(u64, 0); }
+    let pt: pointer(u64) = cast(pointer(u64), e & cast(u64, 0xFFFFF000));
+    let pt_index: i32 = cast(i32, (addr >> cast(u64, 12)) & cast(u64, 0x1FF));
+    e = dereference(pt + pt_index);
+    if ((e & cast(u64, 5)) != cast(u64, 5)) { return cast(u64, 0); }
+    return e & cast(u64, 0xFFFFF000);
+}
+
+// Both syscall gates mask interrupts on this single-core kernel. The shared
+// buffer remains private to the active syscall until output completes.
+unsafe function user_string_copy(root: u64, addr: u64, dest: pointer(u8)): i64 {
+    let i: u64 = cast(u64, 0);
+    let page: u64 = cast(u64, 0);
+    while (i < cast(u64, 4096)) {
+        let current: u64 = addr + i;
+        if (current < addr || current < cast(u64, 0x8000000000) ||
+            current >= cast(u64, 0x8040000000)) { return cast(i64, -14); }
+        let offset: u64 = current & cast(u64, 4095);
+        if (i == cast(u64, 0) || offset == cast(u64, 0)) {
+            page = user_page_phys(root, current);
+            if (page == cast(u64, 0)) { return cast(i64, -14); }
+        }
+        let ch: u8 = dereference(cast(pointer(u8), page + offset));
+        dereference(dest + cast(i32, i)) = ch;
+        if (ch == cast(u8, 0)) { return cast(i64, 0); }
+        i = i + cast(u64, 1);
+    }
+    return cast(i64, -36);
+}
+
 // Syscall dispatcher (ADR-0036). Called from the fast or interrupt entry with
 // RCX = frame pointer (15 saved GPRs + iretq frame). RAX selects the syscall:
 //   0 = putstr(RDI) -> print NUL-terminated string, return the same frame
@@ -1153,7 +1199,10 @@ export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
 export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
     let sysno: u64 = frame.rax;
     if (sysno == cast(u64, 0)) {
-        kputs(cast(pointer(u8), frame.rdi));
+        let dest: pointer(u8) = cast(pointer(u8), address(g_putstr_buf[0]));
+        let result: i64 = user_string_copy(g_cur_cr3, frame.rdi, dest);
+        frame.rax = cast(u64, result);
+        if (result == cast(i64, 0)) { kputs(dest); }
         return cast(u64, frame);
     } elseif (sysno == cast(u64, 1)) {
         let id: i32 = g_cur_thread;
@@ -1528,6 +1577,79 @@ unsafe function kex_validation_self_test(): void {
     cpu_sti();
     if (ok != 0) { kputs("kex validation: OK\n"); }
     else { kputs("kex validation: FAIL\n"); }
+}
+
+// Exercise user-string validation with independently mapped physical pages.
+unsafe function putstr_self_test(): void {
+    cpu_cli();
+    let ok: i32 = 1;
+    let root: u64 = vmm_new_table();
+    let first: u64 = pmm_alloc_page();
+    let second: u64 = pmm_alloc_page();
+    let base: u64 = cast(u64, 0x8000000000);
+    let dest: pointer(u8) = cast(pointer(u8), address(g_putstr_buf[0]));
+    if (root == cast(u64, 0) || first == cast(u64, 0) || second == cast(u64, 0)) { ok = 0; }
+    else {
+        if (vmm_map_page(root, base, first, cast(u64, 7)) == 0 ||
+            vmm_map_page(root, base + cast(u64, 4096), second, cast(u64, 7)) == 0) { ok = 0; }
+        let a: pointer(u8) = cast(pointer(u8), first);
+        let b: pointer(u8) = cast(pointer(u8), second);
+        let i: i32 = 0;
+        while (i < 4096) { dereference(a + i) = cast(u8, 65); dereference(b + i) = cast(u8, 66); i = i + 1; }
+        dereference(b + 1) = cast(u8, 0);
+        if (user_string_copy(root, base + cast(u64, 4095), dest) != cast(i64, 0) ||
+            dereference(dest) != cast(u8, 65) || dereference(dest + 1) != cast(u8, 66) ||
+            dereference(dest + 2) != cast(u8, 0)) { ok = 0; }
+        if (user_string_copy(root, base, dest) != cast(i64, -36)) { ok = 0; }
+        if (user_string_copy(root, base + cast(u64, 8191), dest) != cast(i64, -14)) { ok = 0; }
+        dereference(a + 4095) = cast(u8, 0);
+        if (user_string_copy(root, base, dest) != cast(i64, 0) || dereference(dest + 4095) != cast(u8, 0)) { ok = 0; }
+        if (user_string_copy(root, cast(u64, 0), dest) != cast(i64, -14) ||
+            user_string_copy(root, base + cast(u64, 8192), dest) != cast(i64, -14) ||
+            user_string_copy(root, ~cast(u64, 0), dest) != cast(i64, -14)) { ok = 0; }
+        let pml4: pointer(u64) = cast(pointer(u64), root);
+        let saved: u64 = dereference(pml4 + 1);
+        dereference(pml4 + 1) = saved & ~cast(u64, 4);
+        if (user_string_copy(root, base, dest) != cast(i64, -14)) { ok = 0; }
+        dereference(pml4 + 1) = saved;
+        let pdpt: pointer(u64) = cast(pointer(u64), saved & cast(u64, 0xFFFFF000));
+        let pdpte: u64 = dereference(pdpt);
+        dereference(pdpt) = pdpte & ~cast(u64, 4);
+        if (user_string_copy(root, base, dest) != cast(i64, -14)) { ok = 0; }
+        dereference(pdpt) = pdpte;
+        let pd: pointer(u64) = cast(pointer(u64), pdpte & cast(u64, 0xFFFFF000));
+        let pde: u64 = dereference(pd);
+        dereference(pd) = pde & ~cast(u64, 4);
+        if (user_string_copy(root, base, dest) != cast(i64, -14)) { ok = 0; }
+        dereference(pd) = pde;
+        let pt: pointer(u64) = cast(pointer(u64), pde & cast(u64, 0xFFFFF000));
+        let pte: u64 = dereference(pt);
+        dereference(pt) = pte & ~cast(u64, 4);
+        if (user_string_copy(root, base, dest) != cast(i64, -14)) { ok = 0; }
+        dereference(pt) = pte;
+        let old_root: u64 = g_cur_cr3;
+        g_cur_cr3 = root;
+        let frame: pointer(IrqContext) = cast(pointer(IrqContext), address(g_putstr_frame[0]));
+        frame.rax = cast(u64, 0);
+        frame.rdi = base + cast(u64, 8192);
+        syscall_dispatch(frame);
+        if (frame.rax != cast(u64, cast(i64, -14))) { ok = 0; }
+        // A readable prefix followed by an unmapped page must not be printed.
+        let marker: pointer(u8) = "PUTSTR_LEAK";
+        let n: i32 = 0;
+        while (n < 11) { dereference(b + 4085 + n) = dereference(marker + n); n = n + 1; }
+        frame.rax = cast(u64, 0);
+        frame.rdi = base + cast(u64, 8181);
+        syscall_dispatch(frame);
+        if (frame.rax != cast(u64, cast(i64, -14))) { ok = 0; }
+        g_cur_cr3 = old_root;
+    }
+    if (root != cast(u64, 0)) { vmm_free_table(root); }
+    if (first != cast(u64, 0)) { pmm_free_page(first); }
+    if (second != cast(u64, 0)) { pmm_free_page(second); }
+    cpu_sti();
+    if (ok != 0) { kputs("putstr validation: OK\n"); }
+    else { kputs("putstr validation: FAIL\n"); }
 }
 
 // Count live threads belonging to process `proc` (ADR-0036 §2.1).
@@ -5109,7 +5231,7 @@ unsafe function cmd_kill(): void {
 // source for both `help` output and command-name Tab completion; the
 // dispatch authority remains shell_exec_body.
 unsafe function shell_command_names(): pointer(u8) {
-    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat putstrtest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
 }
 
 // Collect built-in command names whose names start with `prefix` into the
@@ -5436,6 +5558,10 @@ unsafe function shell_exec_body(): void {
         kputs("kex syscalls: ");
         kput_u64(g_fast_syscalls);
         kputs("\n");
+        return;
+    }
+    if (cmd_eq("putstrtest")) {
+        putstr_self_test();
         return;
     }
     if (cmd_eq("kextest")) {

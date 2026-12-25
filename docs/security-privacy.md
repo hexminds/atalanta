@@ -1,10 +1,10 @@
 ---
 title: Security and Privacy
 doc_id: SECURITY
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-25
 category: quality
 source_of_truth: true
 ---
@@ -20,9 +20,9 @@ source_of_truth: true
 | Boot image content | **No** | Produced deterministically from reviewed source; nothing patched by hand. |
 | Bootloader | Partially | First-stage code that runs before the kernel's own checks; kept minimal and contract-tested. |
 | Kernel memory regions | **No** | Bootloader and console code must not read or write outside declared regions. |
-| Host filesystem / network | Not accessible | The kernel has no filesystem and no network; it links nothing external (INV-05). |
+| User processes | No | Ring-3 processes have private user mappings and reach the kernel through the syscall entry. |
 
-The kernel has no user/privilege boundary and no untrusted runtime input; the attack surface is the boot chain itself.
+The ring-3 boundary separates user mappings from supervisor memory. Syscall arguments and executable images are untrusted. The COM1 debugger remains a trusted developer channel.
 
 ## 2. Threat model
 
@@ -33,6 +33,7 @@ The kernel has no user/privilege boundary and no untrusted runtime input; the at
 | T-03 | A nondeterministic build hides a tampered image | Byte-identical build across repeated builds (INV-08, ADR-0003). | The check runs only when the deterministic-build test is invoked. |
 | T-04 | Cross-platform divergence changes the image | Windows host CI builds and compares the image across two passes; cross-host is deferred. | Linux/macOS divergence is unchecked until the Matum `x64-freestanding` port lands. |
 | T-05 | An unvalidated handoff corrupts control flow | The bootloader→kernel handoff is a public, tested contract (INV-07). | The contract is fixed only after the first kernel ADR. |
+| T-06 | A user pointer crosses into an unmapped or supervisor-only page | `putstr` checks each paging level and copies at most 4096 bytes before output (ADR-0037). | Mapping changes during a syscall would require a revised synchronization design. |
 
 ## 3. Resource limits
 
@@ -43,9 +44,9 @@ The kernel has no user/privilege boundary and no untrusted runtime input; the at
 
 ## 4. Filesystem and privacy
 
-The kernel performs no filesystem access, no network access and no telemetry. It processes no personal data. The only output is the VGA console.
+The kernel accesses the guest FAT32 disk through its ATA driver and provides shell filesystem commands. It has no network access or telemetry. Console output is available through VGA and COM1.
 
 ## 5. Known gaps
 
-- The boot image is produced deterministically and smoke-tested under Bochs, but there is no user/privilege boundary yet, so boot-chain memory bugs remain the main runtime risk.
+- Syscall validation relies on a single core and interrupts being masked during entry and copying. Concurrent mapping changes or nested syscall entry require a new synchronization design.
 - The COM1 debugger monitor (ADR-0011) is an interactive developer channel with no authentication or authorization: it can read and write any identity-mapped address and control execution, so it is trusted input only and is not a security boundary. It never runs unless entered via `dbg`, `#BP` or `#DB`, and it does not weaken the panic protocol (INV-06).

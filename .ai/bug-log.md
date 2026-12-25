@@ -97,3 +97,17 @@ Symptom / Trigger / Root cause / Fix / Verification / Lesson
 - **Fix**: wrap the `spawn ok id=<id>\n` confirmation in `cpu_cli()`/`cpu_sti()` so it is emitted as one atomic line, matching the idiom `task_worker` already uses for its own output.
 - **Verification**: `python tools/build_os.py --check-golden` reports 32 passed, 0 failed across repeated runs (including `kernel_multitask` and `golden_image`); the floppy golden hash is regenerated (`95285b13…` -> `92a22883…`, root image unchanged).
 - **Lesson**: any multi-call console emission that follows "make a task runnable" (or otherwise shares the console with a preemptible peer) must be made atomic with `cpu_cli`/`cpu_sti`; a `count("<marker>")` assertion is only deterministic when the marker is printed as one uninterrupted line.
+
+## BUG-009
+
+- **Recorded**: 2026-12-25T08:17:19+08:00
+- **Symptom**: code inspection shows that `putstr` can read beyond the caller's user mappings.
+- **Trigger**: a caller supplies an invalid pointer or a string without a reachable terminator.
+- **Root cause**: `syscall_dispatch` passes the supplied address directly to `kputs` without validating mappings or bounding the read.
+- **Fix**: pending owner review of ADR-0037 and TC-039.
+- **Verification**: code inspection only; no runtime reproduction or fix verified.
+- **Lesson**: validate every user page touched by a kernel string read.
+
+### BUG-009 resolution
+
+TC-039 replaced the unchecked read with a bounded copy after page-permission validation. The final `putstr_validation` and `kex_load` boot checks passed, with 39 total checks including Golden verification.

@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.36
+version: 0.37
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -62,10 +62,11 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 | Ring-3 user mode test | Boot 19 of the smoke test runs the ring-3 privilege boundary (ADR-0034): `spawn hello` prints `spawn ok id=1` and reads `hello from ring 3` over COM1 (printed through the `syscall` `putstr` path), then `ps` lists only `0 main running` (the `hello` task freed its slot and its kernel + user stacks through the `exit` syscall) and `halt` prints `System halted.`; the existing `kernel_multitask` check and all prior checks still pass (`ring3_hello` check) |
 | Ring-3 per-process address spaces test | Boot 20 of the smoke test runs the per-task page-table isolation self-test (ADR-0035, TC-036): `ptptest` walks the kernel mapping (`PML4[0]`/`PDPT[0]`/`PD[0]`) and asserts the kernel image is supervisor-only (`U/S` clear) and prints `per-task pagetable: OK`; the existing `ring3_hello`, `kernel_multitask` and all prior checks still pass (`per_task_pagetable` check) |
 | Static KEX execution | The `kex_load` boot check runs `spawn hello` from the Matum/Tatum-built image, checks the output and process exit, and verifies two fast syscalls through `kexstat` (TC-038). |
+| User string validation | The `putstr_validation` boot check runs `putstrtest` against synthetic user mappings, including page crossings, invalid addresses, permission failures, the 4096-byte bound and dispatcher errors (TC-039). |
 | KEX load-view validation | The `kex_validation` boot check runs `kextest` on a synthetic header and verifies CRC, malformed ranges, W^X and required directory rejection, page permissions, zero-filled memory and initial stack layout. The linked KEX is also checked for RX/R/RW permissions and BSS zero-fill (TC-038). |
 | Process/thread model test | Boot 21 of the smoke test runs the process/thread split self-test (ADR-0036, TC-037): `proctest` asserts a ring-3 process owns a private `CR3` plus an executable code page (W^X, NX clear) while its threads share that `CR3` and map non-executable (NX) user stacks, then prints `process/thread: OK`; `spawn hello` still prints `hello from ring 3` and `ps` shows the `hello` task gone; the existing `ring3_hello`, `per_task_pagetable`, `kernel_multitask` and all prior checks still pass (`process_thread` check) |
 | Build determinism | `pack_floppy` + `fat32_format.format_fat32()` write two fixed images — a 1.44 MiB boot floppy and a 64 MiB FAT32 root — byte-identical across identical sources (INV-08) |
-| Persistent root disk launcher check | `persist_disk` (no Bochs) exercises `prepare_gui_disks`/`cleanup_gui_disks` per ADR-0012 in a temp directory: a non-persistent launch creates both per-launch copies and removes them on cleanup; the first `--persist` launch creates `atalanta-persist-root.img` from the root template and cleanup keeps it; a simulated guest write survives a second prepare and cleanup; an existing wrong-size disk raises `ValueError` and stays unchanged. It counts toward the build checks: 37 passed by default (build + persist + 35 boot), 38 with `--check-golden`, 3 with `--build-only --check-golden` |
+| Persistent root disk launcher check | `persist_disk` (no Bochs) exercises `prepare_gui_disks`/`cleanup_gui_disks` per ADR-0012 in a temp directory: a non-persistent launch creates both per-launch copies and removes them on cleanup; the first `--persist` launch creates `atalanta-persist-root.img` from the root template and cleanup keeps it; a simulated guest write survives a second prepare and cleanup; an existing wrong-size disk raises `ValueError` and stays unchanged. It counts toward the build checks: 38 passed by default (build + persist + 36 boot), 39 with `--check-golden`, 3 with `--build-only --check-golden` |
 | Golden image comparison | `build_os.py --check-golden` parses the checked-in `tools/golden-images.sha256` manifest and fails on a missing manifest, an unknown image name or a hash mismatch (ADR-0007) |
 
 The build driver prints `N passed, M failed`; a non-zero exit code means failure. New behavior needs at least one normal-path and one error-path case.

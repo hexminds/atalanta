@@ -1305,6 +1305,14 @@ def main() -> int:
               "kex validation: OK" in serial_kex,
               f"serial={serial_kex[:800]!r}")
 
+        os_putstr = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_putstr.img")
+        serial_putstr, _, _ = boot_and_drive(tmp, os_putstr, root_img, [
+            (b"putstrtest\n", "putstr validation: OK", 3.0),
+        ])
+        check("putstr_validation", "putstr validation: OK" in serial_putstr
+              and "PUTSTR_LEAK" not in serial_putstr,
+              f"serial={serial_putstr[:800]!r}")
+
         # The linked KEX must enter through crt0 and use the fast syscall path.
         os_run = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_kex_run.img")
         serial_run, _, _ = boot_and_drive(tmp, os_run, root_img, [
