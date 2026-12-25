@@ -2,7 +2,7 @@
 card_id: TC-038
 title: KEX v2 static loader, crt0 runtime stub and the syscall/sysret fast path
 level: L2
-status: Confirmed
+status: Done
 owner: funnyddq
 created: 2026-12-24
 related_adr: [ADR-0036]
@@ -19,7 +19,7 @@ Replace the hand-assembled ring-3 machine-code blob with a KEX v2 static loader 
 
 - Decision: `docs/adr/0036-ring3-batch-c-process-thread-kex-loader.md` (`Accepted`).
 - Format: `docs/kex-executable-format.md` (`KEX-FORMAT`, `Accepted`; owner approved the 72-byte header and ABI flag).
-- Requirement: FR-31 in `docs/requirements.md` (`Not started`; added at implementation).
+- Requirement: FR-32 in `docs/requirements.md` (static KEX loading and syscall fast path); FR-31 remains the process/thread model.
 - Invariants: INV-05 (Matum/Tatum only), INV-07 (boot handoff unchanged), INV-08 (kernel image grows → regenerate the floppy golden hash).
 
 ## Change Level and Rationale
@@ -35,6 +35,8 @@ L2. A new artifact contract (KEX v2 load), a new public kernel/user ABI (crt0 in
 5. **Verification method**: red phase — add the `kex_load` step and confirm it fails before the loader exists; green phase — a KEX-built `hello` image prints `hello from ring 3` through the `syscall` fast path and exits, `ps` shows it gone, and the existing `ring3_hello`/`kernel_multitask`/`per_task_pagetable` checks pass unchanged.
 
 ## Files Allowed to Change (whitelist)
+
+The sibling toolchains now support static KEX. For the remaining integration, `tools/build_os.py` will compile the Matum hello source and embed the resulting KEX in a temporary Tatum object linked with the kernel. `cmd_spawn` will load this image and seed its initial RSP on a kernel-owned context frame. KEX owns its user stack frames through the process page list. The GDT will place kernel data after kernel code and user data/code in SYSRET order, moving the TSS selector. The syscall entry will switch to the current thread's kernel stack, build the existing dispatcher frame and use SYSRET for a returning user call, with IRET for a switch to a saved scheduler frame. The old interrupt gate remains available during transition. The new boot check will require the toolchain-built hello to print and exit, with the process gone afterward.
 
 The validation self-test uses a synthetic header with a CRC independently derived by Python's standard library. It does not replace the required toolchain-built hello acceptance case. The loader will track owned frames per process, limit the total to 256 pages, map only the private first 1 GiB of PML4[1], and reserve the top of that range for the stack. Validate all ranges before allocation and unwind frames and page tables on failure. The initial stack contains argc, null-terminated argv and envp, then auxiliary type/value pairs and a terminating zero pair, aligned to 16 bytes. The static subset supplies base, entry and page size, with no TLS template or random seed available.
 
@@ -56,24 +58,26 @@ The validation self-test uses a synthetic header with a CRC independently derive
 
 ## Acceptance
 
-- [ ] ADR-0036 `Accepted` and this card `Confirmed`
-- [ ] Red phase observed and recorded
-- [ ] Green phase observed and recorded; `kex_load` passes; prior checks unchanged
-- [ ] KEX v2 format document promoted to `Accepted`
-- [ ] Floppy golden image regenerated and `--check-golden` passes (INV-08)
-- [ ] Verification row from AGENTS.md §2.2 applied; document gates green
-- [ ] No new compiler warnings
+- [x] ADR-0036 `Accepted` and this card `Confirmed`
+- [x] Red phase observed and recorded
+- [x] Green phase observed and recorded; `kex_load` passes; prior checks unchanged
+- [x] KEX v2 format document promoted to `Accepted`
+- [x] Floppy golden image regenerated and `--check-golden` passes (INV-08)
+- [x] Verification row from AGENTS.md §2.2 applied; document gates green
+- [x] No new compiler warnings
 
 ## Documents to Sync
 
-- [ ] `docs/kex-executable-format.md` (`Accepted`), `docs/requirements.md` (FR-31) + `docs/traceability.md`
-- [ ] `docs/high-level-design.md` (new §33), `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md`, `docs/plan/roadmap.md`
-- [ ] `docs/adr/0036-*.md` (`Accepted`), `docs/adr/README.md`
-- [ ] `docs/development-status.md`, `docs/development-log.md`
-- [ ] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
+- [x] `docs/kex-executable-format.md` (`Accepted`), `docs/requirements.md` (FR-32) + `docs/traceability.md`
+- [x] `docs/high-level-design.md` (new §33), `docs/testing.md`, `docs/getting-started.md`, `docs/glossary.md`, `docs/plan/roadmap.md`
+- [x] `docs/adr/0036-*.md` (`Accepted`), `docs/adr/README.md`
+- [x] `docs/development-status.md`, `docs/development-log.md`
+- [x] Generated artifacts regenerated (`.ai` indexes, `docs/context-map.md`)
 
 ## Actual Changes / Deviations (fill in when done)
 
-In progress. The owner approved the 72-byte header and dedicated ABI flag. KEX-FORMAT specifies bit 5, CRC-32/IEEE and the static entry ABI. The kernel now validates and maps static load views, owns and tears down mapped frames, and constructs the initial stack. The synthetic `kex_validation` test failed before implementation (35 passed, 1 failed) and passed afterward (36 passed, 0 failed). The floppy hash was regenerated.
+The linked Matum/Tatum hello replaced the machine-code blob. The kernel enters KEX crt0 and uses the syscall/sysret fast path, retaining the interrupt gate during transition. The build embeds the toolchain-produced KEX in a temporary object. The loader owns its mapped frames and initial stack.
 
-The genuine Tatum KEX output, Matum crt0 execution, spawn integration and syscall/sysret fast path remain pending. The installed Tatum linker has no KEX target. The existing hello remains in place. No acceptance boxes are marked complete.
+The integration red run had 36 passed and 1 failed; the green run had 37 passed and 0 failed. The golden run had 38 passed and 0 failed. Debug and Release each passed 6 CTest cases. The linked image's RX/R/RW permissions, BSS zero-fill and stack mapping are checked by `kextest`.
+
+The original card named FR-31 as unstarted, conflicting with the implemented process/thread requirement. Following the owner continuation and the recorded recommendation, FR-32 covers this increment as required by ADR-0036. FR-31 is unchanged.

@@ -43,15 +43,15 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 143 | 0.8 |
 | `## 5. Maintenance rules` | 167 | 0.6 |
 
-### `docs/development-status.md` — 18 KB / 69 lines
+### `docs/development-status.md` — 17 KB / 69 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current phase: P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.5 |
-| `## Status highlights` | 22 | 5.0 |
-| `## Next steps (recommended order)` | 31 | 0.9 |
-| `## Open items and known issues` | 38 | 3.5 |
-| `## Key numbers (measured 2026-12-25)` | 52 | 0.7 |
+| `## Current phase: P23 complete — static KEX loader and syscall/sysret fast path (ADR-0036 `Accepted` / TC-038 `Done`); P23.1 complete — Windows-style process/thread model with W^X/NX (ADR-0036 `Accepted` / TC-037 `Done`); P22 complete — ring-3 per-process address spaces (ADR-0035 `Accepted` / TC-036 `Done`); P21 ring-3 user-mode privilege infrastructure (ADR-0034 `Accepted` / TC-035 `Done`); P20 kernel heap allocator (ADR-0033 `Accepted` / TC-033 `Done`); P19 shell variable-name Tab completion (ADR-0030 `Accepted` / TC-030 `Done`); P18 shell Tab completion of directory/file names (ADR-0027 `Accepted` / TC-027 `Done`) and command names (ADR-0029 `Accepted` / TC-029 `Done`); P16 shell-variable assignment extended with a variable reference (ADR-0028 `Accepted` / TC-028 `Done`)` | 16 | 6.5 |
+| `## Status highlights` | 22 | 5.1 |
+| `## Next steps (recommended order)` | 31 | 0.4 |
+| `## Open items and known issues` | 37 | 3.8 |
+| `## Key numbers (measured 2026-12-25)` | 52 | 0.6 |
 | `## Document map and maintenance` | 64 | 0.3 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
@@ -67,16 +67,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 25 KB / 76 lines
+### `docs/requirements.md` — 26 KB / 77 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 22.9 |
-| `## 2. Non-functional requirements` | 52 | 1.2 |
-| `## 3. Users` | 62 | 0.3 |
-| `## 4. Rules` | 70 | 0.4 |
+| `## 1. Functional requirements` | 16 | 23.6 |
+| `## 2. Non-functional requirements` | 53 | 1.2 |
+| `## 3. Users` | 63 | 0.3 |
+| `## 4. Rules` | 71 | 0.4 |
 
-### `docs/high-level-design.md` — 46 KB / 335 lines
+### `docs/high-level-design.md` — 48 KB / 345 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -86,45 +86,46 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Console driver` | 52 | 0.3 |
 | `## 5. Build pipeline` | 60 | 1.1 |
 | `## 6. Module duties` | 76 | 3.3 |
-| `## 7. Host build (Windows-first)` | 93 | 0.3 |
-| `## 8. Decided by ADR-0002` | 97 | 0.5 |
-| `## 9. Decided by ADR-0006` | 105 | 0.7 |
-| `## 10. Decided by ADR-0008` | 116 | 0.9 |
-| `## 11. Decided by ADR-0009` | 125 | 1.0 |
-| `## 12. Decided by ADR-0010` | 134 | 1.1 |
-| `## 13. Decided by ADR-0012` | 142 | 1.3 |
-| `## 14. Decided by ADR-0011` | 150 | 1.6 |
-| `## 15. Decided by ADR-0013` | 160 | 1.6 |
-| `## 16. Decided by ADR-0014` | 169 | 1.6 |
-| `## 17. Decided by ADR-0015` | 178 | 2.3 |
-| `## 18. Decided by ADR-0016` | 187 | 1.7 |
-| `## 19. Decided by ADR-0017` | 197 | 2.0 |
-| `## 20. Decided by ADR-0018` | 209 | 1.4 |
-| `## 21. Decided by ADR-0019` | 219 | 1.4 |
-| `## 22. Decided by ADR-0020` | 229 | 1.2 |
-| `## 23. Decided by ADR-0021` | 239 | 1.6 |
-| `## 24. Decided by ADR-0022` | 248 | 2.2 |
-| `## 25. Decided by ADR-0026` | 258 | 1.9 |
-| `## 26. Decided by ADR-0027` | 268 | 1.3 |
-| `## 27. Decided by ADR-0029` | 277 | 1.4 |
-| `## 28. Decided by ADR-0030` | 286 | 1.5 |
-| `## 29. Decided by ADR-0033` | 295 | 0.9 |
-| `## 30. Decided by ADR-0034` | 304 | 1.4 |
-| `## 31. Decided by ADR-0035` | 315 | 2.1 |
-| `## 32. Decided by ADR-0036` | 326 | 2.1 |
+| `## 7. Host build (Windows-first)` | 94 | 0.3 |
+| `## 8. Decided by ADR-0002` | 98 | 0.5 |
+| `## 9. Decided by ADR-0006` | 106 | 0.7 |
+| `## 10. Decided by ADR-0008` | 117 | 0.9 |
+| `## 11. Decided by ADR-0009` | 126 | 1.0 |
+| `## 12. Decided by ADR-0010` | 135 | 1.1 |
+| `## 13. Decided by ADR-0012` | 143 | 1.3 |
+| `## 14. Decided by ADR-0011` | 151 | 1.6 |
+| `## 15. Decided by ADR-0013` | 161 | 1.6 |
+| `## 16. Decided by ADR-0014` | 170 | 1.6 |
+| `## 17. Decided by ADR-0015` | 179 | 2.3 |
+| `## 18. Decided by ADR-0016` | 188 | 1.7 |
+| `## 19. Decided by ADR-0017` | 198 | 2.0 |
+| `## 20. Decided by ADR-0018` | 210 | 1.4 |
+| `## 21. Decided by ADR-0019` | 220 | 1.4 |
+| `## 22. Decided by ADR-0020` | 230 | 1.2 |
+| `## 23. Decided by ADR-0021` | 240 | 1.6 |
+| `## 24. Decided by ADR-0022` | 249 | 2.2 |
+| `## 25. Decided by ADR-0026` | 259 | 1.9 |
+| `## 26. Decided by ADR-0027` | 269 | 1.3 |
+| `## 27. Decided by ADR-0029` | 278 | 1.4 |
+| `## 28. Decided by ADR-0030` | 287 | 1.5 |
+| `## 29. Decided by ADR-0033` | 296 | 0.9 |
+| `## 30. Decided by ADR-0034` | 305 | 1.4 |
+| `## 31. Decided by ADR-0035` | 316 | 2.1 |
+| `## 32. Decided by ADR-0036` | 327 | 2.0 |
+| `## 33. Static KEX loading and syscall entry` | 337 | 1.6 |
 
-### `docs/testing.md` — 17 KB / 94 lines
+### `docs/testing.md` — 17 KB / 95 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 13.0 |
-| `## 4. External dependencies` | 72 | 0.3 |
-| `## 5. Golden policy` | 76 | 0.4 |
-| `## 6. Test data` | 80 | 0.1 |
-| `## 7. Forbidden practices` | 84 | 0.2 |
-| `## 8. Reporting` | 91 | 0.2 |
+| `## 3. Tests` | 47 | 13.2 |
+| `## 4. External dependencies` | 73 | 0.3 |
+| `## 5. Golden policy` | 77 | 0.4 |
+| `## 6. Test data` | 81 | 0.1 |
+| `## 7. Forbidden practices` | 85 | 0.2 |
+| `## 8. Reporting` | 92 | 0.2 |
 
 ### `docs/operations.md` — 6 KB / 92 lines
 
@@ -147,11 +148,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 44 | 0.2 |
 | `## 5. Known gaps` | 48 | 0.5 |
 
-### `docs/traceability.md` — 16 KB / 58 lines
+### `docs/traceability.md` — 17 KB / 59 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 55 | 6.4 |
+| `## Gaps` | 56 | 6.4 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 
@@ -203,7 +204,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 20. Phase P20 — Kernel heap allocator (done)` | 220 | 1.1 |
 | `## 21. Phase P21 — Ring-3 user-mode privilege infrastructure (done)` | 230 | 1.1 |
 | `## 22. Phase P22 — Ring-3 per-process address spaces (done)` | 240 | 1.3 |
-| `## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (in progress — P23.1 done)` | 250 | 3.2 |
+| `## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (complete)` | 250 | 3.2 |
 | `## 24. Sequencing rules` | 263 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines

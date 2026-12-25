@@ -31,11 +31,14 @@ global trigger_int3
 global invlpg_addr
 global syscall_putstr
 global syscall_exit
+global syscall_fast_init
+global syscall_set_stack
 
 extern kbd_irq_handler
 extern timer_irq_handler
 extern isr_dispatch
 extern syscall_dispatch
+extern syscall_fast_dispatch
 
 // void lidt_load(void *idtr)  -- RCX = pointer to 10-byte IDTR
 lidt_load:
@@ -229,6 +232,7 @@ isr_syscall_stub:
     call syscall_dispatch
     mov rsp, rax
 
+syscall_iret_restore:
     pop r15
     pop r14
     pop r13
@@ -246,6 +250,82 @@ isr_syscall_stub:
     pop rax
 
     iretq
+
+// Configure the long-mode syscall entry and the SYSRET selector pair.
+syscall_fast_init:
+    mov ecx, 0xC0000081
+    xor eax, eax
+    mov edx, 0x00200018
+    wrmsr
+    mov ecx, 0xC0000082
+    lea rax, [rel syscall_fast_entry]
+    mov rdx, rax
+    shr rdx, 32
+    wrmsr
+    mov ecx, 0xC0000084
+    mov eax, 0x700
+    xor edx, edx
+    wrmsr
+    ret
+
+// RCX is the current user thread's kernel-stack top. Interrupts are masked
+// during syscall handling on this single-core kernel.
+syscall_set_stack:
+    mov [rel syscall_stack_top], rcx
+    ret
+
+syscall_fast_entry:
+    mov [rel syscall_user_rsp], rsp
+    mov rsp, [rel syscall_stack_top]
+    push 0x2B
+    push qword [rel syscall_user_rsp]
+    push r11
+    push 0x33
+    push rcx
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
+    mov rbp, rsp
+    mov rcx, rbp
+    and rsp, -16
+    sub rsp, 32
+    call syscall_fast_dispatch
+    cmp rax, rbp
+    jne syscall_fast_switch
+    mov rsp, rbp
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+    add rsp, 24
+    pop rsp
+    o64 sysret
+syscall_fast_switch:
+    mov rsp, rax
+    jmp syscall_iret_restore
 
 isr_syscall_addr:
     lea rax, [rel isr_syscall_stub]
@@ -502,4 +582,8 @@ syscall_exit:
     int 0x80
 .hang:
     jmp .hang
+
+section .data
+syscall_stack_top: dq 0
+syscall_user_rsp: dq 0
 

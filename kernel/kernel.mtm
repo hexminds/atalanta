@@ -23,6 +23,10 @@ extern function load_cr3(cr3: u64): void;
 extern function isr_syscall_addr(): u64;
 extern function syscall_putstr(s: pointer(u8)): void;
 extern function syscall_exit(): void;
+extern function syscall_fast_init(): void;
+extern function syscall_set_stack(top: u64): void;
+extern function kex_hello_data(): pointer(u8);
+extern function kex_hello_size(): u64;
 
 // ---- Global State ----
 let g_vga_row: i32 = 0;
@@ -198,6 +202,7 @@ let g_proc_code: u64[4];
 let g_proc_page_count: i32[4];
 let g_proc_pages: u64[1024]; // 256 frames per process
 let g_proc_initial_rsp: u64[4];
+let g_fast_syscalls: u64 = cast(u64, 0);
 let g_proc_cwd: u32[4];
 let g_proc_name: u8[64];    // 16 bytes per slot, NUL-terminated
 
@@ -212,18 +217,11 @@ let g_cur_thread: i32 = 0;
 // CR3 (and flushes the TLB) when switching between different processes.
 let g_cur_cr3: u64 = cast(u64, 0x90000);
 
-// Kernel-owned GDT / TSS for ring-3 (ADR-0034). The loader's GDT has 4
-// entries; we build our own (8 entries) to append the ring-3 code/data
-// segments (0x23/0x2B) and the TSS descriptor (0x30). TSS.RSP0 (byte offset 4) is
-// set per thread on every spawn/exit so ring-3 -> ring-0 transitions use the
-// thread's own kernel stack.
-let g_gdt: u64[8];
+// Kernel-owned GDT / TSS. Kernel code/data and user data/code are ordered
+// for SYSCALL/SYSRET. TSS.RSP0 (byte offset 4) is set per user thread.
+let g_gdt: u64[9];
 let g_gdtr: u8[16];
 let g_tss: u64[16];
-// Ring-3 demo machine-code blob (ADR-0035): putstr/exit int 0x80 sequence with
-// its message embedded; copied into each ring-3 task's user-code frame.
-let g_hello_blob: u8[64];
-let g_hello_blob_len: i32 = 0;
 // Synthetic KEX header and tables used only by the validation self-test.
 let g_kex_test: u8[196];
 
@@ -1055,25 +1053,27 @@ unsafe function gdt_init(): void {
     g_gdt[1] = cast(u64, 0x00CF9A000000FFFF);
     g_gdt[2] = cast(u64, 0x00CF92000000FFFF);
     g_gdt[3] = cast(u64, 0x00209A0000000000);
-    g_gdt[4] = cast(u64, 0x0020FA0000000000);
+    g_gdt[4] = cast(u64, 0x00CF92000000FFFF);
     g_gdt[5] = cast(u64, 0x00CFF2000000FFFF);
+    g_gdt[6] = cast(u64, 0x0020FA0000000000);
 
-    // TSS descriptor spans g_gdt[6] (low 8 bytes) and g_gdt[7] (high).
+    // TSS descriptor spans g_gdt[7] and g_gdt[8].
     let tss_base: u64 = cast(u64, cast(pointer(u8), address(g_tss[0])));
-    g_gdt[6] = ((tss_base & cast(u64, 0xFFFF)) << cast(u64, 16)) |
+    g_gdt[7] = ((tss_base & cast(u64, 0xFFFF)) << cast(u64, 16)) |
                cast(u64, 0x67) |
                (((tss_base >> cast(u64, 16)) & cast(u64, 0xFF)) << cast(u64, 32)) |
                (cast(u64, 0x89) << cast(u64, 40)) |
                (((tss_base >> cast(u64, 24)) & cast(u64, 0xFF)) << cast(u64, 56));
-    g_gdt[7] = (tss_base >> cast(u64, 32)) & cast(u64, 0xFFFFFFFF);
+    g_gdt[8] = (tss_base >> cast(u64, 32)) & cast(u64, 0xFFFFFFFF);
 
     // GDTR: 8 entries * 8 bytes - 1 = 63, base = &g_gdt[0].
     let limit_ptr: pointer(u16) = cast(pointer(u16), address(g_gdtr[0]));
-    dereference(limit_ptr) = cast(u16, 63);
+    dereference(limit_ptr) = cast(u16, 71);
     let base_ptr: pointer(u64) = cast(pointer(u64), address(g_gdtr[2]));
     dereference(base_ptr) = cast(u64, address(g_gdt[0]));
     lgdt_load(address(g_gdtr[0]));
-    ltr_load(cast(u16, 0x30));
+    ltr_load(cast(u16, 0x38));
+    syscall_fast_init();
 }
 
 
@@ -1140,11 +1140,12 @@ export unsafe function timer_irq_handler(frame: pointer(IrqContext)): u64 {
         let rsp0: pointer(u64) = cast(pointer(u64),
             cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
         dereference(rsp0) = g_thread_stack[g_cur_thread] + cast(u64, 4096);
+        syscall_set_stack(g_thread_stack[g_cur_thread] + cast(u64, 4096));
     }
     return next_rsp;
 }
 
-// int 0x80 syscall dispatcher (ADR-0034). Called from isr_syscall_stub with
+// Syscall dispatcher (ADR-0036). Called from the fast or interrupt entry with
 // RCX = frame pointer (15 saved GPRs + iretq frame). RAX selects the syscall:
 //   0 = putstr(RDI) -> print NUL-terminated string, return the same frame
 //   1 = exit        -> unregister the thread, reclaim its process when it was
@@ -1160,6 +1161,8 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
             let proc: i32 = g_thread_proc[id];
             let kstack: u64 = g_thread_stack[id];
             let ustack: u64 = g_thread_ustack[id];
+            let process_owns_stack: i32 = 0;
+            if (g_proc_page_count[proc] != 0) { process_owns_stack = 1; }
             // Unregister the thread so the scheduler never resumes it.
             g_thread_used[id] = 0;
             g_thread_rsp[id] = cast(u64, 0);
@@ -1177,7 +1180,7 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
             }
             // Free the thread's own kernel stack last: the exit path is still
             // executing on it until the stub swaps RSP.
-            if (ustack != cast(u64, 0)) {
+            if (ustack != cast(u64, 0) && process_owns_stack == 0) {
                 pmm_free_page(ustack);
             }
             pmm_free_page(kstack);
@@ -1185,6 +1188,11 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         return g_thread_rsp[g_cur_thread];
     }
     return cast(u64, frame);
+}
+
+export unsafe function syscall_fast_dispatch(frame: pointer(IrqContext)): u64 {
+    g_fast_syscalls = g_fast_syscalls + cast(u64, 1);
+    return syscall_dispatch(frame);
 }
 
 // Read little-endian KEX fields without assuming the input is aligned.
@@ -1470,6 +1478,52 @@ unsafe function kex_validation_self_test(): void {
             dereference(stack + 4) != cast(u64, 0x8000000000) ||
             dereference(stack + 8) != cast(u64, 4096)) { ok = 0; }
         proc_teardown(pid);
+    }
+    // Check the actual toolchain image as well as the synthetic rejection cases.
+    if (pid < 4) {
+        let linked: pointer(u8) = kex_hello_data();
+        if (kex_load_process(pid, linked, kex_hello_size()) == 0) { ok = 0; }
+        else {
+            let root: u64 = g_proc_cr3[pid];
+            let table: u64 = kex_read(linked, cast(u64, 24), 8);
+            let count: u64 = kex_read(linked, cast(u64, 32), 4);
+            let stride: u64 = kex_read(linked, cast(u64, 36), 4);
+            let nx: u64 = cast(u64, 1) << cast(u64, 63);
+            let seen: i32 = 0;
+            let bss: i32 = 0;
+            let n: u64 = cast(u64, 0);
+            while (n < count) {
+                let at: u64 = table + n * stride;
+                if (kex_read(linked, at, 4) == cast(u64, 1)) {
+                    let perm: u64 = kex_read(linked, at + cast(u64, 4), 4);
+                    let va: u64 = kex_read(linked, at + cast(u64, 16), 8);
+                    let file: u64 = kex_read(linked, at + cast(u64, 24), 8);
+                    let mem: u64 = kex_read(linked, at + cast(u64, 32), 8);
+                    let pte: u64 = vmm_lookup_pte(root, va);
+                    if ((pte & cast(u64, 5)) != cast(u64, 5)) { ok = 0; }
+                    if (perm == cast(u64, 5)) {
+                        seen = seen | 1;
+                        if ((pte & (nx | cast(u64, 2))) != cast(u64, 0)) { ok = 0; }
+                    } elseif (perm == cast(u64, 1)) {
+                        seen = seen | 2;
+                        if ((pte & nx) == cast(u64, 0) || (pte & cast(u64, 2)) != cast(u64, 0)) { ok = 0; }
+                    } elseif (perm == cast(u64, 3)) {
+                        seen = seen | 4;
+                        if ((pte & nx) == cast(u64, 0) || (pte & cast(u64, 2)) == cast(u64, 0)) { ok = 0; }
+                    }
+                    if (mem > file) {
+                        let bp: u64 = vmm_lookup_pte(root, va + file);
+                        let bss_byte: pointer(u8) = cast(pointer(u8), (bp & cast(u64, 0xFFFFF000)) + ((va + file) & cast(u64, 4095)));
+                        if (dereference(bss_byte) != cast(u8, 0)) { ok = 0; }
+                        bss = 1;
+                    }
+                }
+                n = n + cast(u64, 1);
+            }
+            if (seen != 7 || bss == 0) { ok = 0; }
+            proc_teardown(pid);
+            if (g_proc_used[pid] != 0 || g_proc_page_count[pid] != 0) { ok = 0; }
+        }
     }
     cpu_sti();
     if (ok != 0) { kputs("kex validation: OK\n"); }
@@ -4821,57 +4875,6 @@ unsafe function task_busy(): void {
     while (1) { cpu_hlt(); }
 }
 
-// Built-in ring-3 demo machine-code blob (ADR-0035 / TC-036). The demo task
-// no longer lives in the kernel image; this hand-assembled x86-64 sequence is
-// copied into each ring-3 task's user-code frame at 0x8000000000. It raises
-// int 0x80 with RAX=0 (putstr, RDI = lea-relative message) then RAX=1 (exit):
-//   31 C0                    xor eax, eax        ; putstr (#0)
-//   48 8D 3D 09 00 00 00     lea rdi, [rip + 9]  ; -> message @ +0x12
-//   CD 80                    int 0x80
-//   B8 01 00 00 00           mov eax, 1          ; exit (#1)
-//   CD 80                    int 0x80
-//   68 65 6C 6C 6F ... 00    "hello from ring 3\n\0"
-unsafe function hello_blob_init(): void {
-    g_hello_blob[0] = cast(u8, 0x31);
-    g_hello_blob[1] = cast(u8, 0xC0);
-    g_hello_blob[2] = cast(u8, 0x48);
-    g_hello_blob[3] = cast(u8, 0x8D);
-    g_hello_blob[4] = cast(u8, 0x3D);
-    g_hello_blob[5] = cast(u8, 0x09);
-    g_hello_blob[6] = cast(u8, 0x00);
-    g_hello_blob[7] = cast(u8, 0x00);
-    g_hello_blob[8] = cast(u8, 0x00);
-    g_hello_blob[9] = cast(u8, 0xCD);
-    g_hello_blob[10] = cast(u8, 0x80);
-    g_hello_blob[11] = cast(u8, 0xB8);
-    g_hello_blob[12] = cast(u8, 0x01);
-    g_hello_blob[13] = cast(u8, 0x00);
-    g_hello_blob[14] = cast(u8, 0x00);
-    g_hello_blob[15] = cast(u8, 0x00);
-    g_hello_blob[16] = cast(u8, 0xCD);
-    g_hello_blob[17] = cast(u8, 0x80);
-    g_hello_blob[18] = cast(u8, 0x68);
-    g_hello_blob[19] = cast(u8, 0x65);
-    g_hello_blob[20] = cast(u8, 0x6C);
-    g_hello_blob[21] = cast(u8, 0x6C);
-    g_hello_blob[22] = cast(u8, 0x6F);
-    g_hello_blob[23] = cast(u8, 0x20);
-    g_hello_blob[24] = cast(u8, 0x66);
-    g_hello_blob[25] = cast(u8, 0x72);
-    g_hello_blob[26] = cast(u8, 0x6F);
-    g_hello_blob[27] = cast(u8, 0x6D);
-    g_hello_blob[28] = cast(u8, 0x20);
-    g_hello_blob[29] = cast(u8, 0x72);
-    g_hello_blob[30] = cast(u8, 0x69);
-    g_hello_blob[31] = cast(u8, 0x6E);
-    g_hello_blob[32] = cast(u8, 0x67);
-    g_hello_blob[33] = cast(u8, 0x20);
-    g_hello_blob[34] = cast(u8, 0x33);
-    g_hello_blob[35] = cast(u8, 0x0A);
-    g_hello_blob[36] = cast(u8, 0x00);
-    g_hello_blob_len = 37;
-}
-
 // Seed thread `id`'s kernel stack with a fake IRQ0 frame (15 zero GPRs + the
 // 5-qword iretq frame rip/cs/rflags/rsp/ss) so the scheduler's restore path
 // enters `entry` with RSP at the top of the stack (ADR-0026).
@@ -4893,29 +4896,14 @@ unsafe function thread_seed(id: i32, entry: u64): void {
     g_thread_rsp[id] = frame_addr;
 }
 
-// Seed thread `id`'s user stack with a ring-3 frame (ADR-0034 / ADR-0035): 15
-// zero GPRs + the iretq frame with cs=0x23 (DPL3 code), ss=0x2B (DPL3 data),
-// rflags=0x202. `entry`/`ustack_virt` are the ring-3 virtual addresses placed
-// in rip/rsp; `ustack_phys` is where the frame itself is written (identity
-// mapped below 16 MiB, so the scheduler can read it with the process CR3
-// loaded). The kernel stack (g_thread_stack[id]) is reserved for ring-0:
-// TSS.RSP0 points at its top (set by cmd_spawn).
-unsafe function thread_seed_user(id: i32, entry: u64, ustack_virt: u64, ustack_phys: u64): void {
-    let top: u64 = ustack_virt + cast(u64, 4096);
-    let frame_addr: u64 = ustack_phys + cast(u64, 4096) - cast(u64, 160);
-    let p: pointer(u64) = cast(pointer(u64), frame_addr);
-    let i: i32 = 0;
-    while (i < 20) {
-        dereference(p + i) = cast(u64, 0);
-        i = i + 1;
-    }
-    let ctx: pointer(IrqContext) = cast(pointer(IrqContext), frame_addr);
-    ctx.rip = entry;
-    ctx.cs = cast(u64, 0x23);
-    ctx.rflags = cast(u64, 0x202);
-    ctx.rsp = top;
+// Seed a user context on the thread's kernel stack. The initial user stack
+// belongs to the process and retains the crt0 data written by the loader.
+unsafe function thread_seed_user(id: i32, entry: u64, user_rsp: u64): void {
+    thread_seed(id, entry);
+    let ctx: pointer(IrqContext) = cast(pointer(IrqContext), g_thread_rsp[id]);
+    ctx.cs = cast(u64, 0x33);
     ctx.ss = cast(u64, 0x2B);
-    g_thread_rsp[id] = frame_addr;
+    ctx.rsp = user_rsp;
 }
 
 // Copy a NUL-terminated literal into thread `id`'s 16-byte name field.
@@ -4993,57 +4981,16 @@ unsafe function cmd_spawn(): void {
             kputs("spawn: process table full\n");
             return;
         }
-        let cr3: u64 = vmm_new_table();
-        if (cr3 == cast(u64, 0)) {
+        let image: pointer(u8) = kex_hello_data();
+        if (kex_load_process(pid, image, kex_hello_size()) == 0) {
             pmm_free_page(page);
             g_thread_stack[tid] = cast(u64, 0);
-            kputs("spawn: no memory\n");
+            kputs("spawn: bad image or no memory\n");
             return;
         }
-        let code: u64 = pmm_alloc_page();
-        if (code == cast(u64, 0)) {
-            vmm_free_table(cr3);
-            pmm_free_page(page);
-            g_thread_stack[tid] = cast(u64, 0);
-            kputs("spawn: no memory\n");
-            return;
-        }
-        ustack = pmm_alloc_page();
-        if (ustack == cast(u64, 0)) {
-            pmm_free_page(code);
-            vmm_free_table(cr3);
-            pmm_free_page(page);
-            g_thread_stack[tid] = cast(u64, 0);
-            kputs("spawn: no memory\n");
-            return;
-        }
-        let user_code_va: u64 = cast(u64, 0x8000000000);
-        let user_stack_va: u64 = cast(u64, 0x8000001000);
-        // W^X (ADR-0036 §2.5): code = U/S + R (NX clear => executable, not
-        // writable); stack = U/S + R/W + NX (not executable).
-        let nx: u64 = cast(u64, 1) << cast(u64, 63);
-        if (vmm_map_page(cr3, user_code_va, code, cast(u64, 0x5)) == 0 ||
-            vmm_map_page(cr3, user_stack_va, ustack, cast(u64, 0x7) | nx) == 0) {
-            vmm_free_table(cr3);
-            pmm_free_page(code);
-            pmm_free_page(ustack);
-            pmm_free_page(page);
-            g_thread_stack[tid] = cast(u64, 0);
-            kputs("spawn: no memory\n");
-            return;
-        }
-        // Copy the demo blob into the user-code frame (identity mapped, so the
-        // kernel writes it while its own CR3 still points at 0x90000).
-        let dst: pointer(u8) = cast(pointer(u8), code);
-        let bi: i32 = 0;
-        while (bi < g_hello_blob_len) {
-            dereference(dst + bi) = g_hello_blob[bi];
-            bi = bi + 1;
-        }
-        g_proc_used[pid] = 1;
-        g_proc_cr3[pid] = cr3;
-        g_proc_code[pid] = code;
+        entry = kex_read(image, cast(u64, 16), 8);
         g_proc_cwd[pid] = g_cwd_cluster;
+        ustack = vmm_lookup_pte(g_proc_cr3[pid], g_proc_initial_rsp[pid]) & cast(u64, 0xFFFFF000);
         g_thread_ustack[tid] = ustack;
     }
     g_thread_proc[tid] = pid;
@@ -5067,12 +5014,13 @@ unsafe function cmd_spawn(): void {
     }
 
     if (is_user != 0) {
-        thread_seed_user(tid, entry, cast(u64, 0x8000001000), ustack);
+        thread_seed_user(tid, entry, g_proc_initial_rsp[pid]);
         // TSS.RSP0 is per thread (ADR-0036 §2.1): ring-3 -> ring-0 transitions
         // land on this thread's kernel stack.
         let rsp0: pointer(u64) = cast(pointer(u64),
             cast(u64, cast(pointer(u8), address(g_tss[0]))) + cast(u64, 4));
         dereference(rsp0) = g_thread_stack[tid] + cast(u64, 4096);
+        syscall_set_stack(g_thread_stack[tid] + cast(u64, 4096));
     } else {
         thread_seed(tid, entry);
     }
@@ -5147,7 +5095,7 @@ unsafe function cmd_kill(): void {
     g_thread_stack[tid] = cast(u64, 0);
     g_thread_ustack[tid] = cast(u64, 0);
     g_thread_proc[tid] = -1;
-    if (ustack_page != cast(u64, 0)) {
+    if (ustack_page != cast(u64, 0) && (proc == 0 || g_proc_page_count[proc] == 0)) {
         pmm_free_page(ustack_page);
     }
     pmm_free_page(stack_page);
@@ -5161,7 +5109,7 @@ unsafe function cmd_kill(): void {
 // source for both `help` output and command-name Tab completion; the
 // dispatch authority remains shell_exec_body.
 unsafe function shell_command_names(): pointer(u8) {
-    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
+    return "help clear echo emit mem info halt reboot ud pf santest pmmtest vmmtest heap ptptest proctest kextest kexstat ls cat rm mkdir cd rmdir dbg wc head tail pwd spawn ps kill exit";
 }
 
 // Collect built-in command names whose names start with `prefix` into the
@@ -5484,6 +5432,12 @@ unsafe function shell_exec_body(): void {
         proctest_self_test();
         return;
     }
+    if (cmd_eq("kexstat")) {
+        kputs("kex syscalls: ");
+        kput_u64(g_fast_syscalls);
+        kputs("\n");
+        return;
+    }
     if (cmd_eq("kextest")) {
         kex_validation_self_test();
         return;
@@ -5774,10 +5728,6 @@ unsafe function kernel_main(boot_info: pointer(byte)): void {
     pic_init();
     idt_init();
     gdt_init();
-    // The shared boot table (0x90000) stays supervisor-only; each ring-3
-    // process builds its own private table (ADR-0036 / TC-037). Seed the demo
-    // blob now so cmd_spawn can copy it into each process's user-code frame.
-    hello_blob_init();
     panic_desc_init();
 
     // Process 0 is the kernel process (fixed boot table, no code image).

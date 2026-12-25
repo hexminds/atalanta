@@ -57,6 +57,16 @@ PERSIST_ROOT_NAME = "atalanta-persist-root.img"
 passed = 0
 failed = 0
 
+# Compiled by Matum into a static KEX using the sibling Tatum linker.
+HELLO_SOURCE = '''let initialized: i64 = 7;
+let counter: i64;
+export function main(): i32 {
+    counter = initialized;
+    sys_putstr("hello from ring 3");
+    return 0;
+}
+'''
+
 
 def check(name: str, ok: bool, detail: str = "") -> None:
     global passed, failed
@@ -172,6 +182,38 @@ def run_tool(args):
     return p.returncode, (p.stdout or "") + (p.stderr or ""), time.time() - t0
 
 
+def build_hello_kex(tmp: Path) -> bool:
+    """Build the user program and embed its bytes in a kernel object."""
+    with tempfile.TemporaryDirectory(prefix="atalanta_user_", dir=MATUMC_DIR) as scratch:
+        work = Path(scratch)
+        src, asm, image = work / "hello.mtm", work / "hello.asm", work / "hello.kex"
+        src.write_text(HELLO_SOURCE, encoding="utf-8")
+        rc, out, _ = run_tool([
+            MATUMC, "--target=x64-freestanding", "--format=kex", "--static",
+            "--pie=no", "--no-relocations", "--entry=_start",
+            "-c", str(asm), "-o", str(image), str(src),
+        ])
+        if rc != 0 or not image.is_file():
+            print(f"  [build] hello KEX failed (rc={rc})\n{out}")
+            return False
+        data = image.read_bytes()
+    source = tmp / "hello_kex.ttm"
+    lines = [
+        "bits 64", "section .text", "global kex_hello_data", "global kex_hello_size",
+        "kex_hello_data:", "    lea rax, [rel kex_hello_bytes]", "    ret",
+        "kex_hello_size:", f"    mov rax, {len(data)}", "    ret", "kex_hello_bytes:",
+    ]
+    lines.extend("    db " + ", ".join(str(b) for b in data[i:i + 16])
+                 for i in range(0, len(data), 16))
+    source.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    rc, out, _ = run_tool([TATUM, "-f", "win64", "-o", str(tmp / "hello_kex.obj"), str(source)])
+    if rc != 0:
+        print(f"  [build] hello KEX object failed (rc={rc})\n{out}")
+        return False
+    print(f"  [build] hello KEX -> kernel object ok ({len(data)} bytes)")
+    return True
+
+
 def build(tmp: Path) -> bool:
     """Run the build pipeline; return True when all steps exit 0.
 
@@ -214,11 +256,14 @@ def build(tmp: Path) -> bool:
             ok = False
             print(f"  [build] kernel.obj -> workspace failed ({exc})")
 
+    if ok:
+        ok = build_hello_kex(tmp)
+
     # Link the kernel object with the ISR stubs into a PE64 executable.
     if ok:
         rc, out, _dur = run_tool(
             [TATUM_LINK, "--image-base", "0x100000", "-e", "kernel_main",
-             "-o", str(krn_exe), str(krn_obj), str(isr_obj)],
+             "-o", str(krn_exe), str(krn_obj), str(isr_obj), str(tmp / "hello_kex.obj")],
         )
         if rc != 0:
             ok = False
@@ -1259,6 +1304,19 @@ def main() -> int:
         check("kex_validation",
               "kex validation: OK" in serial_kex,
               f"serial={serial_kex[:800]!r}")
+
+        # The linked KEX must enter through crt0 and use the fast syscall path.
+        os_run = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_kex_run.img")
+        serial_run, _, _ = boot_and_drive(tmp, os_run, root_img, [
+            (b"spawn hello\n", "hello from ring 3", 5.0),
+            (b"ps\n", "0 main running", 3.0),
+            (b"kexstat\n", "kex syscalls: 2", 3.0),
+        ])
+        check("kex_load",
+              "hello from ring 3" in serial_run
+              and "kex syscalls: 2" in serial_run
+              and "hello runnable" not in serial_run,
+              f"serial={serial_run[:800]!r}")
 
     print(f"build_os: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

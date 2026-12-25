@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.41
+version: 0.42
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 category: plan
 source_of_truth: true
 ---
@@ -247,16 +247,16 @@ P22.1 is implemented per ADR-0035 (TC-036). Out of P22 scope and still deferred:
 
 Exit criteria for P22: FR-30, the design documents, ADR-0035, the `per_task_pagetable` check and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged). All are met.
 
-## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (in progress — P23.1 done)
+## 23. Phase P23 — Ring-3 Batch C: Windows-style process/thread model, KEX static loader and the syscall/sysret fast path (complete)
 
-P23.1 is implemented per ADR-0036 §2.1/§2.5 (TC-037 `Done`): the flat 8-slot task table is split into a fixed 4-slot process table and a fixed 8-slot thread table, the scheduler round-robins threads with per-process `CR3` / per-thread `TSS.RSP0` switching, and `EFER.NXE` plus the NX PTE bit enforce W^X; the `process_thread` check passes and the floppy golden hash is regenerated. P23.2 — the KEX v2 static loader, the crt0 ABI and the `syscall`/`sysret` fast path — remains planned (TC-038 `Confirmed`).
+P23.1 is implemented per ADR-0036 §2.1/§2.5 (TC-037 `Done`): the flat 8-slot task table is split into a fixed 4-slot process table and a fixed 8-slot thread table, the scheduler round-robins threads with per-process `CR3` / per-thread `TSS.RSP0` switching, and `EFER.NXE` plus the NX PTE bit enforce W^X; the `process_thread` check passes and the floppy golden hash is regenerated. P23.2 is implemented with the static KEX loader, crt0 ABI and syscall/sysret fast path (TC-038). The `kex_validation` and `kex_load` checks pass.
 
-P23 implements ADR-0036 (`Accepted`; TC-037 `Done`, TC-038 `Confirmed`). It replaces the `fork`/`exec` half of the ADR-0035 §2.6/§5 Batch C scope with the Windows NT process/thread model, fixes the user-executable format as KEX v2 (the [`../kex-executable-format.md`](../kex-executable-format.md) `Draft` becomes `Accepted`), and lands the `syscall`/`sysret` fast path. The toolchain half — a Tatum KEX backend (`tatum-link --target=kex`) and pure RIP-relative PIC in Matum — is an external prerequisite coordinated with the sibling `matum`/`tatum` repositories (out of Atalanta scope, ADR-0036 §2.3/§2.4).
+P23 implements ADR-0036 (`Accepted`; TC-037 `Done`, TC-038 `Done`). It replaces the `fork`/`exec` half of the ADR-0035 §2.6/§5 Batch C scope with the Windows NT process/thread model, fixes the user-executable format as KEX v2 (the [`../kex-executable-format.md`](../kex-executable-format.md) is `Accepted`), and lands the `syscall`/`sysret` fast path. The toolchain half — a Tatum KEX backend (`tatum-link --target=kex`) and pure RIP-relative PIC in Matum — is an external prerequisite coordinated with the sibling `matum`/`tatum` repositories (out of Atalanta scope, ADR-0036 §2.3/§2.4).
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
 | P23.1 | Windows NT process/thread model plus W^X/NX (TC-037 / ADR-0036 §2.1/§2.5) — split the flat 8-slot task table into a fixed process table and a fixed thread table with `CreateProcess`/`CreateThread` semantics (no `fork`, no copy-on-write, no frame reference counting); a process owns `CR3` + page tables and a thread owns the execution context; `CR3` is per process, `TSS.RSP0` is per thread; enable `EFER.NXE` and honor the NX PTE bit so user code is `U/S + R` and user data/stack are `U/S + R/W + NX` | L2 | `spawn`/`ps`/`kill` operate on processes and threads with stable `table full`/`bad id`/`bad name` messages; threads of one process share the process `CR3` while a CPU-bound thread does not stall the shell (the `process_thread` check) |
-| P23.2 | KEX v2 static loader, crt0 ABI and the `syscall`/`sysret` fast path (TC-038 / ADR-0036 §2.2/§2.6/§2.7) — parse and validate a `KEX_TYPE_EXEC`/`KEX_FLAG_STATIC` image (header, segment and directory bounds), load `KEX_SEG_LOAD`/`KEX_SEG_STACK` under W^X, enter the crt0 stub via `entry_vaddr` with the agreed initial stack and syscall register convention, and replace `int 0x80` with `syscall`/`sysret` (`IA32_LSTAR`/`IA32_STAR`/`IA32_SFMASK`, `EFER.SCE`) | L2 | a KEX-built `hello` image prints `hello from ring 3` through the `syscall` fast path and exits; malformed or W-and-X images are refused; the existing `ring3_hello`/`kernel_multitask`/`per_task_pagetable` checks pass unchanged (the `kex_load` check) |
+| P23.2 | KEX v2 static loader, crt0 ABI and the `syscall`/`sysret` fast path (TC-038 / ADR-0036 §2.2/§2.6/§2.7) — parse and validate a `KEX_TYPE_EXEC`/`KEX_FLAG_STATIC` image (header, segment and directory bounds), load `KEX_SEG_LOAD`/`KEX_SEG_STACK` under W^X, enter the crt0 stub via `entry_vaddr` with the agreed initial stack and syscall register convention, and use `syscall`/`sysret` for the fast path while retaining the interrupt gate during transition (`IA32_LSTAR`/`IA32_STAR`/`IA32_SFMASK`, `EFER.SCE`) | L2 | a KEX-built `hello` image prints `hello from ring 3` through the `syscall` fast path and exits; malformed or W-and-X images are refused; the existing `ring3_hello`/`kernel_multitask`/`per_task_pagetable` checks pass unchanged (the `kex_load` check) |
 
 Exit criteria for P23: the new Batch C functional requirement (added at implementation), the design documents, [`../kex-executable-format.md`](../kex-executable-format.md) (`Accepted`), ADR-0036 (`Accepted`), the `process_thread`/`kex_load` checks and the documentation are updated in the same batch; the floppy golden hash is regenerated because the kernel changes (the root image hash is unchanged).
 

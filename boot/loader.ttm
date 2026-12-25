@@ -124,7 +124,7 @@ pm32_entry:
     // ring-3 data/stack pages can be mapped non-executable (ADR-0036 §2.5).
     mov ecx, 0xC0000080
     rdmsr
-    or eax, 0x900
+    or eax, 0x901
     wrmsr
 
     // Enable CR0.PG (bit 31)

@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.48
+version: 0.49
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-25
@@ -635,3 +635,11 @@ Wrap-up batch for TC-031, whose `tools/build_os.py` change landed earlier in `93
 The owner approved the 72-byte header and a dedicated ABI flag. KEX-FORMAT now specifies bit 5, CRC-32/IEEE and the static entry ABI. The kernel validates the load view and maps synthetic images with owned frames, W^X/NX, zero-fill and an initial stack. The existing hello remains in use until Tatum emits KEX and the syscall fast path is integrated.
 
 The new `kex_validation` check failed before implementation (35 passed, 1 failed) and passed afterward (36 passed, 0 failed). The floppy hash was regenerated from the built image; the root hash is unchanged.
+
+## 2026-12-25 — Static KEX execution and syscall fast path (TC-038)
+
+Built the hello program with Matum and Tatum, embedded the resulting KEX in the kernel object, and integrated the loader with spawn. The kernel enters crt0 and returns through SYSRET for putstr; exit switches to the saved scheduler frame. The interrupt gate remains available during transition.
+
+The integration red run had 36 passed and 1 failed; the green run had 37 passed and 0 failed. The linked-image self-test checks RX/R/RW permissions, BSS zero-fill and stack NX. The floppy hash was regenerated. TC-038's reference to an unstarted FR-31 conflicts with the existing implemented process/thread requirement and ADR-0036's obligation to add a new FR. The owner continued with the recommended new requirement identifier. FR-32 now covers the KEX and syscall increment; FR-31 retains the process/thread definition.
+
+The requirement, traceability, design, glossary, roadmap and getting-started documents are synchronized. The golden check passed 38 checks with 0 failures, and Debug and Release each passed 6 CTest cases.

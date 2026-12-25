@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.34
+version: 0.35
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 category: design
 source_of_truth: true
 ---
@@ -86,9 +86,10 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 | VFS | The single `/` mount, absolute/relative path resolution by name (long name preferred, 8.3 fallback) (`vfs_resolve_path`, kernel-global `g_cwd_cluster`) and create-overwrite-append-or-delete of a file plus directory create/enter/remove; owns no on-disk format. |
 | Debugger monitor | The `dbg>` loop over COM1: parses commands, reads/writes identity-mapped memory, manages the 8-entry software breakpoint table and single-step; owns no panic policy. |
 | Heap allocator | `heap_init`/`kmalloc`/`kfree`: 16-byte-aligned first-fit allocation over a boundary-tag free list (16-byte header + 8-byte footer), immediate forward/backward coalescing, 4 KiB PMM-backed arena growth and a null return on OOM; owns no path or filesystem policy. |
-| Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the per-task kernel stack, a kernel-owned GDT adding ring-3 code `0x20`/data `0x28` plus a TSS descriptor at `0x30`, a DPL-3 `int 0x80` gate whose stub saves the 15 GPRs and `iretq`s back, a `syscall_dispatch` keyed by `rax` (`putstr`/`exit`), and ring-3 task seeding (`cs=0x23`, `ss=0x2B`, `rflags=0x202`) with per-task kernel + user stacks; owns no security boundary (per-process address spaces are the VMM's duty, §31). |
+| Syscall gate / user mode | The ring-3 privilege boundary: a 104-byte TSS whose `RSP0` points at the thread's kernel stack, a GDT ordered for SYSRET, and the `syscall`/`sysret` entry and return. The dispatcher handles `putstr`/`exit` keyed by RAX; the DPL-3 interrupt gate remains available during transition (§33). |
 | VMM / per-process address spaces | Per-process page tables and CR3 switching: `vmm_new_table`/`vmm_free_table` allocate/release a private 4-level table per ring-3 task (`PML4[0] = 0x91003` shares the supervisor-only kernel identity map and heap arena, `PML4[1]` maps only that task's own `U/S` user code/stack as 4 KiB pages), `vmm_map_page`/`vmm_unmap_page`/`vmm_lookup_pte` take a `root` CR3 and stop hardcoding `0x90000`, and the scheduler loads the incoming task's `CR3` and `TSS.RSP0` on every switch; owns the ring-3 isolation boundary (ADR-0035). |
-| Process/thread model | The Windows NT `CreateProcess`/`CreateThread` split: a fixed 4-slot process table (address space `CR3`, ring-3 code image, working directory) and a fixed 8-slot thread table (saved-context frame, kernel + user stacks); the scheduler round-robins threads, reloads `CR3` only when the next thread belongs to a different process and writes `TSS.RSP0` per thread; the last thread's exit tears down its process (page table + code image); `EFER.NXE` plus the NX PTE bit enforce W^X (code `U/S + R`, data/stack `U/S + R/W + NX`); owns the process/thread ownership and teardown policy (ADR-0036, §32). |
+| Process/thread model | The Windows NT `CreateProcess`/`CreateThread` split: a fixed 4-slot process table (address space `CR3`, image frames, working directory) and a fixed 8-slot thread table (saved-context frame, kernel stack and user context); the scheduler round-robins threads, reloads `CR3` only when the next thread belongs to a different process and writes `TSS.RSP0` per thread; the last thread's exit tears down its process (page table + image frames); `EFER.NXE` plus the NX PTE bit enforce W^X (code `U/S + R`, data/stack `U/S + R/W + NX`); owns the process/thread ownership and teardown policy (ADR-0036, §32). |
+| Static KEX loader | Validates KEX v2 load views, maps process-owned frames and builds the initial crt0 stack. The embedded hello image is built by Matum and Tatum (§33). |
 
 ## 7. Host build (Windows-first)
 
@@ -329,6 +330,15 @@ The full decision is in [`adr/0035-ring3-batch-b-per-process-address-spaces.md`]
 - Kernel threads vs. ring-3 processes: `cmd_spawn busy`/`cmd_spawn worker` create built-in kernel threads in kernel process 0 (no user stack, `CR3 = 0x90000`); `cmd_spawn hello` creates a ring-3 process plus its primary thread with a private page table and a code image (the `putstr`/`exit` blob from ADR-0035 §31). `ps` lists threads; `kill <id>` frees a thread's stacks and, when the thread was the last of a non-kernel process, calls `proc_teardown` to free the process page table and code image.
 - Scheduler: `timer_irq_handler` round-robins the 8-slot thread table; it reloads `CR3` (through `load_cr3`) only when the next thread belongs to a different process than the current one (saving a TLB flush on same-process switches) and always writes `TSS.RSP0` to the next thread's kernel-stack top before returning.
 - W^X / NX: `boot/loader.ttm` enables `EFER.NXE` (bit 11). User code pages are mapped `U/S + R` (NX clear — executable, not writable); user data/stack pages are mapped `U/S + R/W + NX` (NX set — writable, not executable). The `NX` bit is bit 63 of the PTE, built as `1 << 63` because the Matum compiler saturates the signed literal `0x8000000000000000`.
-- Non-goals (deferred to ADR-0036 §2.2/§2.7, TC-038): the KEX v2 static loader (running ELF/COFF binaries from the disk instead of a compiled-in blob) and the `syscall`/`sysret` fast path.
+- The later KEX v2 static loader and syscall/sysret integration are described in §33.
 
 The full decision is in [`adr/0036-ring3-batch-c-process-thread-kex-loader.md`](adr/0036-ring3-batch-c-process-thread-kex-loader.md).
+
+## 33. Static KEX loading and syscall entry
+
+- `kex_validate` checks the 72-byte header, CRC-32/IEEE, static custom ABI, table bounds, load ranges, alignment, overlap, W^X and required directories. The loader accepts 4 KiB pages in the first 1 GiB of the private user subtree and at most 256 owned pages.
+- `kex_load_process` creates a private page table, copies load segments into zeroed frames, maps code RX and data RW/NX, and maps the stack NX. Read-only data is NX. The process owns these frames and releases them on failure or teardown.
+- The initial stack is 16-byte aligned and contains argc, terminated argv and envp arrays, and auxv pairs as specified in [KEX-FORMAT](kex-executable-format.md) §4.1. The current demo has empty argv and envp. TLS and random seed addresses are zero.
+- The build compiles the Matum hello program with Tatum KEX output and embeds the resulting bytes in a kernel object. `spawn hello` loads that image and seeds the primary thread at the header's entry address. The crt0 stub calls main and exits.
+- The GDT orders kernel code/data and user data/code for `syscall`/`sysret`. The kernel sets IA32_STAR, IA32_LSTAR and IA32_SFMASK, and enables EFER.SCE at boot. The scheduler updates the syscall kernel-stack pointer and TSS.RSP0 for the incoming user thread. The fast entry constructs the dispatcher frame on that stack; a returning call uses SYSRET, while exit restores a saved scheduler frame with IRET. The DPL-3 interrupt gate remains available during transition.
+- Dynamic linking, relocation, TLS, filesystem executable discovery and blocking remain outside this increment (ADR-0036).
