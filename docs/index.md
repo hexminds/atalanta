@@ -1,7 +1,7 @@
 ---
 title: Atalanta Documentation Index
 doc_id: INDEX
-version: 0.10
+version: 0.11
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -172,6 +172,7 @@ Rules:
 3. Generated artifacts have their frontmatter emitted by the generator and are never hand-edited.
 4. The ADR template's placeholder ID is skipped by uniqueness checks.
 5. `source_of_truth: true` requires `Accepted` or `Deprecated`; `Draft` and `Archived` are always `false`. `tools/check_docs.py` enforces this.
+6. Going forward, new controlled documents pair the authoritative English source (`docs/<path>`) with a Chinese mirror (`docs/zh-Hans/<path>`, `source_of_truth: false`); historical documents are left untouched for now. English is the single source of truth, `doc_id`/`adr_id` is identical across English and Chinese (using the English ID with no `-ZH` suffix), and editing only a Chinese mirror does not require a `version` bump (exempt in `tools/doc_version.py`).
 
 ## 5. Maintenance rules
 
@@ -182,3 +183,4 @@ Rules:
 5. After a change, follow [`testing.md`](testing.md) §1.1.
 6. `.githooks/pre-commit` runs the document gates; enable it once per clone.
 7. Prose is written one paragraph per physical line and is never hard-wrapped: one paragraph equals one line, with no line breaks inside a paragraph. Tables and code fences are exempt.
+8. Bilingual mirrors under `docs/zh-Hans/` follow the English document's path, `doc_id`/`adr_id` and `version`; when English and Chinese disagree, the English source prevails, and Chinese-only edits never bump `version`.

@@ -1,7 +1,7 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -30,7 +30,7 @@ If any two levels disagree, handle it per §10. **Never "quietly unify" them.**
 
 Changing any controlled document follows [`docs/process/change-control.md`](docs/process/change-control.md).
 
-**Default development language is English**: new code, comments, documentation, ADRs, task cards, handoff records and commit messages are written in English.
+**Default development language is English**: new code, comments, documentation, ADRs, task cards, handoff records and commit messages are written in English. Going forward, new controlled documents pair the authoritative English source (`docs/`) with a Chinese mirror (`docs/zh-Hans/`, `source_of_truth: false`, same `doc_id`/`adr_id` as English, no `version` bump for Chinese-only edits; historical documents remain untouched for now).
 
 ## 2. Before every task
 
