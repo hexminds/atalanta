@@ -8,6 +8,8 @@
 | `reflow_md.py` | Reflow Markdown prose to one paragraph per line | `--write` |
 | `build.py` | Cross-platform Ninja preset build/test helper | `-c debug|release|both --test -j N` |
 | `build_os.py` | Kernel build + parallel Bochs boot smoke suite | `--build-only`, `--fast`, `--only`, `--list`, `-j N` |
+| `kex_fixtures.py` | Userland KEX v2 fixture sources and manifest injection helpers | imported by `build_os.py` |
+| `boot_tests.py` | 32 Bochs boot smoke rounds and LPT `BOOT_ROUNDS` registry | imported by `build_os.py` |
 | `verify.py` | Unified tiered verification orchestrator (T0–T4) | `--docs-only`, `--only`, `--fast`, `--determinism`, `-j N` |
 | `setup_hooks.py` | Configure/verify local git `core.hooksPath = .githooks` | `--check`, `--force`, `--repo` |
 

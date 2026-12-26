@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.62
+version: 0.63
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -13,6 +13,20 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-26 — Split `tools/build_os.py` into modular build/fixture/test units and parallelize fixture compilation (TC-048)
+
+**Scope**: L1 P2 host-tooling modularization following TC-047; TC-048 (`Done`). Zero kernel/boot/image/Golden changes.
+
+- Extracted all 22 Matum KEX fixture sources and CRC-32/IEEE directory injection helpers from `tools/build_os.py` into `tools/kex_fixtures.py` (596 lines).
+- Extracted `boot_step_segments`, `run_boot29_userland_utils`, all 32 `_round_*` Bochs smoke functions and `BOOT_ROUNDS` into `tools/boot_tests.py` (1,045 lines), bound cleanly via `boot_tests.configure(...)` to avoid circular imports.
+- Streamlined `tools/build_os.py` to 1,123 lines and parallelized independent KEX fixture (19 builds) and Matum kernel-unit (5 units) compilation via `ThreadPoolExecutor` while preserving deterministic anchor/link order (`INV-08`).
+- Synced `tools/README.md`, `docs/development-status.md` (0.66 → 0.67), `docs/development-log.md` (0.62 → 0.63) and generated indexes.
+
+**Verification**:
+
+- `python tools/build_os.py --build-only --check-golden`: `3.30s` → **`2.70s`** (3/3 PASS, both Golden hashes unchanged).
+- `python tools/verify.py --determinism`: 7 doc gates + CTest 6/6 + full 32-round parallel smoke 47/47 + 2x byte-identical SHA-256 all green.
 
 ## 2026-12-26 — Toolchain capabilities reference (docs/reference)
 

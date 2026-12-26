@@ -33,21 +33,21 @@ This file answers one question: **which sections should I read for this task**. 
 
 ## 2. Document section index
 
-### `docs/index.md` — 11 KB / 177 lines
+### `docs/index.md` — 11 KB / 184 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Document map` | 18 | 7.4 |
-| `## 2. Reading order` | 122 | 0.8 |
-| `## 3. Document status` | 133 | 0.5 |
-| `## 4. Frontmatter conventions` | 144 | 0.8 |
-| `## 5. Maintenance rules` | 168 | 0.6 |
+| `## 1. Document map` | 18 | 7.8 |
+| `## 2. Reading order` | 129 | 0.8 |
+| `## 3. Document status` | 140 | 0.5 |
+| `## 4. Frontmatter conventions` | 151 | 0.8 |
+| `## 5. Maintenance rules` | 175 | 0.6 |
 
 ### `docs/development-status.md` — 11 KB / 52 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current state` | 16 | 5.3 |
+| `## Current state` | 16 | 5.5 |
 | `## Open items and limits` | 26 | 3.1 |
 | `## Next steps` | 40 | 0.6 |
 | `## Key numbers (measured by command)` | 45 | 1.0 |
