@@ -1,7 +1,7 @@
 ---
 title: Atalanta Cross-Developer Environment Reproducibility and Distribution Specification
 doc_id: ENV-REPRO
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -73,3 +73,8 @@ python tools/verify.py
 
 1. **Toolchain version pin (`toolchain.json`)**: when external contributors or frequent `matum`/`tatum` ABI changes warrant hard minimum-version checks in `tools/doctor.py`.
 2. **Cross-host CI & Dev Container (P29 / `NFR-04`)**: once sibling `matum` lands Linux/macOS `x64-freestanding` + Tatum `win64`, accept `ADR-0031`, enable the three-host byte-identity CI matrix and optionally add `.devcontainer/`.
+
+## 6. Cross-repo upstream probes and `.ai/inbox/` naming
+
+1. **Upstream fix -> downstream probe**: whenever an upstream repository (`tatum` / `matum`) fixes an ABI, encoding, or CLI defect that previously blocked `atalanta`, `tools/doctor.py` retains a fast (<1s) capability probe (such as `tatum_capabilities` and `matumc_freestanding`) to catch stale binaries immediately.
+2. **Unified `.ai/inbox/` naming**: cross-repo handoffs and receipts across `tatum` / `matum` / `atalanta` follow `YYYYMMDD-<from>-<topic>.md`, keep `.ai/inbox/.gitkeep`, and delete processed messages to preserve "empty inbox = no pending handoffs".

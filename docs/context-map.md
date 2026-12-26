@@ -264,16 +264,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. Six kinds of fake completion` | 67 | 0.4 |
 | `## 6. Report format` | 76 | 0.3 |
 
-### `docs/process/document-versioning.md` — 3 KB / 66 lines
+### `docs/process/document-versioning.md` — 3 KB / 67 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Version semantics` | 15 | 0.3 |
-| `## 2. What counts as a substantive change` | 23 | 0.6 |
-| `## 3. Exemptions` | 36 | 0.5 |
-| `## 4. The commit lock` | 45 | 0.4 |
-| `## 5. Relation to the hook` | 59 | 0.4 |
-| `## 6. Review` | 63 | 0.2 |
+| `## 1. Version semantics` | 15 | 0.6 |
+| `## 2. What counts as a substantive change` | 24 | 0.6 |
+| `## 3. Exemptions` | 37 | 0.5 |
+| `## 4. The commit lock` | 46 | 0.4 |
+| `## 5. Relation to the hook` | 60 | 0.4 |
+| `## 6. Review` | 64 | 0.2 |
 
 ### `docs/process/session-handoff.md` — 4 KB / 118 lines
 

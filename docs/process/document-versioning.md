@@ -1,7 +1,7 @@
 ---
 title: Document Versioning and the Commit Lock
 doc_id: PROC-DOCVER
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -19,6 +19,7 @@ source_of_truth: true
 - Format `x.y`, two integers, starting at `0.1`.
 - A **substantive change** increments `y` (`0.1` → `0.2`) and leaves `x` alone.
 - There is no `1.0` threshold. A frozen document is marked `Deprecated` and points at its replacement.
+- **Document lock vs product SemVer**: frontmatter `version` (`0.1 -> 0.2`) is a document commit lock only; OS/kernel release versions are tracked independently via `CMakeLists.txt` (`project(atalanta VERSION 0.1.0)`) and `CHANGELOG.md` using SemVer (`MAJOR.MINOR.PATCH`).
 
 ## 2. What counts as a substantive change
 
