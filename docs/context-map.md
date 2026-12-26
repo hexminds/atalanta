@@ -33,15 +33,15 @@ This file answers one question: **which sections should I read for this task**. 
 
 ## 2. Document section index
 
-### `docs/index.md` — 11 KB / 185 lines
+### `docs/index.md` — 12 KB / 187 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Document map` | 18 | 8.0 |
 | `## 2. Reading order` | 130 | 0.8 |
 | `## 3. Document status` | 141 | 0.5 |
-| `## 4. Frontmatter conventions` | 152 | 0.8 |
-| `## 5. Maintenance rules` | 176 | 0.6 |
+| `## 4. Frontmatter conventions` | 152 | 1.3 |
+| `## 5. Maintenance rules` | 177 | 0.8 |
 
 ### `docs/development-status.md` — 11 KB / 52 lines
 
@@ -264,16 +264,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. Six kinds of fake completion` | 67 | 0.4 |
 | `## 6. Report format` | 76 | 0.3 |
 
-### `docs/process/document-versioning.md` — 3 KB / 65 lines
+### `docs/process/document-versioning.md` — 3 KB / 66 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Version semantics` | 15 | 0.3 |
 | `## 2. What counts as a substantive change` | 23 | 0.6 |
-| `## 3. Exemptions` | 36 | 0.3 |
-| `## 4. The commit lock` | 44 | 0.4 |
-| `## 5. Relation to the hook` | 58 | 0.4 |
-| `## 6. Review` | 62 | 0.2 |
+| `## 3. Exemptions` | 36 | 0.5 |
+| `## 4. The commit lock` | 45 | 0.4 |
+| `## 5. Relation to the hook` | 59 | 0.4 |
+| `## 6. Review` | 63 | 0.2 |
 
 ### `docs/process/session-handoff.md` — 4 KB / 118 lines
 
