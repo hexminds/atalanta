@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.61
+version: 0.62
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -13,6 +13,19 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-26 — Toolchain capabilities reference (docs/reference)
+
+**Scope**: L0 documentation-only addition under direct owner instruction (`参照matum项目的toolchain-capabilities.md文档，根据本仓实际情况，也写一份`); record in [`SESSION-20261226-03`](../.ai/sessions/SESSION-20261226-03.md). No kernel/tool/test code or build inputs changed.
+
+- Added `docs/reference/toolchain-capabilities.md` (`REF-TOOLCHAIN`, v0.1, `Accepted`, `source_of_truth: false`) inventorying the retained and closed toolchain paths, the default `matumc`/`tatum`/`tatum-link` chain and the unverified cross-host byte identity area (NFR-04), mirroring matum's `docs/reference/toolchain-capabilities.md`.
+- Registered a new `reference` category in `docs/index.md` (§1.9, plus the §1.8 file-placement row) and taught `tests/check_docs.py` to treat `docs/reference/` as an index-registered controlled subdirectory alongside `process/` and `plan/`.
+- Synced `docs/development-status.md` document counts to the measured `check_docs.py` output (0.65 → 0.66) and appended this `docs/development-log.md` entry (0.61 → 0.62).
+
+**Verification**:
+
+- `python tests/check_docs.py` OK (79 docs, 78 unique ids, 525 links, 1727 id refs, 44 requirements traced, 43 ADRs, 18 indexed); full pre-commit document gates green.
+- No Golden image hashes changed.
 
 ## 2026-12-26 — Parallel Bochs smoke suite, tiered `tools/verify.py` and dev-test playbook (TC-047)
 

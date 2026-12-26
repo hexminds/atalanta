@@ -18,7 +18,7 @@ Checks:
      NFR-NN and RISK-NN.
   7. Every requirement defined in docs/requirements.md has a row in docs/traceability.md.
   8. Controlled subdirectories are registered by their manifest (adr/README.md) or by
-     docs/index.md (process/, plan/).
+     docs/index.md (process/, plan/, reference/).
 
 Exit code: 0 = all checks pass; 1 = problems found.
 """
@@ -62,6 +62,7 @@ SUBDIR_MANIFESTS: dict[str, str | None] = {
     "adr": "adr/README.md",
     "process": None,
     "plan": None,
+    "reference": None,
 }
 
 
