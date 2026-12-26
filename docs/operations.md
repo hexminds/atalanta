@@ -1,10 +1,10 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-26
 category: process
 source_of_truth: true
 ---
@@ -26,14 +26,17 @@ The former C11 scaffold and its CMake/C-compiler requirements have been removed 
 
 ## 2. Build and test
 
-The single build entry point is `tools/build_os.py`:
+The single build entry point is `tools/build_os.py` (supporting LPT parallel Bochs via `-j N`, targeted `--only R1,R2`, `--fast` and `--list`), and the unified tiered verification orchestrator is `tools/verify.py` (see [`process/dev-test-playbook.md`](process/dev-test-playbook.md)):
 
 ```sh
-python tools/build_os.py              # compile, assemble, link, pack, boot smoke test
-python tools/build_os.py --build-only # build only, skip the boot smoke test
-python tools/build_os.py --out DIR    # copy the image to DIR and print its sha256
-python tools/build_os.py --run-gui    # build + launch Bochs GUI from per-launch image copies
-python tools/build_os.py --run-gui --persist  # GUI run that keeps the FAT32 root disk across launches (ADR-0012)
+python tools/verify.py --docs-only            # T0: 7 document/index/budget gates only
+python tools/verify.py --only fb_console      # T1: build + targeted Bochs round(s) (TDD loop)
+python tools/verify.py --fast                 # T2: doc gates + core 6-round parallel smoke + Golden
+python tools/verify.py                        # T3: doc gates + CTest + full 32-round parallel smoke + Golden
+python tools/verify.py --determinism          # T4: T3 + 2x build-only byte-identity check
+python tools/build_os.py --build-only         # build only, skip the boot smoke test
+python tools/build_os.py --out DIR            # copy the image to DIR and print its sha256
+python tools/build_os.py --run-gui --persist  # GUI run (VBE 1024x768x32) keeping FAT32 root disk across launches (ADR-0012)
 ```
 
 `--persist` requires `--run-gui` (otherwise `[error] --persist requires --run-gui`, exit 2). With `--persist` the FAT32 root disk is `<out_dir>/atalanta-persist-root.img` (`out_dir` = `--out DIR` or `dist/`): created from the deterministic root template on first use, reused untouched afterwards and kept when Bochs exits; the floppy stays a per-launch copy. Delete the file to reformat it. `run.bat` passes `--run-gui --persist`.

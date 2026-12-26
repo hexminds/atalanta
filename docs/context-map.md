@@ -33,21 +33,21 @@ This file answers one question: **which sections should I read for this task**. 
 
 ## 2. Document section index
 
-### `docs/index.md` — 11 KB / 176 lines
+### `docs/index.md` — 11 KB / 177 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Document map` | 18 | 7.3 |
-| `## 2. Reading order` | 121 | 0.8 |
-| `## 3. Document status` | 132 | 0.5 |
-| `## 4. Frontmatter conventions` | 143 | 0.8 |
-| `## 5. Maintenance rules` | 167 | 0.6 |
+| `## 1. Document map` | 18 | 7.4 |
+| `## 2. Reading order` | 122 | 0.8 |
+| `## 3. Document status` | 133 | 0.5 |
+| `## 4. Frontmatter conventions` | 144 | 0.8 |
+| `## 5. Maintenance rules` | 168 | 0.6 |
 
-### `docs/development-status.md` — 10 KB / 52 lines
+### `docs/development-status.md` — 11 KB / 52 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current state` | 16 | 5.2 |
+| `## Current state` | 16 | 5.3 |
 | `## Open items and limits` | 26 | 3.1 |
 | `## Next steps` | 40 | 0.6 |
 | `## Key numbers (measured by command)` | 45 | 1.0 |
@@ -130,16 +130,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Forbidden practices` | 92 | 0.2 |
 | `## 8. Reporting` | 99 | 0.2 |
 
-### `docs/operations.md` — 6 KB / 92 lines
+### `docs/operations.md` — 6 KB / 95 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 3.1 |
-| `## 3. Environment pitfalls` | 70 | 1.1 |
-| `## 4. Temporary outputs` | 78 | 0.1 |
-| `## 5. Release and rollback` | 82 | 0.3 |
-| `## 6. Backup and recovery` | 89 | 0.2 |
+| `## 2. Build and test` | 27 | 3.7 |
+| `## 3. Environment pitfalls` | 73 | 1.1 |
+| `## 4. Temporary outputs` | 81 | 0.1 |
+| `## 5. Release and rollback` | 85 | 0.3 |
+| `## 6. Backup and recovery` | 92 | 0.2 |
 
 ### `docs/security-privacy.md` — 3 KB / 53 lines
 

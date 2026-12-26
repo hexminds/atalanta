@@ -1,10 +1,10 @@
 ---
 title: Atalanta Documentation Index
 doc_id: INDEX
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-26
 category: overview
 source_of_truth: true
 ---
@@ -13,7 +13,7 @@ source_of_truth: true
 
 > This file is a **document map, not a content authority**. The single source of truth for each class of fact is in the "Single source of truth" column and in [`AGENTS.md`](../AGENTS.md) §6. When documents conflict, follow [`AGENTS.md`](../AGENTS.md) §1 and §10.
 
-Every file directly under `docs/` must be registered in §1. `docs/adr/` is registered through [`adr/README.md`](adr/README.md); `docs/process/` and `docs/plan/` are registered file by file in §1.4. A missing registration fails `tests/check_docs.py`.
+Every file directly under `docs/` must be registered in §1. `docs/adr/` is registered through [`adr/README.md`](adr/README.md); `docs/process/` and `docs/plan/` are registered file by file in §1.4, and `docs/reference/` in §1.9. A missing registration fails `tests/check_docs.py`.
 
 ## 1. Document map
 
@@ -68,6 +68,7 @@ Every file directly under `docs/` must be registered in §1. `docs/adr/` is regi
 | [`process/session-handoff.md`](process/session-handoff.md) | Handoff protocol and retention | Accepted | **Yes (handoff)** |
 | [`process/change-control.md`](process/change-control.md) | Change levels, ADR triggers, sync order | Accepted | **Yes (tiering)** |
 | [`process/branching-strategy.md`](process/branching-strategy.md) | Branches, commits, push and rollback | Accepted | **Yes (branching)** |
+| [`process/dev-test-playbook.md`](process/dev-test-playbook.md) | End-to-end design, review, TDD and tiered verification playbook | Accepted | No (playbook) |
 
 ### 1.5 Decisions
 
@@ -116,7 +117,14 @@ Generated artifacts are `docs/context-map.md`, `docs/test-cases.md`, `.ai/sessio
 | Repeatable regression cases | `tests/`, register CTest and update `test-cases.cmake` |
 | Generators and manual tools | `tools/` |
 | Documentation site configuration | `docs/.vitepress/` (derived view, ADR-0005) |
+| Reference capability inventories | `docs/reference/` §1.9 |
 | Per-session collaboration facts | `.ai/` |
+
+### 1.9 Reference
+
+| Document | Content | Status | Single source of truth |
+| --- | --- | --- | --- |
+| [`reference/toolchain-capabilities.md`](reference/toolchain-capabilities.md) | Build toolchain capability inventory: retained and closed paths, default chain, unverified areas | Accepted | No (summary) |
 
 ## 2. Reading order
 

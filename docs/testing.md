@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.43
+version: 0.44
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -11,7 +11,7 @@ source_of_truth: true
 
 # Testing Strategy
 
-> This file is the **single source of truth for test strategy and the verification matrix**. The process that surrounds it is in [`process/tdd-policy.md`](process/tdd-policy.md) and [`process/definition-of-done.md`](process/definition-of-done.md).
+> This file is the **single source of truth for test strategy and the verification matrix**. The process that surrounds it is in [`process/tdd-policy.md`](process/tdd-policy.md), [`process/definition-of-done.md`](process/definition-of-done.md) and [`process/dev-test-playbook.md`](process/dev-test-playbook.md) (tiered verification via `tools/verify.py` and parallel Bochs scheduling in `tools/build_os.py`).
 
 ## 1. Strategy
 

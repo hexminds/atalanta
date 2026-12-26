@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.60
+version: 0.61
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -13,6 +13,19 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-26 — Parallel Bochs smoke suite, tiered `tools/verify.py` and dev-test playbook (TC-047)
+
+**Scope**: L1 build/test workflow optimization modeled on sibling Matum (`d93594e`, `90a5852`, `d083d5c`); TC-047 (`Done`). Zero kernel/boot/image/Golden changes.
+
+- Upgraded `tools/build_os.py`: thread-safe `check()`, newest-`mtime` candidate selection in `find_exe()`, per-round isolated `round_<tag>_<port>/` subdirectories cleaned up immediately in `finally:`, on-demand `vga: extension=vbe` (`fb_console` and `--run-gui` only; other 31 nogui rounds exercise the ADR-0040 VGA 80x25 fallback), structured 32-round `BOOT_ROUNDS` registry with LPT `ThreadPoolExecutor` scheduling (`-j/--jobs N`), `--list`, `--only R1,R2`, `--fast` and per-round/total timings.
+- Added `tools/verify.py` (Python 3 stdlib, cross-platform) providing unified tiered verification: `--docs-only` (T0), `--only` (T1), `--fast` (T2), full close-out (T3) and `--determinism` (T4).
+- Added `docs/process/dev-test-playbook.md` (`DEV-TEST-PLAYBOOK`), registered it in `docs/index.md` (0.7 → 0.8), and synced `docs/operations.md` (0.9 → 0.10), `docs/testing.md` (0.43 → 0.44), `tools/README.md`, `docs/development-status.md` (0.64 → 0.65) and `docs/development-log.md` (0.60 → 0.61).
+
+**Verification**:
+
+- Serial baseline (before TC-047): `build_os.py --check-golden` = `221.95s` (47/47 PASS); full flow with `build.py -c both --test` = `227.68s`.
+- Optimized (after TC-047): `build_os.py --check-golden` (`jobs=6`) = `37.37s` (**47 passed, 0 failed**, **5.94x speedup**); `build_os.py --only fb_console --check-golden` = `10.81s` (4/4 PASS); `verify.py --docs-only`, `verify.py --fast`, `verify.py --determinism` and `build.py -c both --test` all green; both Golden image hashes unchanged.
 
 ## 2026-12-25 — P26 capability rights, default-deny handles and KEX capability manifests (TC-044 / ADR-0041)
 
