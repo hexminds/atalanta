@@ -24,9 +24,9 @@ Write the failing test first, then the implementation, then the full suite. Docu
 ## Gates
 
 ```sh
-python tests/check_docs.py --selftest
-python tests/gen_test_docs.py --check
-python tests/doc_version.py --check
+python tools/check_docs.py --selftest
+python tools/gen_test_docs.py --check
+python tools/doc_version.py --check
 python tools/gen_ai_index.py --check
 python tools/check_context_budget.py
 python tools/gen_context_map.py --check

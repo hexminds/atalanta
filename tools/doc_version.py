@@ -2,10 +2,10 @@
 """Document version commit lock: a body change without a version bump is rejected.
 
 Usage:
-    python tests/doc_version.py --check
-    python tests/doc_version.py --bump docs/high-level-design.md
-    python tests/doc_version.py --selftest
-    python tests/doc_version.py --root <repository root>
+    python tools/doc_version.py --check
+    python tools/doc_version.py --bump docs/high-level-design.md
+    python tools/doc_version.py --selftest
+    python tools/doc_version.py --root <repository root>
 
 Rules (docs/process/document-versioning.md):
   - Compare against HEAD; files absent from HEAD (new documents) need no bump.
@@ -218,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"doc_version: {len(errors)} document(s) changed without a version bump")
         for error in errors:
             print(f"  - {error}")
-        print("  fix: python tests/doc_version.py --bump <file>")
+        print("  fix: python tools/doc_version.py --bump <file>")
     else:
         print(f"doc_version: OK ({stats['checked']} changed document(s), all bumped)")
     rc = 0 if ok else 1

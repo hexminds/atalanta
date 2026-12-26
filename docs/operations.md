@@ -1,7 +1,7 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.12
+version: 0.13
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -39,7 +39,7 @@ python tools/build_os.py --out DIR            # copy the image to DIR and print 
 python tools/build_os.py --run-gui --persist  # GUI run (VBE 1024x768x32) keeping FAT32 root disk across launches (ADR-0012)
 ```
 
-`--persist` requires `--run-gui` (otherwise `[error] --persist requires --run-gui`, exit 2). With `--persist` the FAT32 root disk is `<out_dir>/atalanta-persist-root.img` (`out_dir` = `--out DIR` or `dist/`): created from the deterministic root template on first use, reused untouched afterwards and kept when Bochs exits; the floppy stays a per-launch copy. Delete the file to reformat it. `run.bat` passes `--run-gui --persist`.
+`--persist` requires `--run-gui` (otherwise `[error] --persist requires --run-gui`, exit 2). With `--persist` the FAT32 root disk is `<out_dir>/atalanta-persist-root.img` (`out_dir` = `--out DIR` or `dist/`): created from the deterministic root template on first use, reused untouched afterwards and kept when Bochs exits; the floppy stays a per-launch copy. Delete the file to reformat it. Use `python tools/build_os.py --run-gui --persist` for interactive persistent sessions (root `.bat`/`.ps1`/`.sh` wrappers are not used).
 
 The boot smoke test SKIPs when Bochs is not installed.
 
@@ -76,7 +76,7 @@ Outputs:
 2. **An injected `PYTHONPATH`** pointing at a sandbox shim can make Python gates fail on temporary file cleanup. Clear `PYTHONPATH` before running the gates.
 3. **Missing `-C <Config>`** makes every multi-config CTest entry report `Not Run`; this is a usage error, not a regression.
 4. **A stale image under `--out DIR`** may be from an older source; rebuild with `--out` to refresh it when behavior looks impossible.
-5. **A persistent root disk that outlives fixture or format changes.** `--run-gui --persist` (and `run.bat`) reuses `<out_dir>/atalanta-persist-root.img` across launches, so files seeded by an older `tools/fat32_format.py` are absent from it; a truncated or wrong-size file is rejected with `[error] ... delete it to reformat` and exit 2. Delete the file to reformat; a second concurrent Bochs using the same disk fails with `image locked` (BUG-001). Plain `--run-gui` without `--persist` remains ephemeral.
+5. **A persistent root disk that outlives fixture or format changes.** `--run-gui --persist` reuses `<out_dir>/atalanta-persist-root.img` across launches, so files seeded by an older `tools/fat32_format.py` are absent from it; a truncated or wrong-size file is rejected with `[error] ... delete it to reformat` and exit 2. Delete the file to reformat; a second concurrent Bochs using the same disk fails with `image locked` (BUG-001). Plain `--run-gui` without `--persist` remains ephemeral.
 
 ## 4. Temporary outputs
 

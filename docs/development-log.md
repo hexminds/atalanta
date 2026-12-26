@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.64
+version: 0.65
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -852,3 +852,13 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - `tools/golden-images.sha256`: regenerate from two consecutive byte-identical `--build-only` builds; floppy `133c8ba55e7cb95cc6ca715ce7221c8e0e54ba83e8acba5407b3290217039c9e`, root `566ca8594e9400114f6c06d7a6bc73fcf14503cd1ddc24155dddff85274e02f5`; `kernel.exe` `397312` bytes; `trust_anchors.obj` 17 anchors.
 - Verification: red phase `tmp/tc046_red.log`/`tc046_red_detail.log` with HEAD `kernel.mtm` fails Boot 29 (`direct_ok=False`, `totals_ok=False`, `start: invalid image` for direct `/bin/wc.kex`); green phase `tmp/tc046_green.log` passes `userland_utils` (`passed=1, failed=0`); full `--check-golden` is `47 passed, 0 failed`; two `--build-only --check-golden` runs are `3 passed, 0 failed` each with identical hashes. `python tmp/run_tc046_boot29.py green` and the full suite were run after the final code state.
 - Documents/close-out: add FR-39 and traceability row, `high-level-design.md` §38 plus §35 fd 0 update, `kex-executable-format.md` §4.1 piped note, `testing.md` Boot 29 and 46/47/3 counts, `plan/roadmap.md` P28 complete/P29 external trigger, `development-status.md` and this log, ADR-0043 §6 and ADR-0039 §6 cross-reference, TC-046 acceptance/Actual Changes, bug records, handoff pitfalls, `SESSION-20261226-02`, and regenerate `.ai` indexes/`docs/context-map.md`. No implementation deviation from ADR-0043 §2; the only tooling change beyond P28 is the `--help`/line-buffering fix. Git commit executed after owner authorization (`提交`) and all pre-commit gates pass.
+
+## 2026-12-26 — Tri-repo engineering governance alignment (TC-050)
+
+**Scope**: fulfill cross-repo handoff ticket `.ai/inbox/MATUM-TRI-REPO-GOVERNANCE-20261226.md` (`matum/docs/plan/tri-repo-governance-baseline.md` v0.1, owner-approved 2026-12-26) while preserving Atalanta's parallel Bochs boot smoke suite, `--boot` context budget gate and `--determinism` byte-identity verification.
+
+- Gate consolidation: moved `tests/check_docs.py`, `tests/doc_version.py` and `tests/gen_test_docs.py` into `tools/` and synchronized `.githooks/pre-commit`, `.github/workflows/ci.yml`, `tests/CMakeLists.txt`, `tests/test-cases.cmake`, `tools/verify.py`, generated `docs/test-cases.md` and active documentation references.
+- Pure Python root entry: removed root `run.bat` (interactive persistent GUI launch remains `python tools/build_os.py --run-gui --persist`) and updated active documentation references.
+- AI collaboration red line: added the cross-repo read-only and `.ai/inbox/` 5-section handoff prohibition to `AGENTS.md` §8 (within the 16 KB context-budget cap).
+- Cross-platform audio cues: added `tools/notify.py` (`--type done|attention|fail`, `--dry-run`, `--strict`, Python 3 stdlib only, BEL fallback) and documented it in `tools/README.md` and `docs/process/notification-protocol.md`.
+- Upstream toolchain capability probes: extended `tools/env_config.py` with deterministic `release`-before-`debug` sibling fallback order (`build/release|debug/bin` included), `probe_tatum_capabilities` (flat-bin + COFF64 long-symbol binary offset) and `probe_matumc_freestanding` (`--target=x64-freestanding`), wired into `tools/doctor.py`.

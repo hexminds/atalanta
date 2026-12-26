@@ -1,10 +1,10 @@
 ---
 title: Getting Started — compile, configure Bochs, boot
 doc_id: GETTING-STARTED
-version: 0.17
+version: 0.18
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-26
 category: overview
 source_of_truth: false
 ---
@@ -53,7 +53,7 @@ python tools/build_os.py --run-gui
 python tools/build_os.py --run-gui --persist
 ```
 
-On Windows you can also double-click `run.bat` in the repo root, which runs `--run-gui --persist`. Each launch builds the two images, writes a GUI `bochsrc` under `dist/` and launches Bochs in the foreground; COM1 output is recorded to `dist/serial.log`.
+Pass `--persist` (`python tools/build_os.py --run-gui --persist`) to keep the FAT32 root disk across launches. Each launch builds the two images, writes a GUI `bochsrc` under `dist/` and launches Bochs in the foreground; COM1 output is recorded to `dist/serial.log`.
 
 By default `--run-gui` boots from per-launch copies of both images and removes them when Bochs exits, so files written in the guest are discarded. With `--persist` the boot floppy stays a per-launch copy but the FAT32 root disk becomes the fixed `dist/atalanta-persist-root.img` (or `<DIR>/atalanta-persist-root.img` with `--out DIR`): the first persistent launch creates it from the freshly formatted root template, later launches reuse it untouched and it is kept after Bochs exits, so files created with `echo <text> > /NAME` are still there on the next launch. Delete `atalanta-persist-root.img` to return to a pristine root disk; `--persist` without `--run-gui` is an error.
 

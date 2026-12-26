@@ -47,7 +47,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current state` | 16 | 5.7 |
+| `## Current state` | 16 | 6.1 |
 | `## Open items and limits` | 26 | 3.1 |
 | `## Next steps` | 40 | 0.6 |
 | `## Key numbers (measured by command)` | 45 | 1.0 |
@@ -90,7 +90,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 10. Decided by ADR-0008` | 121 | 0.9 |
 | `## 11. Decided by ADR-0009` | 130 | 1.0 |
 | `## 12. Decided by ADR-0010` | 139 | 1.1 |
-| `## 13. Decided by ADR-0012` | 147 | 1.3 |
+| `## 13. Decided by ADR-0012` | 147 | 1.2 |
 | `## 14. Decided by ADR-0011` | 155 | 1.6 |
 | `## 15. Decided by ADR-0013` | 165 | 1.6 |
 | `## 16. Decided by ADR-0014` | 174 | 1.6 |
@@ -135,7 +135,7 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 4.4 |
+| `## 2. Build and test` | 27 | 4.5 |
 | `## 3. Environment pitfalls` | 73 | 1.1 |
 | `## 4. Temporary outputs` | 81 | 0.1 |
 | `## 5. Release and rollback` | 85 | 0.3 |

@@ -1,10 +1,10 @@
 ---
 title: Definition of Done (DoD)
 doc_id: PROC-DOD
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-26
 source_of_truth: true
 ---
 
@@ -34,9 +34,9 @@ source_of_truth: true
 ## 3. Batch checklist (before committing)
 
 ```sh
-python tests/check_docs.py --selftest
-python tests/gen_test_docs.py --check
-python tests/doc_version.py --check
+python tools/check_docs.py --selftest
+python tools/gen_test_docs.py --check
+python tools/doc_version.py --check
 python tools/gen_ai_index.py --check
 python tools/check_context_budget.py
 python tools/check_context_budget.py --boot

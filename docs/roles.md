@@ -1,10 +1,10 @@
 ---
 title: Roles and Responsibilities
 doc_id: ROLES
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-26
 category: overview
 source_of_truth: true
 ---
@@ -35,7 +35,7 @@ source_of_truth: true
 | `D` | index → roles → charter/glossary/requirements → high-level-design → process/ai-workflow |
 | `T` | roles → testing → test-cases → requirements → traceability |
 | `REV` | `AGENTS.md` §8 → index §1 → roles → traceability → ADR index → development-log |
-| `DOC` | roles → index → glossary → process/document-versioning → tests/check_docs.py |
+| `DOC` | roles → index → glossary → process/document-versioning → tools/check_docs.py |
 
 ## 3. Decision boundaries
 

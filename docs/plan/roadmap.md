@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.53
+version: 0.54
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -79,11 +79,11 @@ Exit criteria for P5: requirements, design, ADRs, tests and documentation are al
 
 ## 6. Phase P6 — Persistent interactive root disk (complete)
 
-P6.1 landed ahead of P5.2 per ADR-0012 (TC-012) so interactive `run.bat` / `--run-gui --persist` sessions keep their FAT32 files across launches; P5.2 (TC-011 / ADR-0011) is now done.
+P6.1 landed ahead of P5.2 per ADR-0012 (TC-012) so interactive `--run-gui --persist` sessions keep their FAT32 files across launches; P5.2 (TC-011 / ADR-0011) is now done.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
-| P6.1 | Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012) — Done: `--run-gui --persist` creates/reuses/keeps `<out_dir>/atalanta-persist-root.img`, `run.bat` enables it, `persist_disk` build check | L2 | `python tools/build_os.py --check-golden` reports `[PASS] persist_disk` with 18 passed / 0 failed; a non-persistent launch still removes both per-launch copies; golden image hashes are unchanged (`persist_disk` also passes under `--build-only --check-golden`, 3 passed / 0 failed) |
+| P6.1 | Persistent FAT32 root disk for interactive runs (TC-012 / ADR-0012) — Done: `--run-gui --persist` creates/reuses/keeps `<out_dir>/atalanta-persist-root.img`, `persist_disk` build check | L2 | `python tools/build_os.py --check-golden` reports `[PASS] persist_disk` with 18 passed / 0 failed; a non-persistent launch still removes both per-launch copies; golden image hashes are unchanged (`persist_disk` also passes under `--build-only --check-golden`, 3 passed / 0 failed) |
 
 Exit criteria for P6: FR-13, the design documents, ADR-0012, the `persist_disk` check and the documentation are updated in the same batch; golden hashes are unchanged. All are met.
 

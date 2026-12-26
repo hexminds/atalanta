@@ -1,7 +1,7 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -170,6 +170,7 @@ Use only the names defined in [`docs/glossary.md`](docs/glossary.md). Typical mi
 - Leaving open items in the conversation instead of writing them into the status/log.
 - Marking an ADR `Accepted` on your own; deleting a controlled document.
 - Skipping the session handoff record, or writing one without a card number.
+- Modifying any repository outside `atalanta`: sibling repos (`tatum`, `matum`, etc.) are strictly read-only. The sole write exception is creating a new 5-section handoff ticket (`Facts → Evidence → Requests → Acceptance → Receipt`) under the target repo's `.ai/inbox/` (create-only; never edit or delete existing files there). Recipients delete the incoming ticket once completed.
 
 ## 9. Commit conventions
 

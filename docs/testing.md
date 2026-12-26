@@ -1,7 +1,7 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.44
+version: 0.45
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -37,9 +37,9 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 
 | Gate | Command | CTest name |
 | --- | --- | --- |
-| Document framework | `python tests/check_docs.py --selftest` | `check_docs` |
-| Test-case documentation sync | `python tests/gen_test_docs.py --check` | `test_docs_sync` |
-| Document version lock | `python tests/doc_version.py --check` | `doc_version_check` |
+| Document framework | `python tools/check_docs.py --selftest` | `check_docs` |
+| Test-case documentation sync | `python tools/gen_test_docs.py --check` | `test_docs_sync` |
+| Document version lock | `python tools/doc_version.py --check` | `doc_version_check` |
 | `.ai` index sync | `python tools/gen_ai_index.py --check` | `ai_index_check` |
 | Context budgets | `python tools/check_context_budget.py` | `context_budget` |
 | Context map sync | `python tools/gen_context_map.py --check` | `context_map_check` |

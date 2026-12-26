@@ -10,7 +10,7 @@ Deterministic tool resolution precedence across machines and shells:
     3. Repository-local `.atalanta.local.json` (gitignored; see `.atalanta.local.example.json`)
     4. System PATH
     5. Repository `.tools/bin` (for prebuilt toolchain bundles)
-    6. Sibling repositories (`../matum`, `../tatum`, newest mtime first) / OS install paths
+    6. Sibling repositories (`../matum`, `../tatum`, deterministic `release` before `debug`) / OS install paths
 """
 
 from __future__ import annotations
@@ -19,7 +19,10 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
+import subprocess
 import sys
+import tempfile
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -126,10 +129,9 @@ def resolve_tool(
         if cand.is_file():
             return str(cand.resolve()), ".tools/bin"
 
-    existing = [c for c in fallback_candidates if c.is_file()]
-    if existing:
-        existing.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-        return str(existing[0].resolve()), "fallback"
+    for cand in fallback_candidates:
+        if cand.is_file():
+            return str(cand.resolve()), "fallback"
 
     return None, "missing"
 
@@ -141,12 +143,16 @@ def resolve_matumc(
 ) -> tuple[str | None, str]:
     parent = repo_root.parent
     cands = [
+        parent / "matum" / "build" / "release" / "bin" / "matumc.exe",
+        parent / "matum" / "build" / "release" / "bin" / "matumc",
         parent / "matum" / "build" / "release" / "matumc.exe",
         parent / "matum" / "build" / "release" / "matumc",
-        parent / "matum" / "build" / "matumc.exe",
-        parent / "matum" / "build" / "matumc",
+        parent / "matum" / "build" / "debug" / "bin" / "matumc.exe",
+        parent / "matum" / "build" / "debug" / "bin" / "matumc",
         parent / "matum" / "build" / "debug" / "matumc.exe",
         parent / "matum" / "build" / "debug" / "matumc",
+        parent / "matum" / "build" / "matumc.exe",
+        parent / "matum" / "build" / "matumc",
         parent / "matum" / "build-release" / "matumc.exe",
         parent / "matum" / "build-release" / "matumc",
     ]
@@ -166,11 +172,11 @@ def _tatum_candidates(exe_names: tuple[str, ...], repo_root: Path) -> list[Path]
     parent = repo_root.parent
     rels = (
         "tatum/build/release/bin",
+        "tatum/build/debug/bin",
         "tatum/build/bin",
         "tatum/build-release/bin",
         "tatum/build-release/bin/Release",
         "tatum/build/bin/Release",
-        "tatum/build/debug/bin",
     )
     out: list[Path] = []
     for rel in rels:
@@ -248,3 +254,118 @@ def default_jobs(local_cfg: dict | None = None) -> int:
     if isinstance(raw, int) and raw >= 1:
         return raw
     return min(6, os.cpu_count() or 4)
+
+
+def _hidden_subprocess_kwargs() -> dict:
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = subprocess.SW_HIDE
+    return {
+        "startupinfo": si,
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+    }
+
+
+def probe_tatum_capabilities(
+    tatum_exe: str,
+    env: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    """Verify upstream tatum supports flat-bin and COFF64 long-symbol binary offsets."""
+    long_sym = "atalanta_doctor_long_symbol_probe"
+    asm_win64 = f".code\nPUBLIC {long_sym}\n{long_sym}:\n  ret\nEND\n"
+    asm_bin = "bits 16\nnop\n"
+    kwargs = _hidden_subprocess_kwargs()
+    try:
+        with tempfile.TemporaryDirectory(prefix="atalanta_tatum_probe_") as td:
+            td_path = Path(td)
+            bin_src = td_path / "boot_probe.ttm"
+            bin_out = td_path / "boot_probe.bin"
+            bin_src.write_text(asm_bin, encoding="ascii")
+            p_bin = subprocess.run(
+                [tatum_exe, "-f", "bin", "-o", str(bin_out), str(bin_src)],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=15,
+                **kwargs,
+            )
+            if p_bin.returncode != 0 or not bin_out.is_file() or bin_out.read_bytes() != b"\x90":
+                return False, f"flat-bin probe failed (exit={p_bin.returncode})"
+
+            asm_p = td_path / "coff_probe.asm"
+            obj_p = td_path / "coff_probe.obj"
+            asm_p.write_text(asm_win64, encoding="ascii")
+            p_obj = subprocess.run(
+                [tatum_exe, "--syntax=masm", "-f", "win64", "-o", str(obj_p), str(asm_p)],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=15,
+                **kwargs,
+            )
+            if p_obj.returncode != 0 or not obj_p.is_file():
+                return False, f"win64 assemble failed (exit={p_obj.returncode})"
+            b = obj_p.read_bytes()
+            if len(b) < 20:
+                return False, "invalid COFF64 header"
+            symoff, nsym = struct.unpack_from("<II", b, 8)
+            stroff = symoff + nsym * 18
+            for i in range(nsym):
+                e = symoff + i * 18
+                if e + 18 > len(b):
+                    break
+                raw = b[e : e + 8]
+                if raw[:4] == b"\0\0\0\0":
+                    (off,) = struct.unpack_from("<I", raw, 4)
+                    if b[stroff + off : stroff + off + len(long_sym)] == long_sym.encode("ascii"):
+                        return True, "flat-bin + COFF64 long-symbol binary offset OK"
+            return False, "legacy ASCII '/offset' encoding (rebuild ../tatum >= 6522c142)"
+    except Exception as exc:
+        return False, f"probe error: {exc}"
+
+
+def probe_matumc_freestanding(
+    matumc_exe: str,
+    tatum_exe: str | None = None,
+    env: dict[str, str] | None = None,
+) -> tuple[bool, str]:
+    """Verify upstream matumc compiles minimal --target=x64-freestanding code."""
+    src = "function probe_entry(): i64 {\n    return 0;\n}\n"
+    probe_env = dict(env if env is not None else os.environ)
+    if tatum_exe:
+        probe_env["MATUM_TATUM"] = tatum_exe
+    kwargs = _hidden_subprocess_kwargs()
+    try:
+        with tempfile.TemporaryDirectory(prefix="atalanta_matumc_probe_") as td:
+            td_path = Path(td)
+            src_p = td_path / "probe.mtm"
+            asm_p = td_path / "probe.asm"
+            obj_p = td_path / "probe.obj"
+            src_p.write_text(src, encoding="ascii")
+            proc = subprocess.run(
+                [
+                    matumc_exe,
+                    "--target=x64-freestanding",
+                    "--entry",
+                    "probe_entry",
+                    "-c",
+                    str(asm_p),
+                    "-o",
+                    str(obj_p),
+                    str(src_p),
+                ],
+                capture_output=True,
+                text=True,
+                env=probe_env,
+                timeout=15,
+                **kwargs,
+            )
+            if proc.returncode != 0 or not obj_p.is_file() or obj_p.stat().st_size < 20:
+                err_line = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip().splitlines()
+                hint = err_line[0].strip() if err_line else f"exit={proc.returncode}"
+                return False, f"x64-freestanding probe failed ({hint})"
+            return True, f"x64-freestanding codegen OK ({obj_p.stat().st_size} bytes COFF64)"
+    except Exception as exc:
+        return False, f"probe error: {exc}"

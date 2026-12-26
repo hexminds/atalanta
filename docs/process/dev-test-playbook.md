@@ -1,7 +1,7 @@
 ---
 title: Atalanta Design, Optimization, Review, Development and Testing Playbook
 doc_id: DEV-TEST-PLAYBOOK
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -94,7 +94,7 @@ Auxiliary commands: `python tools/build_os.py --list` prints all 32 registered r
 
 ## 6. Stage 5 — Close-out, document sync and authorized commit
 
-1. **Regenerate generated artifacts**: run `python tools/gen_ai_index.py` and `python tools/gen_context_map.py` (plus `python tests/gen_test_docs.py` if CTest cases changed); never hand-edit generated files.
+1. **Regenerate generated artifacts**: run `python tools/gen_ai_index.py` and `python tools/gen_context_map.py` (plus `python tools/gen_test_docs.py` if CTest cases changed); never hand-edit generated files.
 2. **Synchronize controlled documents**: update affected requirements, traceability, design, testing, operations, `docs/development-status.md` (measured numbers only) and `docs/development-log.md` (append-only). Bump each modified controlled document's `version` once (`+0.1`) in the same commit; keep Markdown prose one paragraph per physical line (never hard-wrapped).
 3. **Close task card and write handoff**: mark the task card `Done` with red/green evidence and deviations; write `.ai/sessions/SESSION-YYYYMMDD-NN.md`; append reusable pitfalls to `.ai/handoff-practices.md` (or note "none") and record any defects in `.ai/bug-log.md`.
 4. **Run final close-out gate**: execute the matching `tools/verify.py` tier (`--docs-only`, default full, or `--determinism`) and confirm exit code `0`.

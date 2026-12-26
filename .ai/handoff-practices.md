@@ -14,11 +14,11 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 ## 2. Tests and gates
 
-- **Trigger**: adding a CTest case. **Symptom**: `test_docs_sync` fails with "registered but has no description". **Criterion**: add a `atalanta_case_descr()` entry in `tests/test-cases.cmake`, regenerate `docs/test-cases.md`, then rerun `--check`. **Source**: `tests/gen_test_docs.py`, `docs/testing.md` §2.
+- **Trigger**: adding a CTest case. **Symptom**: `test_docs_sync` fails with "registered but has no description". **Criterion**: add a `atalanta_case_descr()` entry in `tests/test-cases.cmake`, regenerate `docs/test-cases.md`, then rerun `--check`. **Source**: `tools/gen_test_docs.py`, `docs/testing.md` §2.
 
 - **Trigger**: hand-deriving an expected console or buffer boundary. **Symptom**: a test fails because the expected count ignores wrapping or the NUL byte. **Criterion**: count the literal characters, then add one for the NUL; test the failing capacity and the exact-fit capacity separately. **Source**: `docs/high-level-design.md` §4.
 
-- **Trigger**: editing a controlled document. **Symptom**: `doc_version_check` fails with "body changed but version unchanged". **Criterion**: run `python tests/doc_version.py --bump <file>`; new files need no bump. **Source**: `docs/process/document-versioning.md` §4.
+- **Trigger**: editing a controlled document. **Symptom**: `doc_version_check` fails with "body changed but version unchanged". **Criterion**: run `python tools/doc_version.py --bump <file>`; new files need no bump. **Source**: `docs/process/document-versioning.md` §4.
 
 - **Trigger**: adding or renaming `.ai` records. **Symptom**: `ai_index_check` fails. **Criterion**: run `python tools/gen_ai_index.py`; never hand-edit the indexes. **Source**: `.ai/README.md`.
 
@@ -28,7 +28,7 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: running two Bochs boot rounds against one disk image path. **Symptom**: Bochs `>>PANIC<< image locked: <img>`. **Criterion**: Bochs opens disk images exclusively; give each round its own copy. **Source**: `.ai/bug-log.md` BUG-001, `tools/build_os.py`.
 
-- **Trigger**: expecting a file written in an interactive `--run-gui` Bochs session to survive a relaunch. **Symptom**: `/NAME` disappears after closing the window and starting the launcher again. **Criterion**: default interactive runs boot from per-launch root copies removed on exit; pass `--persist` (run.bat does) so `<out_dir>/atalanta-persist-root.img` is created once and reused, and delete that file to reformat; a leftover Bochs process holding it fails with `image locked` (BUG-001). **Source**: ADR-0012, `tools/build_os.py` `prepare_gui_disks`.
+- **Trigger**: expecting a file written in an interactive `--run-gui` Bochs session to survive a relaunch. **Symptom**: `/NAME` disappears after closing the window and starting the launcher again. **Criterion**: default interactive runs boot from per-launch root copies removed on exit; pass `--persist` (`python tools/build_os.py --run-gui --persist`) so `<out_dir>/atalanta-persist-root.img` is created once and reused, and delete that file to reformat; a leftover Bochs process holding it fails with `image locked` (BUG-001). **Source**: ADR-0012, `tools/build_os.py` `prepare_gui_disks`.
 
 ## 3. Kernel and boot
 
@@ -50,7 +50,7 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: writing prose on Windows. **Symptom**: `git diff` reports CRLF on files that must be LF. **Criterion**: write with `newline="\n"` or read/write bytes; `.gitattributes` enforces LF. **Source**: `.gitattributes`.
 
-- **Trigger**: writing an example id in a template or document code fence. **Symptom**: `check_docs` reports a reference to an undefined `SESSION-` / `ADR-` / `BUG-` id. **Criterion**: use a placeholder that cannot match the reference regex (for example `SESSION-<YYYYMMDD>-<NN>`), or create the referenced record. **Source**: `docs/process/session-handoff.md` §4, `tests/check_docs.py`.
+- **Trigger**: writing an example id in a template or document code fence. **Symptom**: `check_docs` reports a reference to an undefined `SESSION-` / `ADR-` / `BUG-` id. **Criterion**: use a placeholder that cannot match the reference regex (for example `SESSION-<YYYYMMDD>-<NN>`), or create the referenced record. **Source**: `docs/process/session-handoff.md` §4, `tools/check_docs.py`.
 
 - **Trigger**: ending a session. **Symptom**: the next session cannot tell what is done or why. **Criterion**: write the handoff, update the status and log, and sync this file. **Source**: `docs/process/session-handoff.md`.
 
@@ -86,7 +86,7 @@ Format per entry: trigger → symptom → criterion / investigation order → so
 
 - **Trigger**: writing a Matum KEX user program that needs a syscall other than `sys_putstr`/`sys_exit`. **Symptom**: `matumc --format=kex` implies `--user-program`, which rejects `extern function` ("external symbols are not supported in static user programs"), inline assembly and heap intrinsics, and special-cases only the two built-in wrappers in its C backend. **Criterion**: compile the user program with `--target=x64-freestanding --object-format=win64` (object mode permits `extern function` and `export`), assemble an Atalanta-owned runtime object with `tatum -f win64` (declare `extern main` in the `.ttm`; `_start` plus `sys_*` wrappers set `RAX` and execute `syscall`, preserving Win64 callee-saved `RDI`/`RSI`), then link both with `tatum-link --target=kex --image-base=0x8000000000 -e _start`. **Source**: Matum `src/backend/x64_ir.c` `g_user_program` special cases; ADR-0039 drafting probe (4,360-byte KEX v2, flags `0x32`).
 
-- **Trigger**: an ADR obligation names a requirement or card id that will only be created at implementation. **Symptom**: `python tests/check_docs.py --selftest` fails with `reference to undefined FR-35`. **Criterion**: refer to "the new P25 functional requirement (numbered at implementation)" until `docs/requirements.md` adds the id; do not name future FR/TC ids in draft ADRs. **Source**: ADR-0039 drafting gate run.
+- **Trigger**: an ADR obligation names a requirement or card id that will only be created at implementation. **Symptom**: `python tools/check_docs.py --selftest` fails with `reference to undefined FR-35`. **Criterion**: refer to "the new P25 functional requirement (numbered at implementation)" until `docs/requirements.md` adds the id; do not name future FR/TC ids in draft ADRs. **Source**: ADR-0039 drafting gate run.
 
 ## 8. Matum object-mode string ABI, waiter ids and P25 smoke markers
 

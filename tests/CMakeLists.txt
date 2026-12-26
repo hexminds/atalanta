@@ -4,15 +4,15 @@ find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_Interpreter_FOUND)
     add_test(NAME check_docs
         COMMAND ${Python3_EXECUTABLE}
-                ${CMAKE_CURRENT_SOURCE_DIR}/check_docs.py --selftest)
+                ${PROJECT_SOURCE_DIR}/tools/check_docs.py --selftest)
 
     add_test(NAME test_docs_sync
         COMMAND ${Python3_EXECUTABLE}
-                ${CMAKE_CURRENT_SOURCE_DIR}/gen_test_docs.py --check)
+                ${PROJECT_SOURCE_DIR}/tools/gen_test_docs.py --check)
 
     add_test(NAME doc_version_check
         COMMAND ${Python3_EXECUTABLE}
-                ${CMAKE_CURRENT_SOURCE_DIR}/doc_version.py --check)
+                ${PROJECT_SOURCE_DIR}/tools/doc_version.py --check)
 
     add_test(NAME ai_index_check
         COMMAND ${Python3_EXECUTABLE}

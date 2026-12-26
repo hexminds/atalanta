@@ -164,24 +164,19 @@ def main(argv: list[str] | None = None) -> int:
     else:
         add("ninja", "WARN", False, "ninja not found (optional: needed for CMakePresets.json)", "Install Ninja or VS CMake tools")
 
-    # 6. matumc
-    matumc, matumc_src = ec.resolve_matumc(local_cfg=local_cfg, env=clean_env)
-    if matumc:
-        add("matumc", "OK", True, f"{matumc} (via {matumc_src})")
-    else:
-        add(
-            "matumc",
-            "FAIL",
-            True,
-            "matumc not found",
-            "Build ../matum, place in .tools/bin, set MATUMC, or set `matumc` in .atalanta.local.json",
-        )
-
-    # 7. tatum & tatum-link
+    # 6. tatum & tatum-link (+ flat-bin & COFF64 long-symbol capability probe)
     tatum, tatum_src = ec.resolve_tatum(local_cfg=local_cfg, env=clean_env)
     if tatum:
         _, tver = _run_first_line([tatum, "--version"], env=clean_env)
         add("tatum", "OK", True, f"{tatum} (via {tatum_src}; {tver or 'ok'})")
+        ok_tatum_cap, msg_tatum_cap = ec.probe_tatum_capabilities(tatum, env=clean_env)
+        add(
+            "tatum_capabilities",
+            "OK" if ok_tatum_cap else "WARN",
+            False,
+            msg_tatum_cap,
+            "" if ok_tatum_cap else "Rebuild ../tatum release binary (>= 6522c142) or point .atalanta.local.json `tatum` to updated build",
+        )
     else:
         add(
             "tatum",
@@ -201,6 +196,27 @@ def main(argv: list[str] | None = None) -> int:
             True,
             "tatum-link not found",
             "Build ../tatum, place in .tools/bin, set MATUM_TATUM_LINK, or set `tatum_link` in .atalanta.local.json",
+        )
+
+    # 7. matumc (+ x64-freestanding capability probe)
+    matumc, matumc_src = ec.resolve_matumc(local_cfg=local_cfg, env=clean_env)
+    if matumc:
+        add("matumc", "OK", True, f"{matumc} (via {matumc_src})")
+        ok_mc_cap, msg_mc_cap = ec.probe_matumc_freestanding(matumc, tatum_exe=tatum, env=clean_env)
+        add(
+            "matumc_freestanding",
+            "OK" if ok_mc_cap else "WARN",
+            False,
+            msg_mc_cap,
+            "" if ok_mc_cap else "Rebuild ../matum release binary or check `matumc` / `tatum` paths in .atalanta.local.json",
+        )
+    else:
+        add(
+            "matumc",
+            "FAIL",
+            True,
+            "matumc not found",
+            "Build ../matum, place in .tools/bin, set MATUMC, or set `matumc` in .atalanta.local.json",
         )
 
     # 8. Bochs + BIOS/VGABIOS ROMs (optional for --build-only, required for boot smoke)

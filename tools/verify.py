@@ -28,15 +28,14 @@ import time
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TOOLS_DIR = REPO_ROOT / "tools"
-TESTS_DIR = REPO_ROOT / "tests"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 import env_config as ec  # noqa: E402
 
 DOC_GATES: list[tuple[str, list[str]]] = [
-    ("check_docs", [sys.executable, str(TESTS_DIR / "check_docs.py"), "--selftest"]),
-    ("gen_test_docs", [sys.executable, str(TESTS_DIR / "gen_test_docs.py"), "--check"]),
-    ("doc_version", [sys.executable, str(TESTS_DIR / "doc_version.py"), "--check"]),
+    ("check_docs", [sys.executable, str(TOOLS_DIR / "check_docs.py"), "--selftest"]),
+    ("gen_test_docs", [sys.executable, str(TOOLS_DIR / "gen_test_docs.py"), "--check"]),
+    ("doc_version", [sys.executable, str(TOOLS_DIR / "doc_version.py"), "--check"]),
     ("gen_ai_index", [sys.executable, str(TOOLS_DIR / "gen_ai_index.py"), "--check"]),
     ("gen_context_map", [sys.executable, str(TOOLS_DIR / "gen_context_map.py"), "--check"]),
     ("context_budget", [sys.executable, str(TOOLS_DIR / "check_context_budget.py")]),

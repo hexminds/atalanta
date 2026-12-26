@@ -1,10 +1,10 @@
 ---
 title: Notification and Interaction Protocol
 doc_id: PROC-NOTIFY
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-26
 source_of_truth: true
 ---
 
@@ -57,3 +57,7 @@ Reading files, running read-only checks, running tests and gates, writing under 
 | Build environment unusable | Report the actual error and the workarounds tried; never present it as "tests passed" |
 | A larger design problem appears | Raise it as tier A; do not fix it on the side in this batch |
 | A user instruction conflicts with a specification | Show both sources and ask; never unify on your own |
+
+## 7. Optional audio cue utility (`tools/notify.py`)
+
+Cross-platform stage-boundary audio cues are available via `python tools/notify.py --type done|attention|fail` (`--dry-run` synthesizes without playback; `--strict` exits non-zero if playback fails). Playback failures degrade gracefully to terminal BEL and exit `0` by default; cues are collaboration signals, never verification criteria.

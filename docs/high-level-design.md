@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.43
+version: 0.44
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -147,7 +147,7 @@ The full decision is in [`adr/0010-fat32-overwrite.md`](adr/0010-fat32-overwrite
 ## 13. Decided by ADR-0012
 
 - Launcher: `tools/build_os.py --run-gui --persist` keeps the FAT32 root disk at `<out_dir>/atalanta-persist-root.img` (`out_dir` = `--out DIR` or `dist/`); the first persistent launch creates it from the deterministic root template, later launches reuse it untouched after a size check against the template (mismatch prints `[error] ... delete it to reformat` and exits 2), and Bochs exit never deletes it. Without `--persist` the existing per-launch copy behavior is unchanged; `--persist` without `--run-gui` exits 2.
-- Helpers: `prepare_gui_disks` / `cleanup_gui_disks` in `tools/build_os.py` own the disk lifecycle; the boot floppy stays a per-launch copy because it carries the freshly built kernel; `run.bat` passes `--run-gui --persist` so the one-click launcher keeps files across runs; deleting `atalanta-persist-root.img` is the reformat action; concurrent instances rely on Bochs's exclusive lock (BUG-001).
+- Helpers: `prepare_gui_disks` / `cleanup_gui_disks` in `tools/build_os.py` own the disk lifecycle; the boot floppy stays a per-launch copy because it carries the freshly built kernel; `--run-gui --persist` keeps files across runs; deleting `atalanta-persist-root.img` is the reformat action; concurrent instances rely on Bochs's exclusive lock (BUG-001).
 - Verification: the non-Bochs `persist_disk` check runs in the default build flow (16 checks default, 17 with `--check-golden`, 3 with `--build-only --check-golden`); golden image hashes are unchanged because runtime state never touches build outputs.
 
 The full decision is in [`adr/0012-persistent-root-disk.md`](adr/0012-persistent-root-disk.md).

@@ -2,9 +2,9 @@
 """Validate the documentation framework (frontmatter, IDs, ADRs, links, index coverage).
 
 Usage:
-    python tests/check_docs.py
-    python tests/check_docs.py --selftest
-    python tests/check_docs.py --root <repository root>
+    python tools/check_docs.py
+    python tools/check_docs.py --selftest
+    python tools/check_docs.py --root <repository root>
 
 Checks:
   1. AGENTS.md and docs/**/*.md (except docs/superpowers/ and docs/zh-Hans/) carry the
