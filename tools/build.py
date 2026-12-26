@@ -23,16 +23,18 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+TOOLS_DIR = Path(__file__).resolve().parent
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+import env_config as ec  # noqa: E402
+
 VSWHERE = Path(
     r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
 )
-PROXY_VARS = ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "PYTHONPATH")
 
 
 def _clean_env(jobs: int) -> dict[str, str]:
-    env = os.environ.copy()
-    for key in PROXY_VARS:
-        env.pop(key, None)
+    env = ec.sanitized_env()
     env["CMAKE_BUILD_PARALLEL_LEVEL"] = str(jobs)
     return env
 

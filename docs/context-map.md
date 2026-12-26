@@ -33,15 +33,15 @@ This file answers one question: **which sections should I read for this task**. 
 
 ## 2. Document section index
 
-### `docs/index.md` — 11 KB / 184 lines
+### `docs/index.md` — 11 KB / 185 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Document map` | 18 | 7.8 |
-| `## 2. Reading order` | 129 | 0.8 |
-| `## 3. Document status` | 140 | 0.5 |
-| `## 4. Frontmatter conventions` | 151 | 0.8 |
-| `## 5. Maintenance rules` | 175 | 0.6 |
+| `## 1. Document map` | 18 | 8.0 |
+| `## 2. Reading order` | 130 | 0.8 |
+| `## 3. Document status` | 141 | 0.5 |
+| `## 4. Frontmatter conventions` | 152 | 0.8 |
+| `## 5. Maintenance rules` | 176 | 0.6 |
 
 ### `docs/development-status.md` — 11 KB / 52 lines
 
@@ -135,7 +135,7 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 4.2 |
+| `## 2. Build and test` | 27 | 4.4 |
 | `## 3. Environment pitfalls` | 73 | 1.1 |
 | `## 4. Temporary outputs` | 81 | 0.1 |
 | `## 5. Release and rollback` | 85 | 0.3 |

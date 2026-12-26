@@ -1,7 +1,7 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.11
+version: 0.12
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -43,7 +43,7 @@ python tools/build_os.py --run-gui --persist  # GUI run (VBE 1024x768x32) keepin
 
 The boot smoke test SKIPs when Bochs is not installed.
 
-The build driver delegates environment sanitization (removing `http_proxy`/`https_proxy`/`PYTHONPATH`/`PYTHONHOME` and case variants) and tool discovery to `tools/env_config.py` with a deterministic 6-level precedence: (1) CLI override, (2) environment variables (`MATUMC`/`MATUM_COMPILER`, `MATUM_TATUM`, `MATUM_TATUM_LINK`, `MATUM_BOCHS`), (3) gitignored `.atalanta.local.json` (copy `.atalanta.local.example.json` to override paths per machine without touching system `PATH`), (4) `PATH`, (5) repo-local `.tools/bin` (for prebuilt toolchain bundles), and (6) sibling repositories `../matum` and `../tatum` (newest `mtime` first) / standard OS Bochs install paths. On any newly cloned machine, run `python tools/doctor.py` (`--json` / `--strict`) first to verify Python, Git hooks, CMake/Ninja, `matumc`, `tatum`, `tatum-link`, Bochs ROMs and duplicate-case env hazards.
+The build driver delegates environment sanitization (removing `http_proxy`/`https_proxy`/`PYTHONPATH`/`PYTHONHOME` and case variants) and tool discovery to `tools/env_config.py` with a deterministic 6-level precedence: (1) CLI override, (2) environment variables (`MATUMC`/`MATUM_COMPILER`, `MATUM_TATUM`, `MATUM_TATUM_LINK`, `MATUM_BOCHS`), (3) gitignored `.atalanta.local.json` (copy `.atalanta.local.example.json` to override paths per machine without touching system `PATH`), (4) `PATH`, (5) repo-local `.tools/bin` (for prebuilt toolchain bundles), and (6) sibling repositories `../matum` and `../tatum` (newest `mtime` first) / standard OS Bochs install paths. On any newly cloned machine, run `python tools/doctor.py` (`--json` / `--strict`) first to verify Python, Git hooks, CMake/Ninja, `matumc`, `tatum`, `tatum-link`, Bochs ROMs and duplicate-case env hazards (see [`process/environment-reproducibility.md`](process/environment-reproducibility.md) for the full five-layer defense model).
 
 The documentation gates remain registered as CTest cases driven by Ninja single-config presets (`CMakePresets.json`: `debug` → `build/debug`, `release` → `build/release`) via the cross-platform Python 3 entry point `tools/build.py` (which cleans proxy/`PYTHONPATH` variables and auto-locates Visual Studio-bundled CMake/Ninja on Windows):
 

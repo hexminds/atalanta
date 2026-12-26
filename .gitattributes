@@ -1,6 +1,13 @@
 # Store and check out text files as LF; do not rely on a personal core.autocrlf.
 * text=auto eol=lf
 
-# Windows batch files, should any be added later.
+# Windows batch files.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Binary images, objects and executables (never apply line-ending conversion).
+*.img binary
+*.bin binary
+*.obj binary
+*.kex binary
+*.exe binary

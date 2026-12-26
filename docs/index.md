@@ -1,7 +1,7 @@
 ---
 title: Atalanta Documentation Index
 doc_id: INDEX
-version: 0.8
+version: 0.9
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -69,6 +69,7 @@ Every file directly under `docs/` must be registered in §1. `docs/adr/` is regi
 | [`process/change-control.md`](process/change-control.md) | Change levels, ADR triggers, sync order | Accepted | **Yes (tiering)** |
 | [`process/branching-strategy.md`](process/branching-strategy.md) | Branches, commits, push and rollback | Accepted | **Yes (branching)** |
 | [`process/dev-test-playbook.md`](process/dev-test-playbook.md) | End-to-end design, review, TDD and tiered verification playbook | Accepted | No (playbook) |
+| [`process/environment-reproducibility.md`](process/environment-reproducibility.md) | Cross-developer environment reproducibility and distribution spec (five-layer defense) | Accepted | No (spec) |
 
 ### 1.5 Decisions
 
