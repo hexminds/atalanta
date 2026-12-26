@@ -1,7 +1,7 @@
 ---
 title: Getting Started — compile, configure Bochs, boot
 doc_id: GETTING-STARTED
-version: 0.18
+version: 0.19
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -61,6 +61,15 @@ The `--run-gui` configuration is `floppya` = the per-launch floppy copy, `ata0-m
 
 The kernel boots from the floppy, mounts the FAT32 root at `/`, prints the banner to the VGA console and the COM1 log, and drops to the `root@hermes: /home/root #` prompt. `help`, `info`, `mem`, `echo`, `ls`, `cat`, `cd`, `pwd`, `mkdir`, `rm`, `rmdir`, `wc`, `head`, `tail`, `spawn`, `ps`, `kill`, `exit` and `halt` are available at the prompt, plus PowerShell-style shell variables (`$name = "value"`, `$name = 1` or `$name = $other`, `$PWD`) and the read-only `$env:OS`/`$env:ARCH`/`$env:SHELL` entries. `spawn worker` / `spawn busy` start a built-in kernel thread (in kernel process 0) on the preemptive round-robin scheduler, `ps` lists the thread table, and `kill <id>` removes a thread. `spawn hello` creates a ring-3 process plus its primary thread (Windows NT `CreateProcess`/`CreateThread` semantics): the process owns a private 4-level page table — whose `PML4[0]` shares the supervisor-only kernel mapping and whose `PML4[1]` maps the process's user code/stack with `U/S` set — and an executable code image, while its thread owns the saved context and kernel stack and the process owns the user stack; the process loads the embedded static KEX image, prints `hello from ring 3` through the `syscall` `putstr` path and then exits, freeing its thread and tearing down the process (ADR-0034, ADR-0035, ADR-0036). Pressing the power button, running `exit` or running `halt` ends the session. Pressing Tab completes directory and file names, built-in command names when the cursor is on the first token of a line, and variable names (`$PWD`, `$env:OS`/`$env:ARCH`/`$env:SHELL`, and the `$name` user variables) when the current token begins with `$`: a single match is completed in place (directories gain a trailing `/`, commands and variables do not), multiple matches extend their common prefix, and a second Tab lists the candidates (ADR-0027, ADR-0029, ADR-0030).
 
-## 5. Troubleshooting
+## 5. First kernel or userland KEX change walkthrough
+
+To make and verify your first change quickly without waiting for all 32 Bochs rounds, follow this targeted loop:
+
+1. **Check environment**: run `python tools/doctor.py --strict` to confirm `tatum`, `matumc`, and Bochs ROMs are healthy.
+2. **Locate the subsystem**: boot assembly lives in `boot/` (`mbr.ttm`, `loader.ttm`, `isr.ttm`), kernel Matum units live in `kernel/` (`kernel.mtm`, `console.mtm`, `heap.mtm`, `ata.mtm`, `sha256.mtm`), userland KEX fixtures live in `tools/kex_fixtures.py`, and Bochs smoke rounds live in `tools/boot_tests.py`.
+3. **Write a failing test first (TDD)**: add or extend a check in `tools/boot_tests.py` (list all 32 rounds with `python tools/build_os.py --list`) and run `python tools/verify.py --only <round>` (~8–11s) to observe the expected failure.
+4. **Implement and re-run**: edit the target `.mtm` / `.ttm` file, re-run `python tools/verify.py --only <round>` until green, then run `python tools/verify.py` (or `--determinism` if image bytes changed) once at close-out.
+
+## 6. Troubleshooting
 
 See [`operations.md`](operations.md) §3 for the known pitfalls, including duplicated proxy variables that break Windows build shells, an injected `PYTHONPATH`, and a stale image under `--out DIR`. For a bad commit, roll back with a new inverse commit, never `reset --hard`.

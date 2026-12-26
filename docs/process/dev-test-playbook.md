@@ -1,7 +1,7 @@
 ---
 title: Atalanta Design, Optimization, Review, Development and Testing Playbook
 doc_id: DEV-TEST-PLAYBOOK
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -19,10 +19,13 @@ This playbook consolidates Atalanta's verified end-to-end **Design → Review �
 
 ```mermaid
 flowchart LR
-    S1["1. Design & Classify<br/>L0-L3 / ADR / 5-Part Proposal / TC"] --> S2["2. Pre-code Review<br/>ADR Accepted / TC Confirmed"]
-    S2 --> S3["3. TDD Develop & Optimize<br/>Red -> Implement -> --only / --fast"]
-    S3 --> S4["4. Single Close-out Gate<br/>tools/verify.py / --determinism"]
-    S4 --> S5["5. Deliver & Commit<br/>Doc Sync / Bump / Handoff / Commit"]
+    S1["1. Design & Classify<br/>L0-L3 / ADR / 5-Part Proposal / TC"] --> S2["2. Pre-Review<br/>ADR Accepted / TC Confirmed"]
+    S2 --> S3["3. Implement (TDD)<br/>Red -> Implement -> --only / --fast"]
+    S3 --> S4["4. Verify<br/>tools/verify.py / --determinism"]
+    S4 --> S5["5. Code Review<br/>Invariants / ABI / Diff"]
+    S5 --> S6["6. Handoff<br/>Status / Log / Sessions / INDEX"]
+    S6 --> S7["7. Commit<br/>Auth + pre-commit & commit-msg"]
+    S7 --> S8["8. Push<br/>Auth push (tatum->matum->atalanta)"]
 ```
 
 Core principles:
@@ -47,15 +50,16 @@ Core principles:
 - **L2/L3 / Red-zone gate**: owner must explicitly approve advancing the ADR to `Accepted` and the task card to `Confirmed` before any implementation code is written.
 - **Cross-repository boundary**: when a gap originates in sibling `../matum` or `../tatum`, document the external prerequisite or file a handoff note rather than silently editing sibling repositories.
 
-### 3.2 Pre-delivery review checklist
+### 3.2 Code Review & pre-delivery checklist
 
 | # | Check | Criterion |
 | --- | --- | --- |
-| 1 | Whitelist compliance | `git diff --name-only` stays strictly inside the task card whitelist; unrelated defects go to `.ai/bug-log.md` |
+| 1 | Whitelist & minimal diff | `git diff --name-only` stays strictly inside the task card whitelist with no unrelated refactors; unrelated defects go to `.ai/bug-log.md` |
 | 2 | Hard invariants (`INV-01`–`INV-08`) | No third-party kernel runtime or non-stdlib Python dependency (`INV-05`); byte-identical images (`INV-08`); no hand-edited generated artifacts (`INV-02`) |
-| 3 | Test contract intact | No deleted cases, loosened assertions or skipped checks; real TDD red failure and green pass evidence recorded |
-| 4 | COM1 / display isolation | Visual TUI chrome/colors stay on the framebuffer/VGA display; COM1 plain-text protocol remains untouched for smoke checks |
-| 5 | Document & version lock | Controlled docs edited in the batch are version-bumped once (`+0.1`); `check_docs --selftest` and `doc_version --check` report 0 errors |
+| 3 | Boot ABI & panic contract | Bootloader->kernel register/ABI handoff (`INV-07`) and machine-readable panic location/code format (`INV-06`) remain intact |
+| 4 | Test contract intact | No deleted cases, loosened assertions or skipped checks; real TDD red failure and green pass evidence recorded |
+| 5 | COM1 / display isolation | Visual TUI chrome/colors stay on the framebuffer/VGA display; COM1 plain-text protocol remains untouched for smoke checks |
+| 6 | Document, version & commit gates | Controlled docs edited in the batch are version-bumped once (`+0.1`; `docs/zh-Hans/` mirrors exempt); `verify.py --docs-only` and `.githooks/commit-msg` exit `0` |
 
 ## 4. Stage 3 — TDD development and optimization loop
 
@@ -98,4 +102,4 @@ Auxiliary commands: `python tools/build_os.py --list` prints all 32 registered r
 2. **Synchronize controlled documents**: update affected requirements, traceability, design, testing, operations, `docs/development-status.md` (measured numbers only) and `docs/development-log.md` (append-only). Bump each modified controlled document's `version` once (`+0.1`) in the same commit; keep Markdown prose one paragraph per physical line (never hard-wrapped).
 3. **Close task card and write handoff**: mark the task card `Done` with red/green evidence and deviations; write `.ai/sessions/SESSION-YYYYMMDD-NN.md`; append reusable pitfalls to `.ai/handoff-practices.md` (or note "none") and record any defects in `.ai/bug-log.md`.
 4. **Run final close-out gate**: execute the matching `tools/verify.py` tier (`--docs-only`, default full, or `--determinism`) and confirm exit code `0`.
-5. **Commit only with explicit authorization**: present measured results and wait for owner authorization before running `git commit` (`<type>(<scope>): <anchor> <description>`, English only). Local `.githooks/pre-commit` must pass; never use `--no-verify` and never push unless explicitly requested.
+5. **Commit & Push only with explicit authorization**: present measured results and wait for owner authorization before running `git commit` (`<type>(<scope>): <anchor> <description>`, English only, enforced by `.githooks/commit-msg`). Local `.githooks/pre-commit` must pass; never use `--no-verify`. Pushing to a remote is a red-zone action requiring explicit permission; for cross-repo changes across the native stack, always push bottom-up in order **`tatum` -> `matum` -> `atalanta`**.
