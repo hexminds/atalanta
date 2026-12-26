@@ -1,10 +1,10 @@
 ---
 title: AI Collaboration Workflow
 doc_id: PROCESS-AI-WORKFLOW
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-26
 source_of_truth: true
 ---
 
@@ -51,14 +51,14 @@ source_of_truth: true
 | Understand | Read the relevant code, documents and tests; pin the expected behavior |
 | Design | Fill the card's five-element design proposal before coding |
 | Implement | Small verifiable steps; no unrelated refactoring; add tests |
-| Build and test | Build, relevant tests, then the full suite (except documentation-only) |
+| Build and test | Iterate with `python tools/verify.py --only <round>` / `--fast`, then close out once with `python tools/verify.py` (or `--determinism`); see [`dev-test-playbook.md`](dev-test-playbook.md) |
 | Check and report | No unrelated changes; documents in sync; truthful report |
 
 ## 3. Context loading matrix
 
 | Task type | Must read | As needed |
 | --- | --- | --- |
-| Any task | `AGENTS.md`, `development-status.md`, latest handoff | `index.md`, `context-map.md` |
+| Any task | `AGENTS.md`, `development-status.md`, latest handoff | `index.md`, `context-map.md`, `process/dev-test-playbook.md` |
 | Kernel logic change | `high-level-design.md` §1–§4, `testing.md` §1.1 | The matching ADR |
 | Boot chain / console change | `high-level-design.md` §2–§4, `testing.md` §1.1 | `operations.md` §2 |
 | Documentation batch | `index.md` §1/§4/§5, `testing.md` §1.1 | The affected documents |

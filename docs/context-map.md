@@ -228,7 +228,7 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Permission tiers` | 15 | 0.5 |
-| `## 2. Task lifecycle` | 23 | 1.9 |
+| `## 2. Task lifecycle` | 23 | 2.0 |
 | `## 3. Context loading matrix` | 57 | 0.8 |
 | `## 4. Locator commands` | 70 | 0.2 |
 | `## 5. Wrap-up actions` | 78 | 0.6 |
