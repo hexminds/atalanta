@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.63
+version: 0.64
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -13,6 +13,21 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-26 — Cross-developer environment portability: `env_config.py`, `doctor.py` and `.atalanta.local.example.json` (TC-049)
+
+**Scope**: L1 host environment isolation modeled on sibling Matum (`tools/env_config.py`, `tools/doctor.py`, `.matum.local.example.json`); TC-049 (`Done`). Zero kernel/boot/image/Golden changes.
+
+- Added `.atalanta.local.example.json` (tracked) and gitignored `.atalanta.local.json` and `/.tools/` in `.gitignore`.
+- Added `tools/env_config.py` (Python 3 stdlib, `INV-05`) centralizing poison-var sanitization (`http_proxy`/`https_proxy`/`PYTHONPATH`/`PYTHONHOME` and case variants), duplicate-case env detection, and deterministic 6-level tool discovery (`cli` → `env:` → `.atalanta.local.json` → `PATH` → `.tools/bin` → sibling `../matum`/`../tatum` newest `mtime` / OS install paths).
+- Added `tools/doctor.py` (`--json`, `--strict`) checking Python, local config, duplicate-case env hazards, Git `core.hooksPath`, CMake/Ninja (including VS `vswhere.exe`), `matumc`, `tatum`, `tatum-link`, and Bochs + BIOS/VGABIOS ROMs.
+- Wired `env_config.py` into `tools/build_os.py` and `tools/verify.py`, synced `tools/README.md`, `docs/operations.md` (0.10 → 0.11), `docs/process/dev-test-playbook.md` (0.2 → 0.3), `docs/development-status.md` (0.67 → 0.68), `docs/development-log.md` (0.63 → 0.64) and generated indexes.
+
+**Verification**:
+
+- `python tools/doctor.py --strict`: 10 ok, 0 warnings, 0 failures; `python tools/doctor.py --json`: valid JSON (`"ok": true`).
+- `python tools/build_os.py --build-only --check-golden`: 3/3 PASS, both Golden hashes unchanged.
+- `python tools/verify.py --docs-only`: 7/7 document gates PASS.
 
 ## 2026-12-26 — Split `tools/build_os.py` into modular build/fixture/test units and parallelize fixture compilation (TC-048)
 

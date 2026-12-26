@@ -47,7 +47,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current state` | 16 | 5.5 |
+| `## Current state` | 16 | 5.7 |
 | `## Open items and limits` | 26 | 3.1 |
 | `## Next steps` | 40 | 0.6 |
 | `## Key numbers (measured by command)` | 45 | 1.0 |
@@ -130,12 +130,12 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Forbidden practices` | 92 | 0.2 |
 | `## 8. Reporting` | 99 | 0.2 |
 
-### `docs/operations.md` — 6 KB / 95 lines
+### `docs/operations.md` — 7 KB / 95 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 3.7 |
+| `## 2. Build and test` | 27 | 4.2 |
 | `## 3. Environment pitfalls` | 73 | 1.1 |
 | `## 4. Temporary outputs` | 81 | 0.1 |
 | `## 5. Release and rollback` | 85 | 0.3 |

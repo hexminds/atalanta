@@ -11,6 +11,8 @@
 | `kex_fixtures.py` | Userland KEX v2 fixture sources and manifest injection helpers | imported by `build_os.py` |
 | `boot_tests.py` | 32 Bochs boot smoke rounds and LPT `BOOT_ROUNDS` registry | imported by `build_os.py` |
 | `verify.py` | Unified tiered verification orchestrator (T0–T4) | `--docs-only`, `--only`, `--fast`, `--determinism`, `-j N` |
+| `env_config.py` | Shared env sanitization, `.atalanta.local.json` and 6-level tool discovery | imported by `build_os.py`, `verify.py`, `doctor.py` |
+| `doctor.py` | Pre-flight developer environment diagnostics | `--json`, `--strict` |
 | `setup_hooks.py` | Configure/verify local git `core.hooksPath = .githooks` | `--check`, `--force`, `--repo` |
 
 All scripts use the Python 3 standard library only (INV-05). They read the repository, write only their own generated outputs (or temporary directories), and exit non-zero when a rule is violated.

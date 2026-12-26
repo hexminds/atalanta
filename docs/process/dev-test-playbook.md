@@ -1,7 +1,7 @@
 ---
 title: Atalanta Design, Optimization, Review, Development and Testing Playbook
 doc_id: DEV-TEST-PLAYBOOK
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-26
@@ -30,7 +30,7 @@ Core principles:
 - **Contract before code**: L2/L3 changes require an `Accepted` ADR and a `Confirmed` task card with the mandatory 5-element Design Proposal (`AGENTS.md` §2.1) before writing implementation code; L1 changes require a `Confirmed` task card.
 - **Measure before optimizing**: performance and workflow improvements start with a timed baseline pass to locate real bottlenecks before touching tooling or kernel code.
 - **Tiered testing during iteration, single full close-out**: use `--only <round>` for rapid TDD loops (~5–11s) and `--fast` for mid-task checks, then run `python tools/verify.py` (or `--determinism`) once at close-out instead of repeating full 32-round runs.
-- **Cold-shell ready**: `tools/verify.py`, `tools/build.py` and `tools/build_os.py` clear proxy/`PYTHONPATH` conflicts and auto-discover `cmake`/`ninja` (via `vswhere.exe` on Windows), `matumc`, `tatum`, `tatum-link` (newest `mtime` candidate first) and `bochs`.
+- **Cold-shell ready & portable across machines**: `tools/env_config.py` sanitizes proxy/`PYTHONPATH`/`PYTHONHOME` hazards and resolves tools in deterministic 6-level precedence (CLI → env → gitignored `.atalanta.local.json` → `PATH` → `.tools/bin` → sibling `../matum`/`../tatum` newest `mtime` / OS install paths). Run `python tools/doctor.py` on any fresh machine for instant pre-flight diagnostics.
 - **Zero-regression hard gate**: every close-out run must exit `0` with `0 failed` across all 47 checks, all 7 document gates and unchanged Golden hashes (unless an intended image change regenerates `tools/golden-images.sha256`).
 
 ## 2. Stage 1 — Design and classification

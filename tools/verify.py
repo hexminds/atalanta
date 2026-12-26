@@ -29,6 +29,9 @@ import time
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TOOLS_DIR = REPO_ROOT / "tools"
 TESTS_DIR = REPO_ROOT / "tests"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+import env_config as ec  # noqa: E402
 
 DOC_GATES: list[tuple[str, list[str]]] = [
     ("check_docs", [sys.executable, str(TESTS_DIR / "check_docs.py"), "--selftest"]),
@@ -42,10 +45,7 @@ DOC_GATES: list[tuple[str, list[str]]] = [
 
 
 def clean_env() -> dict[str, str]:
-    env = os.environ.copy()
-    for key in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "PYTHONPATH"):
-        env.pop(key, None)
-    return env
+    return ec.sanitized_env()
 
 
 def run_step(label: str, cmd: list[str], env: dict[str, str]) -> tuple[bool, float]:

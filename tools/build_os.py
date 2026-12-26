@@ -43,6 +43,7 @@ KERNEL_DIR = ROOT / "kernel"
 TOOLS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS_DIR))
 import fat32_format  # noqa: E402  (local deterministic FAT32 formatter, stdlib-only)
+import env_config as ec  # noqa: E402  (shared env sanitization & tool discovery, TC-049)
 import boot_tests  # noqa: E402  (32 Bochs boot smoke rounds, TC-048)
 from kex_fixtures import *  # noqa: E402,F403  (userland KEX sources, constants & manifest helpers, TC-048)
 
@@ -100,77 +101,18 @@ def emit_bytes(n: int) -> str:
     return (pattern * (n // 16)) + pattern[: n % 16]
 
 
-def find_exe(env_names, candidates, fallback: str):
-    for env_name in env_names:
-        value = os.environ.get(env_name)
-        if value and os.path.isfile(value):
-            return value
-    existing = [str(c) for c in candidates if os.path.isfile(c)]
-    resolved = shutil.which(fallback)
-    if resolved and os.path.isfile(resolved) and resolved not in existing:
-        existing.append(resolved)
-    if existing:
-        existing.sort(key=lambda p: os.path.getmtime(p), reverse=True)
-        return existing[0]
-    return None
+_LOCAL_CFG, _LOCAL_CFG_ERR = ec.load_local_config(ROOT)
+_CLEAN_ENV = ec.sanitized_env()
 
-
-MATUMC = find_exe(
-    ["MATUMC", "MATUM_COMPILER"],
-    [ROOT / ".." / "matum" / "build" / "release" / "matumc.exe",
-     ROOT / ".." / "matum" / "build" / "release" / "matumc",
-     ROOT / ".." / "matum" / "build" / "matumc.exe",
-     ROOT / ".." / "matum" / "build" / "matumc",
-     ROOT / ".." / "matum" / "build" / "debug" / "matumc.exe",
-     ROOT / ".." / "matum" / "build" / "debug" / "matumc",
-     ROOT / ".." / "matum" / "build-release" / "matumc.exe",
-     ROOT / ".." / "matum" / "build-release" / "matumc"],
-    "matumc",
-)
-
+MATUMC, MATUMC_SRC = ec.resolve_matumc(local_cfg=_LOCAL_CFG, env=_CLEAN_ENV, repo_root=ROOT)
 # matumc is sandboxed to write only inside its own repository, so its
 # intermediate outputs are staged in its own directory and copied back.
 MATUMC_DIR = Path(MATUMC).parent if MATUMC else None
-TATUM = find_exe(
-    ["MATUM_TATUM"],
-    [ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum",
-     ROOT / ".." / "tatum" / "build" / "bin" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "tatum",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum",
-     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum.exe",
-     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum"],
-    "tatum",
+TATUM, TATUM_SRC = ec.resolve_tatum(local_cfg=_LOCAL_CFG, env=_CLEAN_ENV, repo_root=ROOT)
+TATUM_LINK, TATUM_LINK_SRC = ec.resolve_tatum_link(
+    TATUM, local_cfg=_LOCAL_CFG, env=_CLEAN_ENV, repo_root=ROOT
 )
-TATUM_LINK = find_exe(
-    ["MATUM_TATUM_LINK"],
-    [ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build" / "release" / "bin" / "tatum-link",
-     ROOT / ".." / "tatum" / "build" / "bin" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "tatum-link",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "tatum-link",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build-release" / "bin" / "Release" / "tatum-link",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build" / "bin" / "Release" / "tatum-link",
-     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum-link.exe",
-     ROOT / ".." / "tatum" / "build" / "debug" / "bin" / "tatum-link"],
-    "tatum-link",
-)
-BOCHS = find_exe(
-    ["MATUM_BOCHS"],
-    [r"C:\Program Files\Bochs-3.1\bochs.exe",
-     r"C:\Program Files (x86)\Bochs-3.1\bochs.exe",
-     "/usr/bin/bochs",
-     "/usr/local/bin/bochs"],
-    "bochs",
-)
+BOCHS, BOCHS_SRC = ec.resolve_bochs(local_cfg=_LOCAL_CFG, env=_CLEAN_ENV, repo_root=ROOT)
 
 
 def no_window_kwargs():
@@ -193,6 +135,7 @@ def run_tool(args):
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=_CLEAN_ENV,
         **no_window_kwargs(),
     )
     return p.returncode, (p.stdout or "") + (p.stderr or ""), time.time() - t0
@@ -991,7 +934,7 @@ def main() -> int:
             print("[error] --only requires a comma-separated round list")
             return 2
         only_rounds = [r.strip() for r in argv[idx + 1].split(",") if r.strip()]
-    jobs = min(6, os.cpu_count() or 4)
+    jobs = ec.default_jobs(_LOCAL_CFG)
     for flag in ("-j", "--jobs"):
         if flag in argv:
             idx = argv.index(flag)

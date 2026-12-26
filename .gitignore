@@ -27,6 +27,10 @@ __pycache__/
 venv/
 .workbuddy/
 
+# Local developer tool overrides and optional bundled toolchain dir (TC-049)
+.atalanta.local.json
+/.tools/
+
 # Local outputs
 out/
 log/
