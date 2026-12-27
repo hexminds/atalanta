@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.66
+version: 0.67
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-27
@@ -877,3 +877,12 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - AI collaboration red line: added the cross-repo read-only and `.ai/inbox/` 5-section handoff prohibition to `AGENTS.md` §8 (within the 16 KB context-budget cap).
 - Cross-platform audio cues: added `tools/notify.py` (`--type done|attention|fail`, `--dry-run`, `--strict`, Python 3 stdlib only, BEL fallback) and documented it in `tools/README.md` and `docs/process/notification-protocol.md`.
 - Upstream toolchain capability probes: extended `tools/env_config.py` with deterministic `release`-before-`debug` sibling fallback order (`build/release|debug/bin` included), `probe_tatum_capabilities` (flat-bin + COFF64 long-symbol binary offset) and `probe_matumc_freestanding` (`--target=x64-freestanding`), wired into `tools/doctor.py`.
+
+## 2026-12-27 — Docs sync: task-card and link counts in development status (TC-053)
+
+**Scope**: L0 document-wording correction after measuring `.ai/task-cards/` and `docs/` with the standard gates; no code, tests, generated artifact contract, requirements, ADRs or traceability rows changed.
+
+- Measured drift: `docs/development-status.md` v0.70 recorded `50 task cards` (`TC-001`–`TC-050`) and `535 links`, while scanning `.ai/task-cards/TC-*.md` front matter found 52 existing cards (TC-051 and TC-052 already `Done`) and `tools/check_docs.py` reported `80 docs, 79 unique ids, 536 links, 1813 id refs, 44 requirements traced, 43 ADRs, 18 indexed`; ADR counts (43 numbered: 41 `Accepted`, 1 `Proposed` ADR-0032, 1 `Rejected` ADR-0031) and requirement counts were already correct.
+- `docs/development-status.md` (`0.70 -> 0.71`): the Documents bullet and the Key numbers task-card bullet now record 53 task cards (`TC-001`–`TC-053`, all `Done`, including this card) and 536 links; no other statement changed.
+- New `.ai/task-cards/TC-053-sync-status-counts.md` (L0, `Done`) with whitelist and verification; new handoff record `.ai/sessions/SESSION-20261227-01.md`; regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md` via `tools/gen_ai_index.py` and `tools/gen_context_map.py`.
+- Verification: `python tools/check_docs.py` -> `80 docs, 79 unique ids, 536 links, 44 requirements traced, 43 ADRs, 18 indexed`; `python tools/verify.py --docs-only` -> 7/7 gates PASS; commit gated by `.githooks/pre-commit` and `.githooks/commit-msg`.
