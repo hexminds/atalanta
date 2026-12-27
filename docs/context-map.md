@@ -43,14 +43,14 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Frontmatter conventions` | 152 | 1.3 |
 | `## 5. Maintenance rules` | 177 | 0.8 |
 
-### `docs/development-status.md` — 11 KB / 52 lines
+### `docs/development-status.md` — 13 KB / 54 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current state` | 16 | 6.2 |
-| `## Open items and limits` | 26 | 3.2 |
-| `## Next steps` | 40 | 0.5 |
-| `## Key numbers (measured by command)` | 45 | 1.0 |
+| `## Current state` | 16 | 6.8 |
+| `## Open items and limits` | 26 | 3.8 |
+| `## Next steps` | 41 | 0.7 |
+| `## Key numbers (measured by command)` | 47 | 1.1 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
 

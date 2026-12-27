@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.68
+version: 0.69
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-27
+last_reviewed: 2026-12-28
 category: overview
 source_of_truth: true
 ---
@@ -896,3 +896,13 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - `docs/operations.md` (`0.13 -> 0.14`): added CMake (minimum 3.21, presets schema version 3) and Ninja rows to the §1 environment table; the repository had no written CMake floor before.
 - New `.ai/task-cards/TC-054-cmake-minimum-3-21-and-presets-v3.md` (L1) and `.ai/sessions/SESSION-20261227-02.md`; `docs/development-status.md` (`0.71 -> 0.72`) task-card counters 53 -> 54; regenerated `.ai/task-cards/INDEX.md` and `docs/context-map.md`.
 - Verification: `cmake --list-presets` lists `debug` and `release`; clean Debug and Release configure/build/CTest through `python tools/build.py -c both --test` (6/6 passed in each configuration); `python tools/verify.py --docs-only` -> 7/7 gates PASS.
+
+## 2026-12-28 — Project status snapshot refreshed with measured values (TC-055)
+
+**Scope**: L0 documentation refresh of `docs/development-status.md` after the engineering-health rounds that closed after P28; no code, tool, test, image, requirement, ADR or traceability change.
+
+- Measured drift: the status snapshot (v0.72) still described the tree as if P28 were the latest work — it did not mention TC-047 … TC-054, recorded `29 boot rounds` where `tools/boot_tests.py` registers 32 rounds (the in-source labels only reach Boot 29), and kept a half-written question in the `kex` limits row (`max_threads` validated only (`> 0` rejected by `kex_caps_read`? no, …)). Re-measured on 2026-12-28: `python tools/check_docs.py` → `80 docs, 79 unique ids, 536 links, 1820 id refs, 44 requirements traced, 43 ADRs, 18 indexed`; 55 task cards (`TC-001`–`TC-055`), all `Done`; 43 numbered ADRs (41 `Accepted`, 1 `Proposed` ADR-0032, 1 `Rejected` ADR-0031); `python tools/build_os.py --list` → 32 rounds; `python tools/build_os.py --check-golden` → `47 passed, 0 failed` in 34.29 s; `python tools/build_os.py --build-only --check-golden` → `3 passed, 0 failed` with unchanged hashes (floppy `133c8ba5…`, root `566ca859…`); `kernel.exe` 397312 bytes; `trust_anchors.obj` 17 anchors; 22 `/bin` seeds.
+- `docs/development-status.md` (`0.72 -> 0.73`): the "Implementation plan" bullet now lists the closed engineering rounds and states that the next product increment is undecided; "Documents" records 55 task cards; "Verification and CI" records the 2026-12-28 smoke measurement (32 rounds, 47 checks, 34.29 s); the open-items table gains the engineering-baseline row and the `kex` limits row drops the unresolved parenthetical; "Next steps" gains the undecided-increment item; "Key numbers" records 55 cards and the 32-round registry with its Boot 1 … Boot 29 labels.
+- New `.ai/task-cards/TC-055-refresh-project-status-snapshot.md` (L0, `Done`) with the five-element proposal and whitelist; new handoff record `.ai/sessions/SESSION-20261228-01.md`; appended two round-number pitfalls to `.ai/handoff-practices.md` (§15); regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md` via `tools/gen_ai_index.py` and `tools/gen_context_map.py`.
+- Verification: `python tools/verify.py --docs-only` → 7/7 gates PASS; `python tools/build.py -c both --test` → 6/6 CTest document gates in Debug and 6/6 in Release.
+
