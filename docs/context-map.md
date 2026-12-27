@@ -47,9 +47,9 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current state` | 16 | 6.1 |
-| `## Open items and limits` | 26 | 3.1 |
-| `## Next steps` | 40 | 0.6 |
+| `## Current state` | 16 | 6.2 |
+| `## Open items and limits` | 26 | 3.2 |
+| `## Next steps` | 40 | 0.5 |
 | `## Key numbers (measured by command)` | 45 | 1.0 |
 
 ### `docs/charter.md` — 6 KB / 96 lines
@@ -65,12 +65,12 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 36 KB / 85 lines
+### `docs/requirements.md` — 37 KB / 85 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Functional requirements` | 16 | 34.0 |
-| `## 2. Non-functional requirements` | 61 | 1.4 |
+| `## 2. Non-functional requirements` | 61 | 1.6 |
 | `## 3. Users` | 71 | 0.3 |
 | `## 4. Rules` | 79 | 0.4 |
 
@@ -84,7 +84,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Console driver` | 52 | 0.9 |
 | `## 5. Build pipeline` | 60 | 1.4 |
 | `## 6. Module duties` | 78 | 3.7 |
-| `## 7. Host build (Windows-first)` | 96 | 1.3 |
+| `## 7. Host build (Windows-first)` | 96 | 1.4 |
 | `## 8. Decided by ADR-0002` | 102 | 0.5 |
 | `## 9. Decided by ADR-0006` | 110 | 0.7 |
 | `## 10. Decided by ADR-0008` | 121 | 0.9 |
@@ -141,12 +141,12 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. Release and rollback` | 85 | 0.3 |
 | `## 6. Backup and recovery` | 92 | 0.2 |
 
-### `docs/security-privacy.md` — 3 KB / 53 lines
+### `docs/security-privacy.md` — 4 KB / 53 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Trust boundary` | 16 | 0.7 |
-| `## 2. Threat model` | 27 | 1.3 |
+| `## 2. Threat model` | 27 | 1.5 |
 | `## 3. Resource limits` | 38 | 0.3 |
 | `## 4. Filesystem and privacy` | 45 | 0.2 |
 | `## 5. Known gaps` | 49 | 0.6 |
@@ -155,7 +155,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 63 | 6.9 |
+| `## Gaps` | 63 | 7.0 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 
@@ -213,8 +213,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 26. Engineering health slot — Kernel modularization and legacy cleanup (complete)` | 283 | 1.5 |
 | `## 27. Phase P26 — Capability handles and per-process rights boundary (complete)` | 291 | 1.3 |
 | `## 28. Phase P27 — Object metadata layer and zero-guess loader (complete)` | 301 | 1.3 |
-| `## 29. Phase P28 — Userland utility migration and ring-3 piped stdin (ADR accepted / complete)` | 311 | 1.8 |
-| `## 30. Phase P29 — Cross-host byte-identity and three-host CI matrix (external trigger)` | 321 | 0.9 |
+| `## 29. Phase P28 — Userland utility migration and ring-3 piped stdin (ADR accepted / complete)` | 311 | 1.9 |
+| `## 30. Phase P29 — Cross-host byte-identity and three-host CI matrix (dropped)` | 321 | 0.6 |
 | `## 31. Sequencing rules` | 325 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines

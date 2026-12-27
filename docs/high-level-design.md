@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.44
+version: 0.45
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 category: design
 source_of_truth: true
 ---
@@ -95,7 +95,7 @@ The same entry point owns the interactive Bochs launcher (`--run-gui`): each lau
 
 ## 7. Host build (Windows-first)
 
-The build entry point runs on Windows and produces the same image across repeated builds (INV-08). The Linux/macOS host targets are deferred until Matum's `x64-freestanding` target is ported to those hosts (NFR-04, ADR-0003). Platform-specific behavior is isolated in the build entry point, not in the kernel sources.
+The build entry point runs on Windows and produces the same image across repeated builds (INV-08). The Linux/macOS host targets remain deferred (ADR-0003); when they land they target ELF64/SysV per Matum ADR-0040, so cross-host byte-identity (NFR-04) is not pursued and per-host images may legitimately differ (ADR-0031 `Rejected`). Platform-specific behavior is isolated in the build entry point, not in the kernel sources.
 
 The kernel is compiled as four Matum translation units — `kernel/kernel.mtm` (core: console capture/formatting, IDT/PIC, keyboard, PMM/VMM, KEX, FAT32/VFS, shell, scheduler, `kernel_main`), `kernel/console.mtm` (COM1 serial + VGA text driver), `kernel/heap.mtm` (kernel heap allocator) and `kernel/ata.mtm` (ATA PIO block driver) — each with `matumc --target=x64-freestanding --entry kernel_main` into its own COFF object (`TC-041 / E1`). `tatum-link` links `kernel.obj console.obj heap.obj ata.obj isr.obj hello_kex.obj` in that fixed order into the PE64 kernel. Matum's C frontend exposes cross-unit calls only through functions: the defining unit marks an entry point `export unsafe function ...` (COFF `PUBLIC`) and the caller declares `extern function ...`; the parser has no `extern` variable declaration, so each unit owns file-local globals and passes state through exported functions. Sharing an object-level ABI keeps the runtime contract of each module row in §6 unchanged.
 
@@ -387,4 +387,4 @@ The full decision is in [`adr/0036-ring3-batch-c-process-thread-kex-loader.md`](
 - **Shared foreground launcher**: `start_launch(path_ptr, path_len, argc, wait_flag, quiet)` factors `cmd_start`'s post-parse launch chain (image read, `kex_validate`, `kex_object_admit`, slot lookup, kernel stack, `kex_load_process`, thread/process seeding, BUG-012 masked-interrupt wait) and suppresses only `start ok`/`wait ok` when `quiet == 1`; failure messages and exit codes are unchanged. `g_start_args` grows to `u8[256]` with per-token bounds checks, and `cmd_start` passes `quiet = 0`.
 - **Thin ring-3 forwarders**: `cmd_wc`/`cmd_head`/`cmd_tail` build `/bin/<util>.kex` as `argv[0]`, skip the utility name and leading spaces, and pack the entire remaining `g_cmd` span as one `argv[1]` (no token splitting, so paths with interior spaces work). They call `start_launch(..., 1, 1)` with grant `0x5` and ignore the child exit code, preserving FR-21/FR-22 output, pipeline capture, redirection and the 37 built-in command count.
 - **Userland programs and manifests**: `/bin/wc.kex`, `/bin/head.kex` and `/bin/tail.kex` link with unchanged `user/runtime.ttm`, use only syscalls 0..10, cap every read/write slice at 4096 bytes, and keep `tail`'s 16384-byte buffer in module-level `.bss`. Build side injects type 7 (`0x5`, unlimited memory) and type 11 native metadata in one `kex_inject_dirs` call, adds the three names to `trust2_names`, extends `P27_DISK_FILES` from 19 to 22 `/bin` seeds, and adds Boot 29 `userland_utils` with all 28 prior rounds unchanged. Both Golden hashes are regenerated from measured byte-identical builds; `kernel.exe` is `397312` bytes and `trust_anchors.obj` has 17 anchors.
-- **Non-goals and cross-references**: interactive keyboard stdin, isolated concurrent pipes, ring-3 `cat` migration, utility count flags, writable file handles, new syscall numbers and the 37-command count are unchanged. This refines ADR-0039 §2.3 only for piped stdin; `docs/adr/0039` §6 records the implementation note, and P29 keeps cross-host byte identity externally triggered.
+- **Non-goals and cross-references**: interactive keyboard stdin, isolated concurrent pipes, ring-3 `cat` migration, utility count flags, writable file handles, new syscall numbers and the 37-command count are unchanged. This refines ADR-0039 §2.3 only for piped stdin; `docs/adr/0039` §6 records the implementation note, and P29 cross-host byte identity is dropped (ADR-0031 `Rejected`, Matum ADR-0040).

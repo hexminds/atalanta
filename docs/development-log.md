@@ -2,10 +2,10 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.65
+version: 0.66
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 category: overview
 source_of_truth: true
 ---
@@ -13,6 +13,21 @@ source_of_truth: true
 # Development Log
 
 > **Append-only.** Each batch adds an entry; old entries are never rewritten. Locate sections with `grep -n '^## '`; the current state is in [`development-status.md`](development-status.md).
+
+## 2026-12-27 — Reject ADR-0031 cross-host byte-identity; keep per-platform determinism (Matum ADR-0040)
+
+**Scope**: L0 documentation-only; no kernel/boot/tool/test/image changes. Follows Matum ADR-0040 (`Accepted`), which routes Linux `x64-freestanding` to ELF64/SysV (Tatum native `#` dialect, `-f elf64`) and rejects the POSIX-host MASM/COFF64 route Atalanta ADR-0031 had proposed.
+
+- Marked [ADR-0031](adr/0031-cross-host-byte-identity-masm-tatum-win64.md) `Proposed` → `Rejected` (v0.2) with a rejection note: cross-host byte-identity is dropped, P29 is cancelled and the three-host CI matrix is removed.
+- Kept deterministic-build requirement unchanged (INV-08 / NFR-01, same host + target + compiler version → byte-identical, Windows verified); NFR-04 stays `Deferred` ("cross-host byte-identity dropped; per-platform determinism covered by NFR-01").
+- Updated the ADR-0043 §5 revisit trigger from "then accept ADR-0031" to "revisit only via a new ADR" (v0.4).
+- Synced `docs/adr/README.md` (0.62), `docs/requirements.md` (0.55), `docs/traceability.md` (0.55), `docs/development-status.md` (0.70), `docs/plan/roadmap.md` (0.55), `docs/reference/toolchain-capabilities.md` (0.2), `docs/process/environment-reproducibility.md` (0.3), `docs/high-level-design.md` (0.45), `docs/security-privacy.md` (0.6) and regenerated `docs/context-map.md`.
+
+**Verification**:
+
+- `python tools/check_docs.py` OK (80 docs, 79 unique ids, 536 links, 1813 id refs, 44 requirements traced, 43 ADRs, 18 indexed).
+- `python tools/doc_version.py --check` OK (12 changed documents, all bumped).
+- `python tools/gen_context_map.py --check` ok.
 
 ## 2026-12-26 — Cross-developer environment portability: `env_config.py`, `doctor.py` and `.atalanta.local.example.json` (TC-049)
 

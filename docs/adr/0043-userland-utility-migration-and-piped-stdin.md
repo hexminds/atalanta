@@ -1,10 +1,10 @@
 ---
 title: Userland utility migration (wc, head, tail) and ring-3 piped stdin read
 adr_id: ADR-0043
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 deciders: funnyddq
 date: 2026-12-26
 category: adr
@@ -145,7 +145,7 @@ Obligations and synchronization (implementation batch after `Accepted`/`Confirme
 - Revisit when interactive console stdin for user processes is wanted: define a kernel input queue with line editing/focus (or a console input handle) and replace `g_proc_stdin_has[pid] == 0 -> -38` on fd 0, updating ADR-0039's error-table note and `iotest` accordingly.
 - Revisit when concurrent/asynchronous pipes between two running ring-3 processes (or non-`-w` background readers) are wanted: replace the shared `g_stdin_buf` snapshot descriptor with bounded kernel pipe objects referenced by handle (`kind == 3` pipe handle) with blocking `read`/`write` and lifetime ownership instead of borrowing shell globals.
 - Revisit when migrating `cat` or `ls` out of ring 0: `cat` additionally needs its directory-listing or trailing-newline behavior specified against the handle API (today `cat` appends a newline for file-path form via `vfs_cat` convention while piped `cat` does not), and directory enumeration for user processes is still kernel-only.
-- Revisit cross-host byte identity (moved to roadmap P29) only when Matum M1–M3 land (`matumc` compiles on Linux/macOS and routes `x64-freestanding` to MASM + `tatum --syntax=masm -f win64`); then accept ADR-0031, verify `tools/build_os.py` toolchain paths on Linux and compare image SHA-256 hashes against `tools/golden-images.sha256` before moving NFR-04 and INV-08 off Windows-only scope.
+- Revisit cross-host byte identity (roadmap P29) only via a new ADR: ADR-0031 is `Rejected` after Matum ADR-0040 routed Linux `x64-freestanding` to ELF64/SysV (Tatum native `#` dialect, `-f elf64`), so cross-host byte-identity is dropped, the three-host CI matrix is cancelled and NFR-04 stays `Deferred`. Per-platform determinism (INV-08/NFR-01) remains required and verified on Windows.
 
 ## 6. Implementation record (2026-12-26)
 

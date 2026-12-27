@@ -1,10 +1,10 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.54
+version: 0.55
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 category: overview
 source_of_truth: true
 ---
@@ -65,7 +65,7 @@ source_of_truth: true
 | NFR-01 | The build is deterministic: identical sources produce a byte-identical image. | Repeated builds on one host compare equal (sha256). | Implemented |
 | NFR-02 | The kernel performs no network access, no host filesystem access and links nothing external. | Code review; no such API or dependency is used. | Implemented |
 | NFR-03 | A clean build plus the boot smoke test complete within a bounded time on a normal desktop. | Measured locally; recorded in [`development-status.md`](development-status.md). | Implemented |
-| NFR-04 | The same sources build the same image on Windows, Linux and macOS. | The CI matrix builds and compares the image on all three hosts. | Deferred |
+| NFR-04 | Cross-host byte-identity — the same sources build the same image on Windows, Linux and macOS (dropped: Linux now targets ELF64/SysV per Matum ADR-0040, so per-host images may legitimately differ; determinism stays per-platform, see NFR-01). | Not pursued (dropped per ADR-0031 `Rejected` / Matum ADR-0040); per-platform determinism acceptance is NFR-01. | Deferred |
 | NFR-05 | Program execution is default-deny and capability-driven: an object is loaded only when its object kind is executable and it holds a valid execution capability, and runtime binding reads a typed manifest rather than a file-name extension or a #! first line (North Star, see ADR-0032). | A build/runtime check shows a non-executable or untrusted object is refused without guessing and a manifest-bound object is dispatched to its declared runtime (verified by boot smoke round 28 `kex_objects` for both native and Hermes script runtimes, covering steps 3, 4 and 5 of ADR-0032). | Implemented |
 
 ## 3. Users

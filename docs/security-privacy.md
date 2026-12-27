@@ -1,10 +1,10 @@
 ---
 title: Security and Privacy
 doc_id: SECURITY
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-27
 category: quality
 source_of_truth: true
 ---
@@ -31,7 +31,7 @@ The ring-3 boundary separates user mappings from supervisor memory. Syscall argu
 | T-01 | Bootloader or console reads/writes out of bounds | Declared regions, contract tests, boot smoke test | A descriptor bug still corrupts memory before the panic path runs. |
 | T-02 | A fault loops silently instead of stopping | A triple fault or invalid descriptor panics with a source location and stable code (INV-06). | An early fault before the console is up has no visible panic yet. |
 | T-03 | A nondeterministic build hides a tampered image | Byte-identical build across repeated builds (INV-08, ADR-0003). | The check runs only when the deterministic-build test is invoked. |
-| T-04 | Cross-platform divergence changes the image | Windows host CI builds and compares the image across two passes; cross-host is deferred. | Linux/macOS divergence is unchecked until the Matum `x64-freestanding` port lands. |
+| T-04 | Cross-platform divergence changes the image | Windows host CI builds and compares the image across two passes (INV-08); cross-host byte-identity is not pursued (ADR-0031 `Rejected`, Matum ADR-0040 → Linux ELF64/SysV). | Per-platform determinism is verified only on Windows; Linux/macOS images are expected to differ and are out of scope for byte comparison. |
 | T-05 | An unvalidated handoff corrupts control flow | The bootloader→kernel handoff is a public, tested contract (INV-07). | The contract is fixed only after the first kernel ADR. |
 | T-06 | A user pointer crosses into an unmapped or supervisor-only page | `putstr` checks each paging level and copies at most 4096 bytes before output (ADR-0037). | Mapping changes during a syscall would require a revised synchronization design. |
 

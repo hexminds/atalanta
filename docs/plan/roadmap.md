@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.54
+version: 0.55
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 category: plan
 source_of_truth: true
 ---
@@ -310,7 +310,7 @@ Exit criteria for P27: FR-38 `Implemented`, NFR-05 `Implemented`, ADR-0042 `Acce
 
 ## 29. Phase P28 — Userland utility migration and ring-3 piped stdin (ADR accepted / complete)
 
-P28 migrates Hermes's `wc`, `head` and `tail` text utilities out of ring-0 kernel loops into three native ring-3 KEX programs (`/bin/wc.kex`, `/bin/head.kex`, `/bin/tail.kex`) granted `default` profile capabilities (`0x5 = CAP_FS_READ | CAP_CONSOLE`), while keeping `wc`/`head`/`tail` as thin Hermes built-in forwarders so FR-21/FR-22 output, error strings, pipeline/redirection behavior and the 37 built-in command count stay unchanged. It also fulfills the ADR-0039 §5 review trigger by letting `sys_read(0, ...)` read a per-process snapshot descriptor of shell piped stdin (returning `-38` only when no pipe was active at launch, preserving `iotest.kex`). Cross-host byte-identity is split out to P29 because Matum M1–M3 have not landed; case-insensitive Tab completion is dropped because ADR-0017/0027/0029 rejected case folding.
+P28 migrates Hermes's `wc`, `head` and `tail` text utilities out of ring-0 kernel loops into three native ring-3 KEX programs (`/bin/wc.kex`, `/bin/head.kex`, `/bin/tail.kex`) granted `default` profile capabilities (`0x5 = CAP_FS_READ | CAP_CONSOLE`), while keeping `wc`/`head`/`tail` as thin Hermes built-in forwarders so FR-21/FR-22 output, error strings, pipeline/redirection behavior and the 37 built-in command count stay unchanged. It also fulfills the ADR-0039 §5 review trigger by letting `sys_read(0, ...)` read a per-process snapshot descriptor of shell piped stdin (returning `-38` only when no pipe was active at launch, preserving `iotest.kex`). Cross-host byte-identity is dropped (ADR-0031 `Rejected`; Matum ADR-0040 routes Linux to ELF64/SysV); case-insensitive Tab completion is dropped because ADR-0017/0027/0029 rejected case folding.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
@@ -318,9 +318,9 @@ P28 migrates Hermes's `wc`, `head` and `tail` text utilities out of ring-0 kerne
 
 Exit criteria for P28 are met (2026-12-26): FR-39 `Implemented`, FR-21/FR-22/FR-35/FR-37 remain `Implemented`, ADR-0043 `Accepted` v0.3, TC-046 `Done`, Boot 29 `userland_utils` and all 28 prior boot checks pass with `--check-golden` (`47 passed, 0 failed`), and both golden hashes are regenerated from two byte-identical `--build-only --check-golden` builds (`3 passed, 0 failed` each).
 
-## 30. Phase P29 — Cross-host byte-identity and three-host CI matrix (external trigger)
+## 30. Phase P29 — Cross-host byte-identity and three-host CI matrix (dropped)
 
-Triggered externally once sibling `matum` ports `x64-freestanding` to Linux/macOS via the MASM backend and Tatum `win64` objects (Matum-side M1–M3 of ADR-0031: compile `matumc` on POSIX hosts, route `x64-freestanding` to MASM on all hosts, implement `platform_assemble_freestanding` via `tatum --syntax=masm -f win64`). As of 2026-12-25 those M1–M3 have not landed in the local sibling Matum source (Linux `platform_codegen_target()` still returns `CODEGEN_GAS`). Once triggered: accept ADR-0031 (`Proposed`), verify Atalanta's Linux/macOS toolchain path resolution in `tools/build_os.py` (extension-less sibling layouts), compare Linux/macOS `--build-only` image SHA-256 hashes against `tools/golden-images.sha256`, enable the three-host image byte-compare matrix in CI, and only then move NFR-04 off `Deferred` and widen INV-08 back to cross-host byte identity.
+Dropped (2026-12-27): ADR-0031 is `Rejected` and sibling Matum ADR-0040 (`Accepted`) routes Linux `x64-freestanding` to ELF64/SysV (Tatum native `#` dialect, `-f elf64`) instead of the MASM backend + Tatum `win64` objects, so the three-host image byte-compare matrix is cancelled and NFR-04 stays `Deferred`. Determinism is unchanged: INV-08/NFR-01 still require byte-identical repeated builds on the same host (verified on Windows). A future cross-host parity decision, if ever desired, requires a new ADR and Matum coordination.
 
 ## 31. Sequencing rules
 

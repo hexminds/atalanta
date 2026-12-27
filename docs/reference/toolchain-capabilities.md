@@ -1,10 +1,10 @@
 ---
 title: Atalanta 工具链能力现状
 doc_id: REF-TOOLCHAIN
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 category: reference
 source_of_truth: false
 ---
@@ -22,7 +22,7 @@ Atalanta 的构建工具链演进围绕「去掉 C 脚手架、统一到 Matum +
 | ① C11 脚手架 | P1 阶段建立文档驱动框架和一个后被替代的 C11 CLI 脚手架 | `cl`、CMake、C11 |
 | ② 单一 Matum + Tatum 构建 | 确立 `MBR → Stage2 loader → PE64 kernel` 引导契约，移除 C11 脚手架，统一到一个构建入口 | `matumc`、`tatum`、`tatum-link` |
 | ③ 确定性构建与黄金镜像 | 引入字节级可复现镜像与 SHA256 黄金对比，锁定确定性 | `tools/build_os.py`、`tools/golden-images.sha256` |
-| ④ 跨主机字节一致（进行中） | 统一各主机到 MASM 后端 + Tatum `win64`；Linux/macOS 待 Matum 上游落地 | `tatum --syntax=masm -f win64`（计划） |
+| ④ 跨主机字节一致（已放弃） | 统一各主机到 MASM 后端 + Tatum `win64` 的方案被否决（ADR-0031 `Rejected`）；Matum ADR-0040 令 Linux 走 ELF64/SysV，跨主机字节一致不再追求 | —（方案已放弃） |
 
 ## 2. 能力保留状态总表
 
@@ -85,8 +85,8 @@ Bochs 是测试期外部工具，不是运行时依赖（[ADR-0002](../adr/0002-
 
 ## 6. 未验证面
 
-- 跨主机字节一致（NFR-04）保持 `Deferred`：当前仅 Windows 实测；Linux/macOS 依赖 Matum 上游 M1–M3（Linux 编译支持、`x64-freestanding` 路由到 MASM 后端、Linux 上的 Tatum `win64` 调用），见 [ADR-0031](../adr/0031-cross-host-byte-identity-masm-tatum-win64.md)。
-- Tatum COFF 跨主机字节稳定性尚未实证：ADR-0031 以哈希比对验证，而非假设（残余风险项）。
+- 跨主机字节一致（NFR-04）已放弃并保持 `Deferred`：ADR-0031 标记为 `Rejected`，Matum ADR-0040 令 Linux `x64-freestanding` 走 ELF64/SysV（Tatum 原生 `#` 方言、`-f elf64`），各主机镜像合法地不同；确定性仅按平台保证（INV-08/NFR-01，Windows 实测），见 [ADR-0031](../adr/0031-cross-host-byte-identity-masm-tatum-win64.md)。
+- 同一主机、同一目标平台、同一编译器版本的汇编输出保持确定（INV-08/NFR-01）；跨主机/目标格式不要求字节相同（Matum ADR-0040 的确定性口径）。
 - GAS 后端不是字节一致性的对齐目标（留在 Matum 侧，见 ADR-0031）。
 - CI 上的 Bochs 烟测在宿主时序抖动下不可靠，全量烟测目前仅在本地安静宿主运行。
 
@@ -98,4 +98,4 @@ Bochs 是测试期外部工具，不是运行时依赖（[ADR-0002](../adr/0002-
 - [ADR-0002](../adr/0002-first-kernel-boot-contract.md) —— 引导契约与 C11 脚手架移除
 - [ADR-0003](../adr/0003-host-build-scope-windows-first.md) —— Windows 优先的宿主范围
 - [ADR-0007](../adr/0007-golden-image-comparison.md) —— 黄金镜像对比
-- [ADR-0031](../adr/0031-cross-host-byte-identity-masm-tatum-win64.md) —— 跨主机字节一致策略
+- [ADR-0031](../adr/0031-cross-host-byte-identity-masm-tatum-win64.md) —— 跨主机字节一致策略（`Rejected`）

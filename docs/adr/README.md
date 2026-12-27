@@ -1,10 +1,10 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.61
+version: 0.62
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 category: adr
 source_of_truth: false
 ---
@@ -68,7 +68,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0028](0028-shell-assignment-variable-reference.md) | Shell variable assignment accepts a variable reference | Accepted |
 | [ADR-0029](0029-shell-command-name-completion.md) | Shell command-name Tab completion | Accepted |
 | [ADR-0030](0030-shell-variable-name-completion.md) | Shell variable-name Tab completion | Accepted |
-| [ADR-0031](0031-cross-host-byte-identity-masm-tatum-win64.md) | Cross-host byte-identity: unify on the MASM backend and Tatum win64 | Proposed |
+| [ADR-0031](0031-cross-host-byte-identity-masm-tatum-win64.md) | Cross-host byte-identity: unify on the MASM backend and Tatum win64 | Rejected |
 | [ADR-0032](0032-strong-typed-objects-capability-driven-execution.md) | Strong-typed executable objects and capability-driven execution (North Star) | Proposed |
 | [ADR-0033](0033-kernel-heap-allocator.md) | Kernel heap allocator (kmalloc/kfree) | Accepted |
 | [ADR-0034](0034-user-mode-ring3-privilege-infrastructure.md) | User mode (ring 3) — privilege-level infrastructure: TSS, user GDT segments and a syscall entry | Accepted |

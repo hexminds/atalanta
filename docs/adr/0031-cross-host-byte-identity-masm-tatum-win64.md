@@ -1,10 +1,10 @@
 ---
 title: "Cross-host byte-identity: unify on the MASM backend and Tatum win64"
 adr_id: ADR-0031
-version: 0.1
-status: Proposed
+version: 0.2
+status: Rejected
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2026-12-27
 deciders: funnyddq
 date: 2026-12-23
 category: adr
@@ -12,6 +12,16 @@ source_of_truth: false
 ---
 
 # ADR-0031 Cross-host byte-identity: unify on the MASM backend and Tatum win64
+
+## Rejection note (2026-12-27)
+
+**Rejected.** Sibling Matum accepted its ADR-0040 ("Linux C11 前端支持 x64-freestanding ELF64 目标"), which routes Linux `x64-freestanding` through Tatum's native `#` dialect and `-f elf64` (ELF64, SysV AMD64 ABI) instead of the MASM backend and `-f win64` proposed here. Matum ADR-0040 explicitly declines "POSIX 主机生成 MASM/COFF64" and states that determinism constrains repeated compilation of the **same target platform**, not byte-identity between MASM/COFF64 and ELF64.
+
+Consequences of this rejection:
+
+- **Cross-host byte-identity (NFR-04, roadmap P29) is dropped**; the three-host byte-identical CI matrix is cancelled.
+- **Determinism is retained and unchanged**: `INV-08` and `NFR-01` still require the same sources to produce a byte-identical image across repeated builds on the same host (verified on Windows). The requirement that recompiling the same sources yields a consistent image ("再次编译出来的产物结果一致") is satisfied by `INV-08`/`NFR-01`, not by cross-host byte-identity.
+- `NFR-04` stays `Deferred`; the Linux host now targets ELF64/SysV per Matum ADR-0040, so its image legitimately differs from the Windows COFF64 image.
 
 ## 1. Context
 
