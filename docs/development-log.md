@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.67
+version: 0.68
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-27
@@ -886,3 +886,13 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - `docs/development-status.md` (`0.70 -> 0.71`): the Documents bullet and the Key numbers task-card bullet now record 53 task cards (`TC-001`–`TC-053`, all `Done`, including this card) and 536 links; no other statement changed.
 - New `.ai/task-cards/TC-053-sync-status-counts.md` (L0, `Done`) with whitelist and verification; new handoff record `.ai/sessions/SESSION-20261227-01.md`; regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md` via `tools/gen_ai_index.py` and `tools/gen_context_map.py`.
 - Verification: `python tools/check_docs.py` -> `80 docs, 79 unique ids, 536 links, 44 requirements traced, 43 ADRs, 18 indexed`; `python tools/verify.py --docs-only` -> 7/7 gates PASS; commit gated by `.githooks/pre-commit` and `.githooks/commit-msg`.
+
+## 2026-12-27 — Lower CMake minimum to 3.21 and align CMakePresets schema to version 3 (TC-054)
+
+**Scope**: L1 build/dev-tooling configuration change; no `kernel/`, `boot/`, `user/`, `tools/` or `tests/` change, no image or Golden impact.
+
+- `CMakeLists.txt`: `cmake_minimum_required(VERSION 3.23)` -> `cmake_minimum_required(VERSION 3.21)`.
+- `CMakePresets.json`: top-level `"version": 6` -> `3`; `cmakeMinimumRequired` `3.23.0` -> `3.21.0` (`major 3`, `minor 21`, `patch 0`). All fields in use (`hidden`, `inherits`, `generator`, `binaryDir`, `cacheVariables`, `buildPresets`/`configurePreset`) are valid under schema v3, so preset names, generator, binary directories and the 6 CTest cases are unchanged.
+- `docs/operations.md` (`0.13 -> 0.14`): added CMake (minimum 3.21, presets schema version 3) and Ninja rows to the §1 environment table; the repository had no written CMake floor before.
+- New `.ai/task-cards/TC-054-cmake-minimum-3-21-and-presets-v3.md` (L1) and `.ai/sessions/SESSION-20261227-02.md`; `docs/development-status.md` (`0.71 -> 0.72`) task-card counters 53 -> 54; regenerated `.ai/task-cards/INDEX.md` and `docs/context-map.md`.
+- Verification: `cmake --list-presets` lists `debug` and `release`; clean Debug and Release configure/build/CTest through `python tools/build.py -c both --test` (6/6 passed in each configuration); `python tools/verify.py --docs-only` -> 7/7 gates PASS.

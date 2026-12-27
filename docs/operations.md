@@ -1,10 +1,10 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.13
+version: 0.14
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-27
 category: process
 source_of_truth: true
 ---
@@ -20,6 +20,8 @@ source_of_truth: true
 | Matum | sibling repository `../matum` | Compiler for `kernel/**` sources. |
 | Tatum | sibling repository `../tatum` | Assembler and linker producing the boot image. |
 | Python | 3.9 | Build driver, documentation gates and generators; standard library only. |
+| CMake | 3.21 | Registers the CTest document gates and reads `CMakePresets.json` (schema version 3); both `CMakeLists.txt` and the presets file declare the same 3.21 floor. Not needed for `tools/build_os.py`. |
+| Ninja | any current release | Generator named by the `debug` and `release` presets in `CMakePresets.json`. |
 | Bochs | any current release | Boot smoke test only; a test-time external tool, not a runtime dependency (ADR-0002). |
 
 The former C11 scaffold and its CMake/C-compiler requirements have been removed (ADR-0002).

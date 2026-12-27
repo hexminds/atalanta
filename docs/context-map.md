@@ -130,16 +130,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Forbidden practices` | 92 | 0.2 |
 | `## 8. Reporting` | 99 | 0.2 |
 
-### `docs/operations.md` — 7 KB / 95 lines
+### `docs/operations.md` — 7 KB / 97 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Environment` | 16 | 0.5 |
-| `## 2. Build and test` | 27 | 4.5 |
-| `## 3. Environment pitfalls` | 73 | 1.1 |
-| `## 4. Temporary outputs` | 81 | 0.1 |
-| `## 5. Release and rollback` | 85 | 0.3 |
-| `## 6. Backup and recovery` | 92 | 0.2 |
+| `## 1. Environment` | 16 | 0.9 |
+| `## 2. Build and test` | 29 | 4.5 |
+| `## 3. Environment pitfalls` | 75 | 1.1 |
+| `## 4. Temporary outputs` | 83 | 0.1 |
+| `## 5. Release and rollback` | 87 | 0.3 |
+| `## 6. Backup and recovery` | 94 | 0.2 |
 
 ### `docs/security-privacy.md` — 4 KB / 53 lines
 
