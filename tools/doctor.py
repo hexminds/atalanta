@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 1. Python >= 3.9
     py_ver = platform.python_version()
-    py_ok = sys.version_info >= (3, 9)
+    py_ok = sys.version_info >= (3, 10)
     add(
         "python",
         "OK" if py_ok else "FAIL",

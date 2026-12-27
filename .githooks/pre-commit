@@ -20,14 +20,14 @@ for candidate in python python3 py; do
         continue
     fi
     # Existence is not enough: the Windows python3.exe alias can fail silently.
-    if "$candidate" -c 'import sys' >/dev/null 2>&1; then
+    if "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
         PY="$candidate"
         break
     fi
 done
 if [ -z "$PY" ]; then
-    echo "pre-commit: no usable python found; run the DoD section 3 commands manually" >&2
-    exit 0
+    echo "pre-commit: Python 3.10+ not found (PATH may only have Python 2.x or 3.9-); refusing to commit" >&2
+    exit 1
 fi
 
 fail=0
