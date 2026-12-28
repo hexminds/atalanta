@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.69
+version: 0.70
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-28
@@ -905,4 +905,18 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - `docs/development-status.md` (`0.72 -> 0.73`): the "Implementation plan" bullet now lists the closed engineering rounds and states that the next product increment is undecided; "Documents" records 55 task cards; "Verification and CI" records the 2026-12-28 smoke measurement (32 rounds, 47 checks, 34.29 s); the open-items table gains the engineering-baseline row and the `kex` limits row drops the unresolved parenthetical; "Next steps" gains the undecided-increment item; "Key numbers" records 55 cards and the 32-round registry with its Boot 1 … Boot 29 labels.
 - New `.ai/task-cards/TC-055-refresh-project-status-snapshot.md` (L0, `Done`) with the five-element proposal and whitelist; new handoff record `.ai/sessions/SESSION-20261228-01.md`; appended two round-number pitfalls to `.ai/handoff-practices.md` (§15); regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md` via `tools/gen_ai_index.py` and `tools/gen_context_map.py`.
 - Verification: `python tools/verify.py --docs-only` → 7/7 gates PASS; `python tools/build.py -c both --test` → 6/6 CTest document gates in Debug and 6/6 in Release.
+
+## 2026-12-28 — Sync Python 3.10 minimum-version documentation (TC-056, TC-057)
+
+**Scope**: L0 documentation sync following TC-056, which raised the pre-commit / commit-msg hook probes and `tools/doctor.py` floor to Python 3.10+; no kernel, boot, image, test, Golden or contract change.
+
+- Updated the environment requirement rows in `docs/operations.md` (0.14 → 0.15) and `docs/getting-started.md` (0.19 → 0.20) from Python 3.9 to 3.10; updated `docs/process/environment-reproducibility.md` (0.3 → 0.4) from `Python 3.9+` / `Python >= 3.9` to `3.10`; added the 3.10+ requirement to `tools/README.md`.
+- Fixed the stale comment and remediation string in `tools/doctor.py` (`Python >= 3.9` / `Install Python 3.9+` → `3.10+`).
+- Added `.ai/task-cards/TC-057-python-310-docs-sync.md` (L0, `Done`), updated `docs/development-status.md` (0.73 → 0.74) with TC-056/TC-057 and 57 task cards, recorded `.ai/handoff-practices.md` §16, wrote `.ai/sessions/SESSION-20261228-02.md` and regenerated `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
+
+**Verification**:
+
+- `python tools/verify.py --docs-only` → 7/7 gates PASS.
+- `python tools/doctor.py` → `python` row OK on Python 3.10+.
+- `python tools/check_docs.py` → 80 docs, 79 unique ids, 536 links, 44 requirements traced, 43 ADRs, 18 indexed.
 

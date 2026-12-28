@@ -47,7 +47,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Current state` | 16 | 6.8 |
+| `## Current state` | 16 | 7.1 |
 | `## Open items and limits` | 26 | 3.8 |
 | `## Next steps` | 41 | 0.7 |
 | `## Key numbers (measured by command)` | 47 | 1.1 |
