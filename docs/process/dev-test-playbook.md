@@ -1,10 +1,10 @@
 ---
 title: Atalanta Design, Optimization, Review, Development and Testing Playbook
 doc_id: DEV-TEST-PLAYBOOK
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-28
 category: process
 source_of_truth: false
 ---
@@ -23,7 +23,7 @@ flowchart LR
     S2 --> S3["3. Implement (TDD)<br/>Red -> Implement -> --only / --fast"]
     S3 --> S4["4. Verify<br/>tools/verify.py / --determinism"]
     S4 --> S5["5. Code Review<br/>Invariants / ABI / Diff"]
-    S5 --> S6["6. Handoff<br/>Status / Log / Sessions / INDEX"]
+    S5 --> S6["6. Handoff & Gates<br/>Status/Log/Sessions/INDEX + --gates-only"]
     S6 --> S7["7. Commit<br/>Auth + pre-commit & commit-msg"]
     S7 --> S8["8. Push<br/>Auth push (tatum->matum->atalanta)"]
 ```
@@ -83,10 +83,11 @@ Core principles:
 | Tier | Command | Coverage | Typical duration | When to run |
 | --- | --- | --- | --- | --- |
 | **T0 Docs-only** | `python tools/verify.py --docs-only` | 7 document, version, index and context-budget gates | ~3.3s | Pure documentation / comment edits |
+| **T0+ Gates-only** | `python tools/verify.py --gates-only` | Same 7 fast document/version/index/budget gates | ~3.3s | Post-Handoff closeout after T3/T4 already passed (never re-run Bochs for doc-only edits) |
 | **T1 Targeted TDD** | `python tools/verify.py --only <r1,r2>` | Parallel build + selected Bochs round(s) only | ~8–11s | TDD red/green iteration on one feature |
 | **T2 Fast subset** | `python tools/verify.py --fast` | Document gates + build + Golden + 6 core parallel Bochs rounds (`boot_cli`, `fat32_lfn`, `kex_disk_exec`, `fb_console`, `kex_objects`, `userland_utils`) | ~20–25s | Mid-task cross-module check |
-| **T3 Full close-out** | `python tools/verify.py` | Document gates + single-config CTest (6/6) + parallel build + Golden + all 32 Bochs rounds in parallel (47 checks) | ~42s | Once per task card at close-out |
-| **T4 Determinism** | `python tools/verify.py --determinism` | T3 full close-out + two consecutive `--build-only` passes verifying byte-identical SHA-256 on both images | ~48s | Bootloader, build-pipeline or Golden-affecting changes |
+| **T3 Full close-out** | `python tools/verify.py` | Document gates + single-config CTest (6/6) + parallel build + Golden + all 32 Bochs rounds in parallel (47 checks; stamps `.verify_stamp.json`; pass `--force` to re-run) | ~42s | Once per task card when code is frozen |
+| **T4 Determinism** | `python tools/verify.py --determinism` | T3 full close-out + two consecutive `--build-only` passes verifying byte-identical SHA-256 on both images (stamps `.verify_stamp.json`) | ~48s | Once when bootloader, build-pipeline or Golden-affecting code is frozen |
 
 Auxiliary commands: `python tools/build_os.py --list` prints all 32 registered rounds; `-j N` (`--jobs N`) overrides worker parallelism (`-j 1` forces deterministic serial execution for race debugging); when `CMakeLists.txt` or `CMakePresets.json` changes, also run `python tools/build.py -c both --test`.
 
@@ -96,10 +97,12 @@ Auxiliary commands: `python tools/build_os.py --list` prints all 32 registered r
 - **Parallel build**: independent KEX fixtures (19 builds) and Matum kernel units (5 units) compile concurrently via `ThreadPoolExecutor`, then assemble trust anchors and `tatum-link` inputs in fixed deterministic order (`--build-only --check-golden` in ~2.7s).
 - **Parallel Bochs isolation**: each `boot_and_drive()` runs inside a dedicated `r_<tag>_<port>_*/` directory with its own floppy copy, FAT32 root copy, `atalanta.bochsrc`, `bochs.log` and unique localhost port from `_alloc_port()` (with bind-collision retry), deleting the directory in `finally:` immediately after Bochs exits. Only `fb_console` (`vbe=True`) and `--run-gui` enable `vga: extension=vbe`; the other 31 `nogui` rounds run on the ADR-0040 legacy 80x25 VGA fallback path.
 
-## 6. Stage 5 — Close-out, document sync and authorized commit
+## 6. Stage 5 — Two-phase close-out, document sync and authorized commit
 
-1. **Regenerate generated artifacts**: run `python tools/gen_ai_index.py` and `python tools/gen_context_map.py` (plus `python tools/gen_test_docs.py` if CTest cases changed); never hand-edit generated files.
-2. **Synchronize controlled documents**: update affected requirements, traceability, design, testing, operations, `docs/development-status.md` (measured numbers only) and `docs/development-log.md` (append-only). Bump each modified controlled document's `version` once (`+0.1`) in the same commit; keep Markdown prose one paragraph per physical line (never hard-wrapped).
-3. **Close task card and write handoff**: mark the task card `Done` with red/green evidence and deviations; write `.ai/sessions/SESSION-YYYYMMDD-NN.md`; append reusable pitfalls to `.ai/handoff-practices.md` (or note "none") and record any defects in `.ai/bug-log.md`.
-4. **Run final close-out gate**: execute the matching `tools/verify.py` tier (`--docs-only`, default full, or `--determinism`) and confirm exit code `0`.
-5. **Commit & Push only with explicit authorization**: present measured results and wait for owner authorization before running `git commit` (`<type>(<scope>): <anchor> <description>`, English only, enforced by `.githooks/commit-msg`). Local `.githooks/pre-commit` must pass; never use `--no-verify`. Pushing to a remote is a red-zone action requiring explicit permission; for cross-repo changes across the native stack, always push bottom-up in order **`tatum` -> `matum` -> `atalanta`**.
+1. **Phase 1 (code freeze & single full verification)**: once code, tests and build scripts are frozen, run `python tools/verify.py` (or `--determinism`) **once** and record the measured results; on pass it writes gitignored `.verify_stamp.json` keyed by code/test + upstream toolchain fingerprint.
+2. **Phase 2 (Handoff sync — never re-run full Bochs/CTest for doc-only edits)**:
+   - Regenerate generated artifacts with `python tools/gen_ai_index.py` and `python tools/gen_context_map.py` (plus `python tools/gen_test_docs.py` if CTest cases changed); never hand-edit generated files.
+   - Synchronize controlled documents (`docs/development-status.md` with measured numbers only, `docs/development-log.md`, and affected specs), bumping each modified controlled document's `version` once (`+0.1`) in the same commit; keep Markdown prose one paragraph per physical line (never hard-wrapped).
+   - Mark the task card `Done` with red/green evidence and deviations; write `.ai/sessions/SESSION-YYYYMMDD-NN.md`; append reusable pitfalls to `.ai/handoff-practices.md` (or note "none") and record any defects in `.ai/bug-log.md`.
+   - Run `python tools/verify.py --gates-only` (~3s) to confirm all 7 document/version/index/budget gates pass (re-running `python tools/verify.py` with unchanged code also re-runs the 7 gates and prints `[SKIP]` via `.verify_stamp.json`).
+3. **Commit & Push only with explicit authorization**: present measured results and wait for owner authorization before running `git commit` (`<type>(<scope>): <anchor> <description>`, English only, enforced by `.githooks/commit-msg`). Local `.githooks/pre-commit` must pass; never use `--no-verify`. Pushing to a remote is a red-zone action requiring explicit permission; for cross-repo changes across the native stack, always push bottom-up in order **`tatum` -> `matum` -> `atalanta`**.

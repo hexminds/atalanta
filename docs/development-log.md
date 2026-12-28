@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.71
+version: 0.72
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-28
@@ -920,4 +920,16 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - `python tools/verify.py --docs-only` → 7/7 gates PASS.
 - `python tools/doctor.py` → `python` row OK on Python 3.10+.
 - `python tools/check_docs.py` → 80 docs, 79 unique ids, 536 links, 44 requirements traced, 43 ADRs, 18 indexed.
+
+## 2026-12-28 — Tri-repo closeout optimization: `--gates-only` and `.verify_stamp.json` (TC-059)
+
+**Scope**: L1 tooling and process closeout alignment (synced with `matum TC-0197` and `tatum TC-472`); no kernel, boot, image, test or Golden contract change.
+
+- Updated `tools/verify.py` with `--gates-only`, `--force`, and deterministic `.verify_stamp.json` code-fingerprint caching (covering `HEAD`, `sys.platform`, non-doc modified/untracked files, and upstream `matumc`/`tatum`/`tatum-link` metadata); ignored `/.verify_stamp.json` in `.gitignore`.
+- Documented the two-phase closeout workflow in `AGENTS.md` (0.6 → 0.7) and `docs/process/dev-test-playbook.md` (0.5 → 0.6); updated `docs/development-status.md` (59 task cards) and regenerated `.ai/*/INDEX.md` and `docs/context-map.md`.
+
+**Verification**:
+
+- `python tools/verify.py` (T3) → 7/7 doc gates, 6/6 CTest, 47/47 Bochs/Golden PASS in 50.07s; wrote `.verify_stamp.json`.
+- Post-Handoff `python tools/verify.py` → 7/7 doc gates + `[SKIP]` stamp reuse PASS (~3.3s); `python tools/verify.py --gates-only` → 7/7 gates PASS.
 

@@ -1,10 +1,10 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-28
 source_of_truth: false
 ---
 
@@ -73,14 +73,16 @@ Changing tests, generated artifacts, configuration or code is never "documentati
 
 ### 2.3 Unified tiered verification entry (`tools/verify.py`)
 
-Operational playbook: [`docs/process/dev-test-playbook.md`](docs/process/dev-test-playbook.md). Use targeted/fast tiers during TDD iteration and run full close-out once per task card; judge pass/fail by exit code `0` (never by partial PASS lines):
+Operational playbook: [`docs/process/dev-test-playbook.md`](docs/process/dev-test-playbook.md). Use targeted/fast tiers during TDD iteration and run full close-out **once** per task card when code is frozen (passing T3/T4 writes gitignored `.verify_stamp.json`; after Handoff doc edits, run `--gates-only` or rely on the explicit `[SKIP]` stamp reuse instead of re-running Bochs/CTest; pass `--force` to bypass the stamp). Judge pass/fail by exit code `0` (never by partial PASS lines):
 
 ```sh
 python tools/verify.py --docs-only            # T0: 7 document/index/budget gates only (~3s)
+python tools/verify.py --gates-only           # T0+: same 7 fast gates for post-Handoff closeout (~3s)
 python tools/verify.py --only fb_console      # T1: build + targeted Bochs round(s) for TDD (~8-11s)
 python tools/verify.py --fast                 # T2: doc gates + core 6-round parallel smoke + Golden (~20-25s)
-python tools/verify.py                        # T3: doc gates + CTest + all 32 parallel Bochs rounds + Golden (~42s)
-python tools/verify.py --determinism          # T4: T3 + 2x build-only byte-identity SHA-256 check (~48s)
+python tools/verify.py                        # T3: doc gates + CTest + all 32 parallel Bochs rounds + Golden (~42s; stamps .verify_stamp.json)
+python tools/verify.py --determinism          # T4: T3 + 2x build-only byte-identity SHA-256 check (~48s; stamps .verify_stamp.json)
+python tools/verify.py --force                # ignore .verify_stamp.json and force full re-run
 python tools/build_os.py --list               # list all 32 registered boot rounds (use -j 1 for serial debug)
 ```
 
