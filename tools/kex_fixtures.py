@@ -11,6 +11,8 @@ import struct
 import zlib
 from pathlib import Path
 
+import env_config  # noqa: F401
+
 # Compiled by Matum into a static KEX using the sibling Tatum linker.
 HELLO_SOURCE = '''let initialized: i64 = 7;
 let counter: i64;

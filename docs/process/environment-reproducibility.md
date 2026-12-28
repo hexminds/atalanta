@@ -1,10 +1,10 @@
 ---
 title: Atalanta Cross-Developer Environment Reproducibility and Distribution Specification
 doc_id: ENV-REPRO
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-27
+last_reviewed: 2026-12-28
 category: process
 source_of_truth: false
 ---
@@ -17,7 +17,7 @@ This document records Atalanta's **five-layer defense architecture, implemented 
 
 ## 1. Failure modes across developer machines
 
-Atalanta links no third-party kernel runtime (`INV-05`), but its host build and verification pipeline depends on Python 3.9+, Git, `matumc`, `tatum`, `tatum-link`, optional Bochs 3.1 (with BIOS/VGABIOS ROMs), and CMake/Ninja for CTest gates. Across freshly cloned machines, five failure classes recur:
+Atalanta links no third-party kernel runtime (`INV-05`), but its host build and verification pipeline depends on Python 3.10+, Git, `matumc`, `tatum`, `tatum-link`, optional Bochs 3.1 (with BIOS/VGABIOS ROMs), and CMake/Ninja for CTest gates. Across freshly cloned machines, five failure classes recur:
 
 1. **Implicit host environment pollution**: duplicate-case proxy keys (`HTTP_PROXY`/`http_proxy`) breaking Windows build shells, sandbox `PYTHONPATH`/`PYTHONHOME` hijacking Python gates, or inconsistent `core.autocrlf` causing CRLF noise and hash drift.
 2. **Hardcoded tool paths and stale binaries**: developers installing Bochs or building sibling `../matum` / `../tatum` under different directories (`build/debug`, `build/release`, `build/`), or silently invoking an outdated binary instead of the newest build.
@@ -30,7 +30,7 @@ Atalanta links no third-party kernel runtime (`INV-05`), but its host build and 
 | Layer | Goal | Mechanism and artifacts | Current status (2026-12-27) |
 | --- | --- | --- | --- |
 | **Layer 1: Environment sanitization & explicit local config** | Eliminate implicit host pollution and line-ending drift | (1) Root `.gitattributes` locks text files to LF, `.bat`/`.cmd` to CRLF and `.img`/`.bin`/`.obj`/`.kex`/`.exe` to `binary`; (2) gitignored `.atalanta.local.json` (template `.atalanta.local.example.json`) overrides local tool paths and `jobs` without modifying system `PATH` or tracked files; (3) `tools/env_config.py` strips `http_proxy`/`https_proxy`/`PYTHONPATH`/`PYTHONHOME` (all case variants) and sets `PYTHONIOENCODING=utf-8` across `build.py`, `build_os.py`, `verify.py` and `doctor.py` | **Implemented** (TC-049) |
-| **Layer 2: One-command pre-flight diagnostics (`doctor.py`)** | Surface missing tools, ROMs or hooks in <1s with exact remediation | `python tools/doctor.py` (`--json`, `--strict`) verifies Python >= 3.9, `.atalanta.local.json`, duplicate-case env keys, Git `core.hooksPath = .githooks`, CMake/Ninja (including VS `vswhere.exe`), `matumc`, `tatum`, `tatum-link`, and Bochs + BIOS/VGABIOS ROMs | **Implemented** (TC-049; 10 ok / 0 warn / 0 fail) |
+| **Layer 2: One-command pre-flight diagnostics (`doctor.py`)** | Surface missing tools, ROMs or hooks in <1s with exact remediation | `python tools/doctor.py` (`--json`, `--strict`) verifies Python >= 3.10, `.atalanta.local.json`, duplicate-case env keys, Git `core.hooksPath = .githooks`, CMake/Ninja (including VS `vswhere.exe`), `matumc`, `tatum`, `tatum-link`, and Bochs + BIOS/VGABIOS ROMs | **Implemented** (TC-049; 10 ok / 0 warn / 0 fail) |
 | **Layer 3: Cross-platform Python 3 stdlib orchestration** | Eliminate PowerShell/Bash/CMD dialect issues (`INV-05`) | All build, hook, test and verification entry points are pure Python 3 stdlib: `tools/doctor.py`, `tools/setup_hooks.py`, `tools/build.py`, `tools/build_os.py` (+ `kex_fixtures.py` / `boot_tests.py`), `tools/verify.py` | **Implemented** (TC-032, TC-034, TC-047, TC-048, TC-049) |
 | **Layer 4: Toolchain decoupling and version pinning** | Remove implicit sibling-repo assumptions for external contributors | `tools/env_config.py` already supports repo-local `.tools/bin/` (gitignored) for prebuilt toolchain bundles; optional `toolchain.json` minimum-version / SHA-256 verification can be added when external distribution scales | **Hook ready** (`.tools/bin` supported; version pin deferred) |
 | **Layer 5: Containerized dev environment & clean CI matrix** | Guarantee clean-room reproducibility off the author's host | GitHub Actions runs document gates + Windows byte-identical build (`build-image`); the three-host CI matrix (`NFR-04` / P29) is dropped (ADR-0031 `Rejected`, Matum ADR-0040), optional `.devcontainer/` may be added later for per-platform determinism only | **Windows CI active**; cross-host parity dropped (P29) |
