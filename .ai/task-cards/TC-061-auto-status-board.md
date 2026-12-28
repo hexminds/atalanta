@@ -1,5 +1,5 @@
 ---
-card_id: TC-060
+card_id: TC-061
 title: Replace manual development-status.md closeout with auto-generated .ai/STATUS.md
 level: L1
 status: Done
@@ -11,7 +11,7 @@ related_adr: []
 related_task: [matum TC-0198, tatum TC-473]
 ---
 
-# TC-060 Auto-Generated `.ai/STATUS.md` & Zero-Manual-Status Daily Closeout
+# TC-061 Auto-Generated `.ai/STATUS.md` & Zero-Manual-Status Daily Closeout
 
 ## Goal
 
@@ -47,7 +47,7 @@ Eliminate the recurring time and token cost of manually rewriting `docs/developm
 - `docs/process/dev-test-playbook.md`
 - `.ai/STATUS.md`
 - `docs/context-map.md`
-- `.ai/task-cards/TC-060-auto-status-board.md`
+- `.ai/task-cards/TC-061-auto-status-board.md`
 - `.ai/task-cards/INDEX.md`
 - `.ai/sessions/SESSION-20261228-04.md`
 - `.ai/sessions/INDEX.md`

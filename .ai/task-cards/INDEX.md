@@ -66,5 +66,5 @@
 | TC-056 | Sync python min version >=3.10 from matum TC-0195 | L0 | 2026-12-28 | [TC-056-python-min-version-sync.md](TC-056-python-min-version-sync.md) |
 | TC-057 | Enforce python>=3.10 startup gate in all tools entry points (sync matum ab8387f) | L1 | 2026-12-28 | [TC-057-enforce-python-startup-gate.md](TC-057-enforce-python-startup-gate.md) |
 | TC-058 | Sync Python minimum version 3.10 across documentation and doctor remediation text | L0 | 2026-12-28 | [TC-058-python-310-docs-sync.md](TC-058-python-310-docs-sync.md) |
-| TC-059 | Eliminate redundant full test runs via --gates-only and .verify_stamp.json cache | L1 | 2026-12-28 | [TC-059-verify-gates-only-and-stamp-cache.md](TC-059-verify-gates-only-and-stamp-cache.md) |
-| TC-060 | Replace manual development-status.md closeout with auto-generated .ai/STATUS.md | L1 | 2026-12-28 | [TC-060-auto-status-board.md](TC-060-auto-status-board.md) |
+| TC-060 | Eliminate redundant full test runs via --gates-only and .verify_stamp.json cache | L1 | 2026-12-28 | [TC-060-verify-gates-only-and-stamp-cache.md](TC-060-verify-gates-only-and-stamp-cache.md) |
+| TC-061 | Replace manual development-status.md closeout with auto-generated .ai/STATUS.md | L1 | 2026-12-28 | [TC-061-auto-status-board.md](TC-061-auto-status-board.md) |

@@ -2,7 +2,7 @@
 title: Development Log
 doc_id: LOG
 
-version: 0.72
+version: 0.73
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-28
@@ -921,7 +921,7 @@ The red boot run had 37 passed and 1 failed at `putstr_validation`. The final Go
 - `python tools/doctor.py` → `python` row OK on Python 3.10+.
 - `python tools/check_docs.py` → 80 docs, 79 unique ids, 536 links, 44 requirements traced, 43 ADRs, 18 indexed.
 
-## 2026-12-28 — Tri-repo closeout optimization: `--gates-only` and `.verify_stamp.json` (TC-059)
+## 2026-12-28 — Tri-repo closeout optimization: `--gates-only` and `.verify_stamp.json` (TC-060)
 
 **Scope**: L1 tooling and process closeout alignment (synced with `matum TC-0197` and `tatum TC-472`); no kernel, boot, image, test or Golden contract change.
 

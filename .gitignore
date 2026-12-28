@@ -52,5 +52,5 @@ CMakeUserPresets.json
 /docs/.vitepress/dist/
 /docs/.vitepress/cache/
 
-# Local verify.py code-fingerprint stamp (TC-059; machine-local, never tracked)
+# Local verify.py code-fingerprint stamp (TC-060; machine-local, never tracked)
 /.verify_stamp.json

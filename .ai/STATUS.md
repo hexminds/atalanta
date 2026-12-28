@@ -17,8 +17,8 @@ None.
 
 | Card | Status | Level | Created | Title |
 | --- | --- | --- | --- | --- |
-| [TC-060](task-cards/TC-060-auto-status-board.md) | Done | L1 | 2026-12-28 | Replace manual development-status.md closeout with auto-generated .ai/STATUS.md |
-| [TC-059](task-cards/TC-059-verify-gates-only-and-stamp-cache.md) | Done | L1 | 2026-12-28 | Eliminate redundant full test runs via --gates-only and .verify_stamp.json cache |
+| [TC-061](task-cards/TC-061-auto-status-board.md) | Done | L1 | 2026-12-28 | Replace manual development-status.md closeout with auto-generated .ai/STATUS.md |
+| [TC-060](task-cards/TC-060-verify-gates-only-and-stamp-cache.md) | Done | L1 | 2026-12-28 | Eliminate redundant full test runs via --gates-only and .verify_stamp.json cache |
 | [TC-058](task-cards/TC-058-python-310-docs-sync.md) | Done | L0 | 2026-12-28 | Sync Python minimum version 3.10 across documentation and doctor remediation text |
 | [TC-057](task-cards/TC-057-enforce-python-startup-gate.md) | Done | L1 | 2026-12-28 | Enforce python>=3.10 startup gate in all tools entry points (sync matum ab8387f) |
 | [TC-056](task-cards/TC-056-python-min-version-sync.md) | Done | L0 | 2026-12-28 | Sync python min version >=3.10 from matum TC-0195 |

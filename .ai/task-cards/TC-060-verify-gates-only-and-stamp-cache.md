@@ -1,5 +1,5 @@
 ---
-card_id: TC-059
+card_id: TC-060
 title: Eliminate redundant full test runs via --gates-only and .verify_stamp.json cache
 level: L1
 status: Done
@@ -11,7 +11,7 @@ related_adr: []
 related_task: [matum TC-0197, tatum TC-472]
 ---
 
-# TC-059 Eliminate Redundant Full Test Runs (`--gates-only` + `.verify_stamp.json`)
+# TC-060 Eliminate Redundant Full Test Runs (`--gates-only` + `.verify_stamp.json`)
 
 ## Goal
 
@@ -49,7 +49,7 @@ Eliminate redundant full CTest + 32-round Bochs + Golden runs during closeout by
 - `docs/development-status.md`
 - `docs/development-log.md`
 - `docs/context-map.md`
-- `.ai/task-cards/TC-059-verify-gates-only-and-stamp-cache.md`
+- `.ai/task-cards/TC-060-verify-gates-only-and-stamp-cache.md`
 - `.ai/task-cards/INDEX.md`
 - `.ai/sessions/SESSION-20261228-03.md`
 - `.ai/sessions/INDEX.md`
