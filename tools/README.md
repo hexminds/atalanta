@@ -19,7 +19,7 @@
 | `notify.py` | Cross-platform audio cue utility with BEL fallback | `--type done\|attention\|fail`, `--dry-run`, `--strict` |
 | `setup_hooks.py` | Configure/verify local git `core.hooksPath = .githooks` | `--check`, `--force`, `--repo` |
 
-All scripts use the Python 3 standard library only (INV-05). They read the repository, write only their own generated outputs (or temporary directories), and exit non-zero when a rule is violated.
+All scripts require Python 3.10+ and use the Python 3 standard library only (INV-05). They read the repository, write only their own generated outputs (or temporary directories), and exit non-zero when a rule is violated.
 
 Generated outputs:
 

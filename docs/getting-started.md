@@ -1,10 +1,10 @@
 ---
 title: Getting Started — compile, configure Bochs, boot
 doc_id: GETTING-STARTED
-version: 0.19
+version: 0.20
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-28
 category: overview
 source_of_truth: false
 ---
@@ -19,7 +19,7 @@ source_of_truth: false
 | --- | --- | --- |
 | Matum | sibling repository `../matum` | Compiler for `kernel/**` sources. |
 | Tatum | sibling repository `../tatum` | Assembler and linker that produce the boot image. |
-| Python | 3.9 | Build driver and documentation gates; standard library only. |
+| Python | 3.10 | Build driver and documentation gates; standard library only. |
 | Bochs | any current release | Boot smoke test and interactive run; a test-time tool, not a runtime dependency (ADR-0002). |
 
 The build driver resolves Matum, Tatum and Bochs in this order: the environment variables `MATUMC`, `MATUM_TATUM`, `MATUM_TATUM_LINK`, `MATUM_BOCHS`, then the sibling repositories `../matum` and `../tatum`, then `PATH`.

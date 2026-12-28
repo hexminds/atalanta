@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
 
-    # 1. Python >= 3.9
+    # 1. Python >= 3.10
     py_ver = platform.python_version()
     py_ok = sys.version_info >= (3, 10)
     add(
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         "OK" if py_ok else "FAIL",
         True,
         f"{py_ver} ({sys.executable})",
-        "" if py_ok else "Install Python 3.9+",
+        "" if py_ok else "Install Python 3.10+",
     )
 
     # 2. Local config (.atalanta.local.json)
