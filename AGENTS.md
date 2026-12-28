@@ -1,7 +1,7 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.8
+version: 0.9
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-28
@@ -182,7 +182,7 @@ Use only the names defined in [`docs/glossary.md`](docs/glossary.md). Typical mi
 
 `type`: feat | fix | perf | refactor | test | docs | build | ci | chore | style | revert. `scope`: kernel | boot | docs | build | tests | ci. The body follows a blank line, expands what changed and how it was verified, and carries the anchor (TC-x / ADR-x / INV-xx / version change). English only.
 
-**Commit authorization** comes only from an explicit user request in the current round, or from an approved plan that explicitly says "one commit per batch". Authorization is limited to that plan.
+**Commit authorization** comes only from an explicit user request in the current round, or from an approved plan that explicitly says "one commit per batch". Authorization is limited to that plan. **Direct-commit rule**: when the user replies "commit" and code/tests have not changed since this round's green T3/T4 run (including after Handoff doc edits), run `git add` + `git commit` directly (relying on `.githooks/pre-commit`); **never** re-run `verify.py`, CTest, or Bochs.
 
 Before committing, `.githooks/pre-commit` must pass: `check_docs.py`, `gen_test_docs.py --check`, `doc_version.py --check`, `gen_ai_index.py --check`, and `check_context_budget.py`. The hook is local configuration; run `git config core.hooksPath .githooks` once after cloning. Controlled documents are version-bumped before the commit and never bumped twice in the same commit ([`docs/process/document-versioning.md`](docs/process/document-versioning.md)).
 
