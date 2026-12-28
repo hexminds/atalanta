@@ -1,7 +1,7 @@
 ---
 title: Atalanta Design, Optimization, Review, Development and Testing Playbook
 doc_id: DEV-TEST-PLAYBOOK
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-28
@@ -39,7 +39,7 @@ Core principles:
 ## 2. Stage 1 — Design and classification
 
 1. **Restate goal and classify (L0–L3)**: state who needs what behavior, boundary/error cases and decidable acceptance criteria, then classify per [`change-control.md`](change-control.md) §1 (`L0` wording/bug fix matching spec, `L1` internal implementation/tooling/refactor, `L2` user-visible behavior/public ABI/boot contract/new artifact contract, `L3` invariants/`AGENTS.md` red lines/framework). When in doubt, choose the higher level.
-2. **Bounded context loading**: read `AGENTS.md`, `docs/development-status.md`, the latest `.ai/sessions/` record, and at most 3–6 targeted sections located via `docs/context-map.md` (keeping startup within the 20,000-token ceiling checked by `check_context_budget.py --boot`).
+2. **Bounded context loading**: read `AGENTS.md`, `.ai/STATUS.md` (auto-generated board, <= 6 KB), the latest `.ai/sessions/` record, and at most 3–6 targeted sections located via `docs/context-map.md` (`docs/development-status.md` is a milestone snapshot read on demand; startup stays well below the 20,000-token ceiling checked by `check_context_budget.py --boot`).
 3. **ADR first (L2/L3 mandatory)**: copy `docs/adr/0000-template.md` into `docs/adr/NNNN-<slug>.md` with `status: Proposed`, including alternatives rejected, negative consequences, obligations and review triggers; register it in `docs/adr/README.md`. Never mark your own ADR `Accepted`, and never reference undefined future `FR-NN` IDs in a draft ADR (check with `check_docs.py`).
 4. **Task card with 5-element Design Proposal**: create `.ai/task-cards/TC-NNN-<slug>.md` containing (1) change points and files, (2) approach, (3) compatibility and impact, (4) rejected alternatives and why, and (5) verification method with expected-value source, plus an explicit file whitelist and forbidden list.
 
@@ -101,8 +101,8 @@ Auxiliary commands: `python tools/build_os.py --list` prints all 32 registered r
 
 1. **Phase 1 (code freeze & single full verification)**: once code, tests and build scripts are frozen, run `python tools/verify.py` (or `--determinism`) **once** and record the measured results; on pass it writes gitignored `.verify_stamp.json` keyed by code/test + upstream toolchain fingerprint.
 2. **Phase 2 (Handoff sync — never re-run full Bochs/CTest for doc-only edits)**:
-   - Regenerate generated artifacts with `python tools/gen_ai_index.py` and `python tools/gen_context_map.py` (plus `python tools/gen_test_docs.py` if CTest cases changed); never hand-edit generated files.
-   - Synchronize controlled documents (`docs/development-status.md` with measured numbers only, `docs/development-log.md`, and affected specs), bumping each modified controlled document's `version` once (`+0.1`) in the same commit; keep Markdown prose one paragraph per physical line (never hard-wrapped).
+   - Regenerate generated artifacts with `python tools/gen_ai_index.py` (which also refreshes `.ai/STATUS.md`) and `python tools/gen_context_map.py` (plus `python tools/gen_test_docs.py` if CTest cases changed); never hand-edit generated files.
+   - Synchronize affected specs only when contracts change (daily L0/L1/L2 tasks do **not** manually edit `docs/development-status.md` or `docs/development-log.md`; update `development-status.md` only at milestone boundaries), bumping each modified controlled document's `version` once (`+0.1`) in the same commit; keep Markdown prose one paragraph per physical line (never hard-wrapped).
    - Mark the task card `Done` with red/green evidence and deviations; write `.ai/sessions/SESSION-YYYYMMDD-NN.md`; append reusable pitfalls to `.ai/handoff-practices.md` (or note "none") and record any defects in `.ai/bug-log.md`.
    - Run `python tools/verify.py --gates-only` (~3s) to confirm all 7 document/version/index/budget gates pass (re-running `python tools/verify.py` with unchanged code also re-runs the 7 gates and prints `[SKIP]` via `.verify_stamp.json`).
 3. **Commit & Push only with explicit authorization**: present measured results and wait for owner authorization before running `git commit` (`<type>(<scope>): <anchor> <description>`, English only, enforced by `.githooks/commit-msg`). Local `.githooks/pre-commit` must pass; never use `--no-verify`. Pushing to a remote is a red-zone action requiring explicit permission; for cross-repo changes across the native stack, always push bottom-up in order **`tatum` -> `matum` -> `atalanta`**.

@@ -1,7 +1,7 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.7
+version: 0.8
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-28
@@ -34,7 +34,7 @@ Changing any controlled document follows [`docs/process/change-control.md`](docs
 
 ## 2. Before every task
 
-1. Read this file, [`docs/development-status.md`](docs/development-status.md) and the latest record under `.ai/sessions/`.
+1. Read this file, `.ai/STATUS.md` (auto-generated board, <= 6 KB) and the latest record under `.ai/sessions/` (`docs/development-status.md` is a milestone-level snapshot read on demand; daily L0/L1/L2 tasks do not manually edit `development-status.md` or `development-log.md`).
 2. Load context per the matrix in [`docs/process/ai-workflow.md`](docs/process/ai-workflow.md) §3 (at most 6 documents before starting).
 3. Restate the goal and the related FR / INV / ADR. Where anything is vague, ask; do not guess.
 4. Classify the change L0–L3 (§5). L2/L3 are marked "ADR required".

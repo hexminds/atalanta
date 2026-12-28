@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 KB = 1024
 
 RULES: tuple[tuple[str, int, str, str | None], ...] = (
-    ("docs/development-status.md", 24 * KB, "current-state snapshot (only required full read)", None),
+    (".ai/STATUS.md", 6 * KB, "auto-generated status board (session-start quick view)", None),
+    ("docs/development-status.md", 24 * KB, "milestone status snapshot (read on demand)", None),
     ("docs/context-map.md", 32 * KB, "section locator (read on demand)", None),
     ("AGENTS.md", 16 * KB, "AI contract (injected every session)", None),
     (".ai/sessions/SESSION-*.md", 8 * KB, "one session handoff", "2026-12-02"),
@@ -85,9 +86,13 @@ def boot_files(root: Path) -> list[tuple[str, Path]]:
     agents = root / "AGENTS.md"
     if agents.is_file():
         items.append(("AGENTS.md (injected)", agents))
-    status = root / "docs" / "development-status.md"
-    if status.is_file():
-        items.append(("development-status.md (read whole)", status))
+    ai_status = root / ".ai" / "STATUS.md"
+    if ai_status.is_file():
+        items.append((".ai/STATUS.md (auto status board)", ai_status))
+    else:
+        status = root / "docs" / "development-status.md"
+        if status.is_file():
+            items.append(("development-status.md (read whole)", status))
     sessions = root / ".ai" / "sessions"
     if sessions.is_dir():
         names = sorted(
