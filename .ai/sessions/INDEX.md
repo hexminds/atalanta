@@ -6,7 +6,7 @@
 
 | Date | Session | Topic | Location |
 | --- | --- | --- | --- |
-| 2026-12-28 | `SESSION-20261228-02` | TC-057 Sync Python 3.10 minimum version across documentation | [SESSION-20261228-02.md](SESSION-20261228-02.md) |
+| 2026-12-28 | `SESSION-20261228-02` | TC-058 Sync Python 3.10 minimum version across documentation | [SESSION-20261228-02.md](SESSION-20261228-02.md) |
 | 2026-12-28 | `SESSION-20261228-01` | TC-055 Refresh the project status snapshot with measured values | [SESSION-20261228-01.md](SESSION-20261228-01.md) |
 | 2026-12-27 | `SESSION-20261227-02` | TC-054 Lower CMake minimum version to 3.21 and align CMakePresets schema version to 3 | [SESSION-20261227-02.md](SESSION-20261227-02.md) |
 | 2026-12-27 | `SESSION-20261227-01` | TC-053 Sync task-card and link counts in development status with measured values | [SESSION-20261227-01.md](SESSION-20261227-01.md) |

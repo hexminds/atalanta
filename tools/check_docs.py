@@ -32,6 +32,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import env_config  # noqa: F401
+
 ROOT = Path(__file__).resolve().parent.parent
 
 REQUIRED_FIELDS = ("title", "version", "status", "owner", "last_reviewed", "source_of_truth")

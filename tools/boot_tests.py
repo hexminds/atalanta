@@ -11,6 +11,8 @@ from __future__ import annotations
 from pathlib import Path
 import fat32_format
 
+import env_config  # noqa: F401
+
 # Runtime hooks injected by tools/build_os.py via configure().
 boot_and_drive = None
 pack_floppy = None

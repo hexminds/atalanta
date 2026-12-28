@@ -1,5 +1,5 @@
 ---
-card_id: TC-057
+card_id: TC-058
 title: Sync Python minimum version 3.10 across documentation and doctor remediation text
 level: L0
 status: Done
@@ -7,10 +7,10 @@ owner: funnyddq
 created: 2026-12-28
 related_fr: []
 related_adr: []
-related_task: [TC-056]
+related_task: [TC-056, TC-057]
 ---
 
-# TC-057 Sync Python minimum version 3.10 across documentation and doctor remediation text
+# TC-058 Sync Python minimum version 3.10 across documentation and doctor remediation text
 
 ## Goal
 Make every current document and tool hint state the same Python floor as the hooks and `tools/doctor.py` (Python 3.10+), so no contributor is told 3.9 is sufficient.
@@ -30,7 +30,7 @@ Make every current document and tool hint state the same Python floor as the hoo
 - `docs/development-log.md`
 - `tools/README.md`
 - `tools/doctor.py`
-- `.ai/task-cards/TC-057-python-310-docs-sync.md`
+- `.ai/task-cards/TC-058-python-310-docs-sync.md`
 - `.ai/task-cards/INDEX.md`
 - `.ai/sessions/SESSION-20261228-02.md`
 - `.ai/sessions/INDEX.md`
@@ -41,10 +41,11 @@ Make every current document and tool hint state the same Python floor as the hoo
 - [x] Current docs and `tools/doctor.py` state Python 3.10+ everywhere
 - [x] `python tools/verify.py --docs-only` passes (7/7 gates, exit 0)
 - [x] `python tools/doctor.py` python row OK
-- [x] Controlled documents bumped once (`operations.md` 0.14 -> 0.15, `getting-started.md` 0.19 -> 0.20, `environment-reproducibility.md` 0.3 -> 0.4, `development-status.md` 0.73 -> 0.74, `development-log.md` 0.69 -> 0.70)
+- [x] Controlled documents bumped once per commit (`operations.md` 0.14 -> 0.15, `getting-started.md` 0.19 -> 0.20, `environment-reproducibility.md` 0.3 -> 0.4, `development-status.md` 0.73 -> 0.75, `development-log.md` 0.69 -> 0.71)
 - [x] Generated indexes regenerated (`gen_ai_index.py`, `gen_context_map.py`)
 
 ## Actual Changes / Deviations
 - Updated the Python floor from 3.9 to 3.10 in `docs/operations.md`, `docs/getting-started.md`, `docs/process/environment-reproducibility.md` and `tools/doctor.py` (comment + `fix` string), and added the 3.10+ requirement to `tools/README.md`.
-- Recorded the TC-056/TC-057 rounds in `docs/development-status.md` and `docs/development-log.md`; added `.ai/handoff-practices.md` §16; regenerated the `.ai` indexes and `docs/context-map.md`.
+- Recorded the TC-056/TC-057/TC-058 rounds in `docs/development-status.md` and `docs/development-log.md`; added `.ai/handoff-practices.md` §16; regenerated the `.ai` indexes and `docs/context-map.md`.
+- Merge resolution: upstream `643136f` claimed TC-057 for the Python 3.10+ startup gate in `tools/env_config.py` and all `tools/*.py` entries; this documentation-sync card was renumbered from TC-057 to TC-058, and the `.ai/task-cards/INDEX.md` conflict was resolved by regenerating the index instead of hand-editing it (INV-02).
 - Deviations: none.

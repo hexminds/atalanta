@@ -16,6 +16,8 @@ import struct
 import sys
 from pathlib import Path
 
+import env_config  # noqa: F401
+
 SECTOR = 512
 BYTES_PER_SECTOR = 512
 SECTORS_PER_CLUSTER = 8
