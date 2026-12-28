@@ -1,10 +1,10 @@
 ---
 title: AI Collaboration Workflow
 doc_id: PROCESS-AI-WORKFLOW
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-29
 source_of_truth: true
 ---
 
@@ -37,12 +37,12 @@ source_of_truth: true
 
 ### 2.1 Starting a new session
 
-**The only documents that must be read in full are [`development-status.md`](../development-status.md) (≤ 24 KB) and the latest handoff record.**
+**The session-start reading is `AGENTS.md`, the auto-generated [`.ai/STATUS.md`](../../.ai/STATUS.md) board (≤ 6 KB) and the latest handoff record; [`development-status.md`](../development-status.md) (≤ 24 KB) is a milestone-level snapshot read on demand rather than in full every session.**
 
 - Measure the startup cost: `python tools/check_context_budget.py --boot`. Above 20,000 estimated tokens, report the number to the user before deciding whether to continue.
 - Locate, do not read whole: [`context-map.md`](../context-map.md) maps sections to start lines; [`handoff-practices.md`](../../.ai/handoff-practices.md) maps symptoms to criteria and sources.
 - Never read whole: [`development-log.md`](../development-log.md), [`test-cases.md`](../test-cases.md), `tests/test-cases.cmake`, and any build output. Use `grep` and read by range.
-- Size caps are enforced by `tools/check_context_budget.py`: status ≤ 24 KB, one handoff ≤ 8 KB, one task card ≤ 24 KB, `AGENTS.md` ≤ 16 KB.
+- Size caps are enforced by `tools/check_context_budget.py`: `.ai/STATUS.md` ≤ 6 KB, status snapshot ≤ 24 KB, one handoff ≤ 8 KB, one task card ≤ 24 KB, `AGENTS.md` ≤ 16 KB.
 
 ### 2.2 Phases one to five
 
@@ -58,7 +58,7 @@ source_of_truth: true
 
 | Task type | Must read | As needed |
 | --- | --- | --- |
-| Any task | `AGENTS.md`, `development-status.md`, latest handoff | `index.md`, `context-map.md`, `process/dev-test-playbook.md` |
+| Any task | `AGENTS.md`, `.ai/STATUS.md`, latest handoff | `index.md`, `development-status.md` (on demand), `context-map.md`, `process/dev-test-playbook.md` |
 | Kernel logic change | `high-level-design.md` §1–§4, `testing.md` §1.1 | The matching ADR |
 | Boot chain / console change | `high-level-design.md` §2–§4, `testing.md` §1.1 | `operations.md` §2 |
 | Documentation batch | `index.md` §1/§4/§5, `testing.md` §1.1 | The affected documents |
@@ -80,7 +80,7 @@ grep -n '^### ' .ai/sessions/INDEX.md
 1. `git diff` contains no unrelated changes.
 2. Verification per [`../testing.md`](../testing.md) §1.1 completed.
 3. Generated artifacts regenerated when applicable.
-4. Status snapshot and development log updated.
+4. `.ai/STATUS.md` refreshed via `python tools/gen_ai_index.py`; `development-status.md` and `development-log.md` are updated only at milestone boundaries (daily L0/L1/L2 tasks do not edit them).
 5. Handoff record written under `.ai/sessions/`.
 6. Defects logged in [`.ai/bug-log.md`](../../.ai/bug-log.md).
 7. New reusable pitfalls synced to [`.ai/handoff-practices.md`](../../.ai/handoff-practices.md) (write "none" when there are none).

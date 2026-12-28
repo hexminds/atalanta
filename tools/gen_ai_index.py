@@ -29,7 +29,7 @@ CARDS = ROOT / ".ai" / "task-cards"
 SESSION_RE = re.compile(r"^SESSION-(\d{4})(\d{2})(\d{2})-\d{2}$")
 CARD_RE = re.compile(r"^(TC-\d+)(?:-.*)?$")
 
-CARD_STATUS_ORDER = ["Confirmed", "Done", "Completed", "Complete", "Draft", "Open", "Superseded"]
+CARD_STATUS_ORDER = ["Confirmed", "In Progress", "Done", "Completed", "Complete", "Draft", "Open", "Superseded"]
 
 
 def read_frontmatter(path: Path) -> dict[str, str]:

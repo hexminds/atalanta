@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Size gate for the session-start context and per-file records.
 
-Python 3 standard library only (INV-05). The status snapshot is the only document read
-whole at session start; handoffs and task cards are capped per file so one long record
-does not raise the cost of every later session.
+Python 3 standard library only (INV-05). The auto-generated `.ai/STATUS.md` board and
+the latest handoff are read at session start; the milestone status snapshot is read on
+demand, and handoffs and task cards are capped per file so one long record does not
+raise the cost of every later session.
 
 Usage:
     python tools/check_context_budget.py

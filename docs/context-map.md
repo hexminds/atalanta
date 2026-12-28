@@ -13,7 +13,7 @@ source_of_truth: false
 
 This file answers one question: **which sections should I read for this task**. It is navigation, not a source of truth; content and line numbers follow each document.
 
-- **Read whole**: [`development-status.md`](./development-status.md) (<= 24 KB) and the latest handoff under `.ai/sessions/`.
+- **Read whole**: [`.ai/STATUS.md`](../.ai/STATUS.md) (auto-generated status board, <= 6 KB) and the latest handoff under `.ai/sessions/`; [`development-status.md`](./development-status.md) (<= 24 KB) is a milestone snapshot read on demand.
 - **Read by section**: find the start line here, then read 1-3 sections with `Read`'s `offset`/`limit`, never more than 150 lines at a time.
 - **Never read whole**: `development-log.md`, `test-cases.md`, `tests/test-cases.cmake`, Golden files and any build output. Locate with `grep`, then read by range.
 - **Granularity**: level-two headings. For finer anchors use `grep -n '^### ' <doc>`.
@@ -24,7 +24,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Task type | Must read | As needed |
 | --- | --- | --- |
-| Any task | `AGENTS.md`, all of `development-status.md`, latest handoff | Section 2 of this file |
+| Any task | `AGENTS.md`, `.ai/STATUS.md`, latest handoff | Section 2 of this file, `development-status.md` on demand |
 | Kernel logic change | `high-level-design.md` sections 1-4, `testing.md` section 1.1 | The matching ADR |
 | Boot chain / console change | `high-level-design.md` sections 2-4, `testing.md` section 1.1 | `operations.md` section 2 |
 | Documentation batch | `index.md` sections 1/4/5, `testing.md` section 1.1 | The affected documents |
@@ -33,15 +33,15 @@ This file answers one question: **which sections should I read for this task**. 
 
 ## 2. Document section index
 
-### `docs/index.md` — 12 KB / 187 lines
+### `docs/index.md` — 12 KB / 189 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Document map` | 18 | 8.0 |
-| `## 2. Reading order` | 130 | 0.8 |
-| `## 3. Document status` | 141 | 0.5 |
-| `## 4. Frontmatter conventions` | 152 | 1.3 |
-| `## 5. Maintenance rules` | 177 | 0.8 |
+| `## 1. Document map` | 18 | 8.3 |
+| `## 2. Reading order` | 132 | 0.9 |
+| `## 3. Document status` | 143 | 0.5 |
+| `## 4. Frontmatter conventions` | 154 | 1.3 |
+| `## 5. Maintenance rules` | 179 | 0.8 |
 
 ### `docs/development-status.md` — 14 KB / 54 lines
 
@@ -228,10 +228,10 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Permission tiers` | 15 | 0.5 |
-| `## 2. Task lifecycle` | 23 | 2.0 |
+| `## 2. Task lifecycle` | 23 | 2.2 |
 | `## 3. Context loading matrix` | 57 | 0.8 |
 | `## 4. Locator commands` | 70 | 0.2 |
-| `## 5. Wrap-up actions` | 78 | 0.6 |
+| `## 5. Wrap-up actions` | 78 | 0.7 |
 | `## 6. Anti-patterns` | 89 | 0.3 |
 
 ### `docs/process/task-card.md` — 4 KB / 95 lines
@@ -239,7 +239,7 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Rules` | 15 | 1.2 |
-| `## 2. Template` | 29 | 1.8 |
+| `## 2. Template` | 29 | 1.9 |
 | `## 3. Relation to the handoff` | 92 | 0.3 |
 
 ### `docs/process/change-control.md` — 3 KB / 59 lines
@@ -260,7 +260,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 1. Three levels` | 15 | 0.3 |
 | `## 2. Task checklist` | 23 | 0.6 |
 | `## 3. Batch checklist (before committing)` | 34 | 0.7 |
-| `## 4. Stage checklist` | 60 | 0.3 |
+| `## 4. Stage checklist` | 60 | 0.4 |
 | `## 5. Six kinds of fake completion` | 67 | 0.4 |
 | `## 6. Report format` | 76 | 0.3 |
 
@@ -275,16 +275,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. Relation to the hook` | 60 | 0.4 |
 | `## 6. Review` | 64 | 0.2 |
 
-### `docs/process/session-handoff.md` — 4 KB / 118 lines
+### `docs/process/session-handoff.md` — 4 KB / 119 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Why it is mandatory` | 13 | 0.3 |
-| `## 2. Division of labour` | 17 | 0.7 |
-| `## 3. When to write` | 29 | 0.7 |
-| `## 4. Template` | 45 | 1.2 |
-| `## 5. Opening protocol` | 102 | 0.4 |
-| `## 6. Retention` | 113 | 0.2 |
+| `## 2. Division of labour` | 17 | 0.9 |
+| `## 3. When to write` | 30 | 0.7 |
+| `## 4. Template` | 46 | 1.3 |
+| `## 5. Opening protocol` | 103 | 0.5 |
+| `## 6. Retention` | 114 | 0.2 |
 
 ### `docs/process/tdd-policy.md` — 3 KB / 78 lines
 

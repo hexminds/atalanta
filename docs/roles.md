@@ -1,10 +1,10 @@
 ---
 title: Roles and Responsibilities
 doc_id: ROLES
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-29
 category: overview
 source_of_truth: true
 ---
@@ -29,8 +29,8 @@ source_of_truth: true
 
 | Role | Read first |
 | --- | --- |
-| `OWNER` | `AGENTS.md` §1/§4/§5 → charter → development-status → roadmap → ADR index |
-| `A` | `AGENTS.md` → index → development-status → latest handoff → process/ai-workflow §3 |
+| `OWNER` | `AGENTS.md` §1/§4/§5 → charter → `.ai/STATUS.md` → roadmap → ADR index |
+| `A` | `AGENTS.md` → index → `.ai/STATUS.md` → latest handoff → process/ai-workflow §3 |
 | `ARCH` | charter → high-level-design → ADR index → traceability |
 | `D` | index → roles → charter/glossary/requirements → high-level-design → process/ai-workflow |
 | `T` | roles → testing → test-cases → requirements → traceability |

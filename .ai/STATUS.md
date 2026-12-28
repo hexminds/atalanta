@@ -4,8 +4,8 @@
 
 ## Overview
 
-- **Task cards**: 60 (Done 60)
-- **Sessions**: 71 (latest: [SESSION-20261228-04](sessions/SESSION-20261228-04.md))
+- **Task cards**: 61 (Done 61)
+- **Sessions**: 72 (latest: [SESSION-20261229-01](sessions/SESSION-20261229-01.md))
 - **ADRs**: 43
 - **Open bugs**: 0 (none)
 
@@ -17,18 +17,18 @@ None.
 
 | Card | Status | Level | Created | Title |
 | --- | --- | --- | --- | --- |
+| [TC-062](task-cards/TC-062-align-status-reading-with-matum.md) | Done | L1 | 2026-12-29 | Align session-start status reading with the matum .ai/STATUS.md pattern |
 | [TC-061](task-cards/TC-061-auto-status-board.md) | Done | L1 | 2026-12-28 | Replace manual development-status.md closeout with auto-generated .ai/STATUS.md |
 | [TC-060](task-cards/TC-060-verify-gates-only-and-stamp-cache.md) | Done | L1 | 2026-12-28 | Eliminate redundant full test runs via --gates-only and .verify_stamp.json cache |
 | [TC-058](task-cards/TC-058-python-310-docs-sync.md) | Done | L0 | 2026-12-28 | Sync Python minimum version 3.10 across documentation and doctor remediation text |
 | [TC-057](task-cards/TC-057-enforce-python-startup-gate.md) | Done | L1 | 2026-12-28 | Enforce python>=3.10 startup gate in all tools entry points (sync matum ab8387f) |
-| [TC-056](task-cards/TC-056-python-min-version-sync.md) | Done | L0 | 2026-12-28 | Sync python min version >=3.10 from matum TC-0195 |
 
 ## Recent 5 Sessions
 
 | Date | Session | Topic |
 | --- | --- | --- |
+| 2026-12-29 | [SESSION-20261229-01](sessions/SESSION-20261229-01.md) |  |
 | 2026-12-28 | [SESSION-20261228-04](sessions/SESSION-20261228-04.md) |  |
 | 2026-12-28 | [SESSION-20261228-03](sessions/SESSION-20261228-03.md) |  |
 | 2026-12-28 | [SESSION-20261228-02](sessions/SESSION-20261228-02.md) | TC-058 Sync Python 3.10 minimum version across documentation |
 | 2026-12-28 | [SESSION-20261228-01](sessions/SESSION-20261228-01.md) | TC-055 Refresh the project status snapshot with measured values |
-| 2026-12-27 | [SESSION-20261227-02](sessions/SESSION-20261227-02.md) | TC-054 Lower CMake minimum version to 3.21 and align CMakePresets schema version to 3 |

@@ -61,7 +61,7 @@ source_of_truth: false
 
 This file answers one question: **which sections should I read for this task**. It is navigation, not a source of truth; content and line numbers follow each document.
 
-- **Read whole**: [`development-status.md`](./development-status.md) (<= 24 KB) and the latest handoff under `.ai/sessions/`.
+- **Read whole**: [`.ai/STATUS.md`](../.ai/STATUS.md) (auto-generated status board, <= 6 KB) and the latest handoff under `.ai/sessions/`; [`development-status.md`](./development-status.md) (<= 24 KB) is a milestone snapshot read on demand.
 - **Read by section**: find the start line here, then read 1-3 sections with `Read`'s `offset`/`limit`, never more than 150 lines at a time.
 - **Never read whole**: `development-log.md`, `test-cases.md`, `tests/test-cases.cmake`, Golden files and any build output. Locate with `grep`, then read by range.
 - **Granularity**: level-two headings. For finer anchors use `grep -n '^### ' <doc>`.
@@ -72,7 +72,7 @@ This file answers one question: **which sections should I read for this task**. 
 
 | Task type | Must read | As needed |
 | --- | --- | --- |
-| Any task | `AGENTS.md`, all of `development-status.md`, latest handoff | Section 2 of this file |
+| Any task | `AGENTS.md`, `.ai/STATUS.md`, latest handoff | Section 2 of this file, `development-status.md` on demand |
 | Kernel logic change | `high-level-design.md` sections 1-4, `testing.md` section 1.1 | The matching ADR |
 | Boot chain / console change | `high-level-design.md` sections 2-4, `testing.md` section 1.1 | `operations.md` section 2 |
 | Documentation batch | `index.md` sections 1/4/5, `testing.md` section 1.1 | The affected documents |

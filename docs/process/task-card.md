@@ -1,10 +1,10 @@
 ---
 title: Task Card Template and Rules
 doc_id: PROCESS-TASK-CARD
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2026-12-29
 source_of_truth: false
 ---
 
@@ -81,8 +81,8 @@ related_inv: [INV-01]
 - [ ] No new compiler warnings
 
 ## Documents to Sync
-- [ ] docs/development-status.md
-- [ ] docs/development-log.md
+- [ ] .ai/STATUS.md regenerated (python tools/gen_ai_index.py)
+- [ ] docs/development-status.md / docs/development-log.md (milestone boundaries only)
 - [ ] Design/specification sections and traceability row
 
 ## Actual Changes / Deviations (fill in when done)
