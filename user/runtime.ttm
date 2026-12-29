@@ -19,6 +19,8 @@ global sys_getpid
 global sys_yield
 global sys_sleep
 global sys_getcaps
+global sys_ipc_create
+global sys_ipc_grant
 
 extern main
 
@@ -138,4 +140,25 @@ sys_sleep:
 sys_getcaps:
     mov eax, 10
     syscall
+    ret
+
+// 11 ipc_create(out_fds: RDI) -> RAX (ADR-0044 §2.3)
+sys_ipc_create:
+    push rdi
+    mov rdi, rcx
+    mov eax, 11
+    syscall
+    pop rdi
+    ret
+
+// 12 ipc_grant(target_tid: RDI, fd: RSI) -> RAX (ADR-0044 §2.3)
+sys_ipc_grant:
+    push rdi
+    push rsi
+    mov rdi, rcx
+    mov rsi, rdx
+    mov eax, 12
+    syscall
+    pop rsi
+    pop rdi
     ret

@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.55
+version: 0.56
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-27
+last_reviewed: 2026-12-29
 category: plan
 source_of_truth: true
 ---
@@ -322,7 +322,11 @@ Exit criteria for P28 are met (2026-12-26): FR-39 `Implemented`, FR-21/FR-22/FR-
 
 Dropped (2026-12-27): ADR-0031 is `Rejected` and sibling Matum ADR-0040 (`Accepted`) routes Linux `x64-freestanding` to ELF64/SysV (Tatum native `#` dialect, `-f elf64`) instead of the MASM backend + Tatum `win64` objects, so the three-host image byte-compare matrix is cancelled and NFR-04 stays `Deferred`. Determinism is unchanged: INV-08/NFR-01 still require byte-identical repeated builds on the same host (verified on Windows). A future cross-host parity decision, if ever desired, requires a new ADR and Matum coordination.
 
-## 31. Sequencing rules
+## 31. Phase P30 — Capability-scoped unidirectional IPC channels (complete)
+
+P30 implements capability-scoped, directional, non-blocking byte-stream IPC channels (`ADR-0044` `Accepted` / `TC-063` `Done` / `FR-40` `Implemented`): `CAP_IPC = 0x10` (`CAP_ALL = 0x1F`), new grant profile `ipc` (`0x15`, leaving `default`/`console`/`none` unchanged), handle kinds `3` (`ipc_recv`) and `4` (`ipc_send`), a bounded 4x256-byte static ring-buffer pool, syscalls `11 ipc_create(out_fds)` and `12 ipc_grant(target_tid, fd)`, `read`/`write`/`close` extensions with `-11` (`EAGAIN`) and `-32` (`EPIPE`), `proc_teardown` handle cleanup, and Boot 30 `ipc_caps`.
+
+## 32. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

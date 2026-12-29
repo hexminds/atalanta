@@ -272,6 +272,8 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
         ("runtime", "wc", WC_SOURCE),
         ("runtime", "head", HEAD_SOURCE),
         ("runtime", "tail", TAIL_SOURCE),
+        ("runtime", "ipctest", IPCTEST_SOURCE),
+        ("runtime", "ipcrecv", IPCRECV_SOURCE),
         ("runtime", "scriptobj", P27_SCRIPT_NATIVE_SOURCE),
         ("runtime", "blob", kex_native_marker_source("blob-native-ran")),
         ("runtime", "untrusted", kex_native_marker_source("untrusted-native-ran")),
@@ -321,6 +323,16 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
         entries = [
             (KEX_DIR_CAPABILITY, 0,
              kex_capability_payload(CAP_CONSOLE | CAP_FS_READ, 0)),
+            (KEX_DIR_OBJECT, 0, native_obj),
+        ]
+        path = tmp / f"{name}.kex"
+        path.write_bytes(kex_inject_dirs(path.read_bytes(), entries))
+
+    # P30 (ADR-0044): capability-scoped IPC fixtures.
+    for name, req_caps in (("ipctest", CAP_CONSOLE | CAP_FS_READ | CAP_IPC),
+                           ("ipcrecv", CAP_CONSOLE | CAP_IPC)):
+        entries = [
+            (KEX_DIR_CAPABILITY, 0, kex_capability_payload(req_caps, 0)),
             (KEX_DIR_OBJECT, 0, native_obj),
         ]
         path = tmp / f"{name}.kex"
@@ -379,7 +391,7 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
     # at trust 1. forged.kex and legacy.kex are deliberately not anchored.
     trust2_names = ["hello", "args", "fileio", "iotest", "sleep",
                     "capcon", "capfs", "capnone", "capmem", "untrusted",
-                    "wc", "head", "tail"]
+                    "wc", "head", "tail", "ipctest", "ipcrecv"]
     trust1_bytes = [blob_bytes, script_bytes, mismatch_bytes, badscript_bytes]
     anchor_map: dict[bytes, int] = {}
     for name in trust2_names:

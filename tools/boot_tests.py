@@ -1012,6 +1012,33 @@ def _round_kex_objects(tmp: Path, mbr_bin: Path, ldr_bin: Path, krn_exe: Path, o
 def _round_userland_utils(tmp: Path, mbr_bin: Path, ldr_bin: Path, krn_exe: Path, os_img: Path, root_img: Path) -> None:
     run_boot29_userland_utils(tmp, mbr_bin, ldr_bin, krn_exe, root_img)
 
+def _round_ipc_caps(tmp: Path, mbr_bin: Path, ldr_bin: Path, krn_exe: Path, os_img: Path, root_img: Path) -> None:
+    # Boot 30: P30 capability-scoped IPC channels (ADR-0044).
+    os_ipc = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_ipc.img")
+    serial_ipc, _, _ = boot_and_drive(tmp, os_ipc, root_img, [
+        (b"start -w /bin/ipctest.kex\n", "ipctest: no-ipc-denied\nwait ok id=1 exit=0\n", 6.0),
+        (b"start --caps=ipc -w /bin/ipctest.kex\n", "ipctest: OK\nwait ok id=1 exit=0\n", 6.0),
+        (b"start /bin/sleep.kex\n", "start ok id=1\n", 4.0),
+        (b"start --caps=ipc -w /bin/ipctest.kex 1\n", "ipcgrant: denied\nwait ok id=2 exit=0\n", 6.0),
+        (b"kill 1\n", "kill ok\n", 4.0),
+        (b"start --caps=ipc /bin/ipcrecv.kex\n", "start ok id=1\n", 4.0),
+        (b"start --caps=ipc -w /bin/ipctest.kex 1\n", "ipcrecv: OK\n", 8.0),
+        (b"caps\n", "profile ipc mask=0x0000000000000015 classes=fs_read,console,ipc\n", 4.0),
+    ])
+    check("ipc_caps",
+          "ipctest: no-ipc-denied\nwait ok id=1 exit=0\n" in serial_ipc
+          and "ipctest: OK\nwait ok id=1 exit=0\n" in serial_ipc
+          and "ipcgrant: denied\nwait ok id=2 exit=0\n" in serial_ipc
+          and "ipcgrant: sent" in serial_ipc
+          and "ipc-xf\nipcrecv: OK" in serial_ipc
+          and "profile ipc mask=0x0000000000000015 classes=fs_read,console,ipc\n" in serial_ipc
+          and "ipctest: FAIL" not in serial_ipc
+          and "ipctest: no-ipc-FAIL" not in serial_ipc
+          and "ipcgrant: FAIL" not in serial_ipc
+          and "ipcrecv: FAIL" not in serial_ipc
+          and "PANIC" not in serial_ipc,
+          f"serial={serial_ipc[:4000]!r}")
+
 # Structured boot smoke round registry: (name, lpt_weight, is_fast, runner).
 # Higher lpt_weight starts earlier under ThreadPoolExecutor to minimize tail latency.
 BOOT_ROUNDS = [
@@ -1047,4 +1074,5 @@ BOOT_ROUNDS = [
     ('kex_caps', 85, False, _round_kex_caps),
     ('kex_objects', 90, True, _round_kex_objects),
     ('userland_utils', 100, True, _round_userland_utils),
+    ('ipc_caps', 88, True, _round_ipc_caps),
 ]

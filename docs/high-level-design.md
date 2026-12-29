@@ -1,10 +1,10 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.45
+version: 0.46
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-27
+last_reviewed: 2026-12-29
 category: design
 source_of_truth: true
 ---
@@ -388,3 +388,9 @@ The full decision is in [`adr/0036-ring3-batch-c-process-thread-kex-loader.md`](
 - **Thin ring-3 forwarders**: `cmd_wc`/`cmd_head`/`cmd_tail` build `/bin/<util>.kex` as `argv[0]`, skip the utility name and leading spaces, and pack the entire remaining `g_cmd` span as one `argv[1]` (no token splitting, so paths with interior spaces work). They call `start_launch(..., 1, 1)` with grant `0x5` and ignore the child exit code, preserving FR-21/FR-22 output, pipeline capture, redirection and the 37 built-in command count.
 - **Userland programs and manifests**: `/bin/wc.kex`, `/bin/head.kex` and `/bin/tail.kex` link with unchanged `user/runtime.ttm`, use only syscalls 0..10, cap every read/write slice at 4096 bytes, and keep `tail`'s 16384-byte buffer in module-level `.bss`. Build side injects type 7 (`0x5`, unlimited memory) and type 11 native metadata in one `kex_inject_dirs` call, adds the three names to `trust2_names`, extends `P27_DISK_FILES` from 19 to 22 `/bin` seeds, and adds Boot 29 `userland_utils` with all 28 prior rounds unchanged. Both Golden hashes are regenerated from measured byte-identical builds; `kernel.exe` is `397312` bytes and `trust_anchors.obj` has 17 anchors.
 - **Non-goals and cross-references**: interactive keyboard stdin, isolated concurrent pipes, ring-3 `cat` migration, utility count flags, writable file handles, new syscall numbers and the 37-command count are unchanged. This refines ADR-0039 §2.3 only for piped stdin; `docs/adr/0039` §6 records the implementation note, and P29 cross-host byte identity is dropped (ADR-0031 `Rejected`, Matum ADR-0040).
+
+## 39. Decided by ADR-0044
+
+- **Capability bit and grant profile**: `kernel/kernel.mtm` adds `CAP_IPC = 0x10` (`CAP_ALL = 0x1F`), appends `ipc 21` (`CAP_FS_READ | CAP_CONSOLE | CAP_IPC`) to `CAP_PROFILE_TABLE` ahead of `none 0`, appends `ipc` to `CAP_CLASS_NAMES`, and updates `cap_print_classes` from `bit < 4` to `bit < 5` so `caps` prints all 5 class bits. Existing `default` (`0x5`), `console` (`0x4`) and `none` (`0x0`) profiles stay unchanged.
+- **Directional handles and bounded channel pool**: the per-process 8-slot handle table gains kinds `3` (`ipc_recv`) and `4` (`ipc_send`), reusing `g_handle_cluster` to store channel index `0..3`. A static 1 KiB pool (`g_ipc_active[4]`, `g_ipc_buf[1024]`, `g_ipc_head[4]`, `g_ipc_tail[4]`, `g_ipc_len[4]`, `g_ipc_readers[4]`, `g_ipc_writers[4]`) implements 4 unidirectional 256-byte FIFO ring buffers with zero heap allocation and no ambient name lookup.
+- **Syscalls and lifecycle**: `syscall_dispatch` adds `11 ipc_create(out_fds)` and `12 ipc_grant(target_tid, fd)` (exposed in `user/runtime.ttm` as `sys_ipc_create`/`sys_ipc_grant`) and extends `read` (3), `write` (4) and `close` (5) for kinds `3`/`4`. `ipc_grant` enforces `CAP_IPC` on both caller and target and rejects non-IPC handles (`-9`) and kernel/self targets (`-22`). Non-blocking I/O returns `-11` (`EAGAIN`) when empty-with-writers or full-with-readers and `-32` (`EPIPE`) when writing with zero readers. `proc_teardown` invokes `ipc_close_handle` for kinds `3`/`4` so exiting processes never leak channel slots or strand EOF.

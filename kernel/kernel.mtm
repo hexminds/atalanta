@@ -262,7 +262,18 @@ let CAP_FS_READ: u64;
 let CAP_FS_WRITE: u64;
 let CAP_CONSOLE: u64;
 let CAP_SPAWN: u64;
+let CAP_IPC: u64;
 let CAP_ALL: u64;
+
+// ---- Capability-scoped IPC channel pool (ADR-0044 §2.2) ----
+// 4 unidirectional FIFO ring buffers (256 bytes each, 1 KiB static storage).
+let g_ipc_active: i32[4];
+let g_ipc_buf: u8[1024];
+let g_ipc_head: i32[4];
+let g_ipc_tail: i32[4];
+let g_ipc_len: i32[4];
+let g_ipc_readers: i32[4];
+let g_ipc_writers: i32[4];
 
 // P27 object metadata admission (ADR-0042 §2.2-§2.5): dispatch table rows of
 // 4 u64 values (object_kind, exec_policy, interpreter_id, action) and the
@@ -1252,9 +1263,189 @@ unsafe function cap_init(): void {
     CAP_FS_WRITE = cast(u64, 0x2);
     CAP_CONSOLE = cast(u64, 0x4);
     CAP_SPAWN = cast(u64, 0x8);
-    CAP_ALL = cast(u64, 0xF);
-    CAP_PROFILE_TABLE = "default 5 console 4 none 0";
-    CAP_CLASS_NAMES = "fs_read fs_write console spawn";
+    CAP_IPC = cast(u64, 0x10);
+    CAP_ALL = cast(u64, 0x1F);
+    CAP_PROFILE_TABLE = "default 5 console 4 ipc 21 none 0";
+    CAP_CLASS_NAMES = "fs_read fs_write console spawn ipc";
+    let c: i32 = 0;
+    while (c < 4) {
+        g_ipc_active[c] = 0;
+        g_ipc_head[c] = 0;
+        g_ipc_tail[c] = 0;
+        g_ipc_len[c] = 0;
+        g_ipc_readers[c] = 0;
+        g_ipc_writers[c] = 0;
+        c = c + 1;
+    }
+}
+
+// ---- Capability-scoped IPC helpers (ADR-0044 §2.2-§2.4) ----
+unsafe function ipc_close_handle(pid: i32, fd: i32): void {
+    let idx: i32 = pid * 8 + fd;
+    let kind: i32 = g_handle_kind[idx];
+    if (kind != 3 && kind != 4) { return; }
+    let chan: i32 = cast(i32, g_handle_cluster[idx]);
+    g_handle_kind[idx] = 0;
+    g_handle_cluster[idx] = cast(u32, 0);
+    g_handle_size[idx] = cast(u32, 0);
+    g_handle_pos[idx] = cast(u32, 0);
+    if (chan < 0 || chan >= 4 || g_ipc_active[chan] == 0) { return; }
+    if (kind == 3 && g_ipc_readers[chan] > 0) {
+        g_ipc_readers[chan] = g_ipc_readers[chan] - 1;
+    }
+    if (kind == 4 && g_ipc_writers[chan] > 0) {
+        g_ipc_writers[chan] = g_ipc_writers[chan] - 1;
+    }
+    if (g_ipc_readers[chan] == 0 && g_ipc_writers[chan] == 0) {
+        g_ipc_active[chan] = 0;
+        g_ipc_head[chan] = 0;
+        g_ipc_tail[chan] = 0;
+        g_ipc_len[chan] = 0;
+    }
+}
+
+unsafe function ipc_create_pair(frame: pointer(IrqContext), pid: i32): i64 {
+    if (cap_check(pid, CAP_IPC) == 0) { return cast(i64, -1); }
+    if (user_range_ok(g_cur_cr3, frame.rdi, cast(u64, 8), cast(u64, 7)) == 0) {
+        return cast(i64, -14);
+    }
+    let base: i32 = pid * 8;
+    let rfd: i32 = -1;
+    let wfd: i32 = -1;
+    let slot: i32 = 0;
+    while (slot < 8) {
+        if (g_handle_kind[base + slot] == 0) {
+            if (rfd < 0) { rfd = slot; }
+            elseif (wfd < 0) { wfd = slot; }
+        }
+        slot = slot + 1;
+    }
+    if (rfd < 0 || wfd < 0) { return cast(i64, -24); }
+    let chan: i32 = -1;
+    let c: i32 = 0;
+    while (c < 4) {
+        if (g_ipc_active[c] == 0) { chan = c; break; }
+        c = c + 1;
+    }
+    if (chan < 0) { return cast(i64, -12); }
+    g_ipc_active[chan] = 1;
+    g_ipc_head[chan] = 0;
+    g_ipc_tail[chan] = 0;
+    g_ipc_len[chan] = 0;
+    g_ipc_readers[chan] = 1;
+    g_ipc_writers[chan] = 1;
+    g_handle_kind[base + rfd] = 3;
+    g_handle_cluster[base + rfd] = cast(u32, chan);
+    g_handle_size[base + rfd] = cast(u32, 0);
+    g_handle_pos[base + rfd] = cast(u32, 0);
+    g_handle_kind[base + wfd] = 4;
+    g_handle_cluster[base + wfd] = cast(u32, chan);
+    g_handle_size[base + wfd] = cast(u32, 0);
+    g_handle_pos[base + wfd] = cast(u32, 0);
+    let out: u8[8];
+    out[0] = cast(u8, rfd & 255); out[1] = cast(u8, 0);
+    out[2] = cast(u8, 0); out[3] = cast(u8, 0);
+    out[4] = cast(u8, wfd & 255); out[5] = cast(u8, 0);
+    out[6] = cast(u8, 0); out[7] = cast(u8, 0);
+    user_copy_out(g_cur_cr3, frame.rdi, cast(pointer(u8), address(out[0])), cast(u64, 8));
+    return cast(i64, 0);
+}
+
+unsafe function ipc_grant(frame: pointer(IrqContext), pid: i32): i64 {
+    if (cap_check(pid, CAP_IPC) == 0) { return cast(i64, -1); }
+    let raw_tid: u64 = frame.rdi;
+    let fd: u64 = frame.rsi;
+    if (fd >= cast(u64, 8)) { return cast(i64, -9); }
+    let src_idx: i32 = pid * 8 + cast(i32, fd);
+    let kind: i32 = g_handle_kind[src_idx];
+    if (kind != 3 && kind != 4) { return cast(i64, -9); }
+    if (raw_tid >= cast(u64, 8)) { return cast(i64, -3); }
+    let tid: i32 = cast(i32, raw_tid);
+    if (g_thread_state[tid] == 0) { return cast(i64, -3); }
+    let tpid: i32 = g_thread_proc[tid];
+    if (tpid <= 0 || tpid == pid) { return cast(i64, -22); }
+    if (cap_check(tpid, CAP_IPC) == 0) { return cast(i64, -1); }
+    let chan: i32 = cast(i32, g_handle_cluster[src_idx]);
+    if (chan < 0 || chan >= 4 || g_ipc_active[chan] == 0) { return cast(i64, -9); }
+    let tbase: i32 = tpid * 8;
+    let slot: i32 = 0;
+    while (slot < 8 && g_handle_kind[tbase + slot] != 0) { slot = slot + 1; }
+    if (slot >= 8) { return cast(i64, -24); }
+    g_handle_kind[tbase + slot] = kind;
+    g_handle_cluster[tbase + slot] = cast(u32, chan);
+    g_handle_size[tbase + slot] = cast(u32, 0);
+    g_handle_pos[tbase + slot] = cast(u32, 0);
+    if (kind == 3) { g_ipc_readers[chan] = g_ipc_readers[chan] + 1; }
+    else { g_ipc_writers[chan] = g_ipc_writers[chan] + 1; }
+    return cast(i64, slot);
+}
+
+unsafe function ipc_read(frame: pointer(IrqContext), pid: i32, idx: i32): i64 {
+    if (cap_check(pid, CAP_IPC) == 0) { return cast(i64, -1); }
+    let len: u64 = frame.rdx;
+    if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 7)) == 0) {
+        return cast(i64, -14);
+    }
+    if (len == cast(u64, 0)) { return cast(i64, 0); }
+    let chan: i32 = cast(i32, g_handle_cluster[idx]);
+    if (chan < 0 || chan >= 4 || g_ipc_active[chan] == 0) { return cast(i64, -9); }
+    let avail: i32 = g_ipc_len[chan];
+    if (avail == 0) {
+        if (g_ipc_writers[chan] == 0) { return cast(i64, 0); }
+        return cast(i64, -11);
+    }
+    let want: i32 = cast(i32, len);
+    if (want > avail) { want = avail; }
+    let base: i32 = chan * 256;
+    let head: i32 = g_ipc_head[chan];
+    let i: i32 = 0;
+    let page: u64 = cast(u64, 0);
+    while (i < want) {
+        let va: u64 = frame.rsi + cast(u64, i);
+        let off: u64 = va & cast(u64, 4095);
+        if (i == 0 || off == cast(u64, 0)) {
+            page = user_page_perm(g_cur_cr3, va, cast(u64, 7));
+        }
+        dereference(cast(pointer(u8), page + off)) = g_ipc_buf[base + head];
+        head = (head + 1) & 255;
+        i = i + 1;
+    }
+    g_ipc_head[chan] = head;
+    g_ipc_len[chan] = avail - want;
+    return cast(i64, want);
+}
+
+unsafe function ipc_write(frame: pointer(IrqContext), pid: i32, idx: i32): i64 {
+    if (cap_check(pid, CAP_IPC) == 0) { return cast(i64, -1); }
+    let len: u64 = frame.rdx;
+    if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 5)) == 0) {
+        return cast(i64, -14);
+    }
+    if (len == cast(u64, 0)) { return cast(i64, 0); }
+    let chan: i32 = cast(i32, g_handle_cluster[idx]);
+    if (chan < 0 || chan >= 4 || g_ipc_active[chan] == 0) { return cast(i64, -9); }
+    if (g_ipc_readers[chan] == 0) { return cast(i64, -32); }
+    let space: i32 = 256 - g_ipc_len[chan];
+    if (space == 0) { return cast(i64, -11); }
+    let want: i32 = cast(i32, len);
+    if (want > space) { want = space; }
+    let base: i32 = chan * 256;
+    let tail: i32 = g_ipc_tail[chan];
+    let i: i32 = 0;
+    let page: u64 = cast(u64, 0);
+    while (i < want) {
+        let va: u64 = frame.rsi + cast(u64, i);
+        let off: u64 = va & cast(u64, 4095);
+        if (i == 0 || off == cast(u64, 0)) {
+            page = user_page_perm(g_cur_cr3, va, cast(u64, 5));
+        }
+        g_ipc_buf[base + tail] = dereference(cast(pointer(u8), page + off));
+        tail = (tail + 1) & 255;
+        i = i + 1;
+    }
+    g_ipc_tail[chan] = tail;
+    g_ipc_len[chan] = g_ipc_len[chan] + want;
+    return cast(i64, want);
 }
 
 // P27 object dispatch and forbidden-command tables (ADR-0042 §2.5/§2.6, INV-03).
@@ -1325,7 +1516,7 @@ unsafe function cap_print_classes(mask: u64): void {
     let printed: i32 = 0;
     let p: pointer(u8) = CAP_CLASS_NAMES;
     let bit: i32 = 0;
-    while (bit < 4) {
+    while (bit < 5) {
         let nlen: i32 = 0;
         while (dereference(p + cast(i32, nlen)) != cast(u8, 32) &&
                dereference(p + cast(i32, nlen)) != cast(u8, 0)) { nlen = nlen + 1; }
@@ -1441,6 +1632,8 @@ unsafe function handle_read(frame: pointer(IrqContext), pid: i32): i64 {
     let idx: i32 = pid * 8 + cast(i32, fd);
     let kind: i32 = g_handle_kind[idx];
     if (kind == 0) { return cast(i64, -9); }
+    if (kind == 3) { return ipc_read(frame, pid, idx); }
+    if (kind == 4) { return cast(i64, -9); }
     if (kind == 1) {
         if (cap_check(pid, CAP_CONSOLE) == 0) { return cast(i64, -1); }
         if (fd == cast(u64, 0)) {
@@ -1512,6 +1705,7 @@ unsafe function handle_write(frame: pointer(IrqContext), pid: i32): i64 {
     if (len > cast(u64, 4096)) { return cast(i64, -22); }
     if (fd >= cast(u64, 8)) { return cast(i64, -9); }
     let idx: i32 = pid * 8 + cast(i32, fd);
+    if (g_handle_kind[idx] == 4) { return ipc_write(frame, pid, idx); }
     if (g_handle_kind[idx] != 1) { return cast(i64, -9); }
     if (fd == cast(u64, 0)) { return cast(i64, -9); }
     if (cap_check(pid, CAP_CONSOLE) == 0) { return cast(i64, -1); }
@@ -1704,7 +1898,13 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
             return cast(u64, frame);
         }
         let idx: i32 = pid * 8 + cast(i32, fd);
-        if (g_handle_kind[idx] != 2) {
+        let ckind: i32 = g_handle_kind[idx];
+        if (ckind == 3 || ckind == 4) {
+            ipc_close_handle(pid, cast(i32, fd));
+            frame.rax = cast(u64, 0);
+            return cast(u64, frame);
+        }
+        if (ckind != 2) {
             frame.rax = cast(u64, cast(i64, -9));
             return cast(u64, frame);
         }
@@ -1760,6 +1960,22 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
             return cast(u64, frame);
         }
         frame.rax = g_proc_caps[cpid];
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 11)) {
+        let ipid: i32 = g_thread_proc[g_cur_thread];
+        if (ipid <= 0) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        frame.rax = cast(u64, ipc_create_pair(frame, ipid));
+        return cast(u64, frame);
+    } elseif (sysno == cast(u64, 12)) {
+        let gpid: i32 = g_thread_proc[g_cur_thread];
+        if (gpid <= 0) {
+            frame.rax = cast(u64, cast(i64, -22));
+            return cast(u64, frame);
+        }
+        frame.rax = cast(u64, ipc_grant(frame, gpid));
         return cast(u64, frame);
     }
     frame.rax = cast(u64, cast(i64, -38));
@@ -2351,7 +2567,12 @@ unsafe function proc_teardown(proc: i32): void {
     g_proc_stdin_pos[proc] = cast(u32, 0);
     let h: i32 = 0;
     while (h < 8) {
-        g_handle_kind[proc * 8 + h] = 0;
+        let hkind: i32 = g_handle_kind[proc * 8 + h];
+        if (hkind == 3 || hkind == 4) {
+            ipc_close_handle(proc, h);
+        } else {
+            g_handle_kind[proc * 8 + h] = 0;
+        }
         h = h + 1;
     }
     if (code != cast(u64, 0)) {

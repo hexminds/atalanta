@@ -65,16 +65,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 37 KB / 85 lines
+### `docs/requirements.md` — 38 KB / 86 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 34.0 |
-| `## 2. Non-functional requirements` | 61 | 1.6 |
-| `## 3. Users` | 71 | 0.3 |
-| `## 4. Rules` | 79 | 0.4 |
+| `## 1. Functional requirements` | 16 | 34.8 |
+| `## 2. Non-functional requirements` | 62 | 1.6 |
+| `## 3. Users` | 72 | 0.3 |
+| `## 4. Rules` | 80 | 0.4 |
 
-### `docs/high-level-design.md` — 70 KB / 391 lines
+### `docs/high-level-design.md` — 71 KB / 397 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -116,19 +116,20 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 36. Decided by ADR-0041` | 367 | 4.2 |
 | `## 37. Decided by ADR-0042` | 376 | 5.9 |
 | `## 38. Decided by ADR-0043` | 384 | 2.5 |
+| `## 39. Decided by ADR-0044` | 392 | 1.5 |
 
-### `docs/testing.md` — 24 KB / 102 lines
+### `docs/testing.md` — 25 KB / 103 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
 | `## 2. Gates` | 36 | 0.6 |
-| `## 3. Tests` | 47 | 20.4 |
-| `## 4. External dependencies` | 80 | 0.3 |
-| `## 5. Golden policy` | 84 | 0.4 |
-| `## 6. Test data` | 88 | 0.1 |
-| `## 7. Forbidden practices` | 92 | 0.2 |
-| `## 8. Reporting` | 99 | 0.2 |
+| `## 3. Tests` | 47 | 21.1 |
+| `## 4. External dependencies` | 81 | 0.3 |
+| `## 5. Golden policy` | 85 | 0.4 |
+| `## 6. Test data` | 89 | 0.1 |
+| `## 7. Forbidden practices` | 93 | 0.2 |
+| `## 8. Reporting` | 100 | 0.2 |
 
 ### `docs/operations.md` — 7 KB / 97 lines
 
@@ -151,11 +152,11 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 4. Filesystem and privacy` | 45 | 0.2 |
 | `## 5. Known gaps` | 49 | 0.6 |
 
-### `docs/traceability.md` — 21 KB / 66 lines
+### `docs/traceability.md` — 22 KB / 67 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## Gaps` | 63 | 7.0 |
+| `## Gaps` | 64 | 7.0 |
 
 ### `docs/c-coding-style.md` — 4 KB / 89 lines
 
@@ -181,7 +182,7 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 3. Decision boundaries` | 40 | 0.3 |
 | `## 4. Maintenance` | 47 | 0.2 |
 
-### `docs/plan/roadmap.md` — 45 KB / 332 lines
+### `docs/plan/roadmap.md` — 46 KB / 336 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
@@ -215,7 +216,8 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 28. Phase P27 — Object metadata layer and zero-guess loader (complete)` | 301 | 1.3 |
 | `## 29. Phase P28 — Userland utility migration and ring-3 piped stdin (ADR accepted / complete)` | 311 | 1.9 |
 | `## 30. Phase P29 — Cross-host byte-identity and three-host CI matrix (dropped)` | 321 | 0.6 |
-| `## 31. Sequencing rules` | 325 | 0.5 |
+| `## 31. Phase P30 — Capability-scoped unidirectional IPC channels (complete)` | 325 | 0.6 |
+| `## 32. Sequencing rules` | 329 | 0.5 |
 
 ### `docs/plan/risks.md` — 3 KB / 33 lines
 

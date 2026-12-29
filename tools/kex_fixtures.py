@@ -252,6 +252,7 @@ CAP_FS_READ = 0x01
 CAP_FS_WRITE = 0x02
 CAP_CONSOLE = 0x04
 CAP_SPAWN = 0x08
+CAP_IPC = 0x10
 KEX_DIR_CAPABILITY = 7
 KEX_DIR_RESOURCES = 9
 KEX_DIR_OBJECT = 11
@@ -280,7 +281,136 @@ P27_DISK_FILES = [
     "untrusted.kex", "forged.kex", "plain.kex", "legacy.kex",
     "mismatch.kex", "badscript.kex",
     "wc.kex", "head.kex", "tail.kex",
+    "ipctest.kex", "ipcrecv.kex",
 ]
+
+# P30 (ADR-0044): capability-scoped IPC test fixtures.
+IPCTEST_SOURCE = """extern function sys_putstr(s: pointer(u8)): i64;
+extern function sys_getcaps(): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+extern function sys_ipc_create(out_fds: pointer(i32)): i64;
+extern function sys_ipc_grant(target_tid: i64, fd: i64): i64;
+
+export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+    let fds: i32[2];
+    let buf: u8[260];
+    let fds_p: pointer(i32) = cast(pointer(i32), address(fds[0]));
+    let b: pointer(u8) = cast(pointer(u8), address(buf[0]));
+    if (argc >= 2) {
+        let arg1: pointer(u8) = dereference(argv + 1);
+        let target: i64 = cast(i64, dereference(arg1) - cast(u8, 48));
+        if (sys_ipc_create(fds_p) != 0) {
+            sys_putstr("ipcgrant: create-fail\\n");
+            return 1;
+        }
+        let gr: i64 = sys_ipc_grant(target, cast(i64, fds[0]));
+        if (gr == cast(i64, -1)) {
+            sys_close(cast(i64, fds[0]));
+            sys_close(cast(i64, fds[1]));
+            sys_putstr("ipcgrant: denied\\n");
+            return 0;
+        }
+        if (gr >= 0) {
+            let msg: pointer(u8) = "ipc-xf";
+            let wr: i64 = sys_write(cast(i64, fds[1]), msg, 6);
+            sys_close(cast(i64, fds[0]));
+            sys_close(cast(i64, fds[1]));
+            if (wr == 6) {
+                sys_putstr("ipcgrant: sent\\n");
+                return 0;
+            }
+        } else {
+            sys_close(cast(i64, fds[0]));
+            sys_close(cast(i64, fds[1]));
+        }
+        sys_putstr("ipcgrant: FAIL\\n");
+        return 1;
+    }
+    if ((sys_getcaps() & cast(i64, 16)) == 0) {
+        if (sys_ipc_create(fds_p) == cast(i64, -1)) {
+            sys_putstr("ipctest: no-ipc-denied\\n");
+            return 0;
+        }
+        sys_putstr("ipctest: no-ipc-FAIL\\n");
+        return 1;
+    }
+    let ok: i64 = 0;
+    if (sys_ipc_create(fds_p) == 0 && fds[0] != fds[1]) { ok = ok + 1; }
+    let rfd: i64 = cast(i64, fds[0]);
+    let wfd: i64 = cast(i64, fds[1]);
+    if (sys_read(rfd, b, 8) == cast(i64, -11)) { ok = ok + 1; }
+    if (sys_write(rfd, b, 1) == cast(i64, -9)) { ok = ok + 1; }
+    if (sys_read(wfd, b, 1) == cast(i64, -9)) { ok = ok + 1; }
+    let hi: pointer(u8) = "hi!";
+    if (sys_write(wfd, hi, 3) == 3) { ok = ok + 1; }
+    if (sys_read(rfd, b, 8) == 3 && buf[0] == cast(u8, 104) && buf[1] == cast(u8, 105) && buf[2] == cast(u8, 33)) { ok = ok + 1; }
+    if (sys_close(wfd) == 0 && sys_read(rfd, b, 8) == 0) { ok = ok + 1; }
+    if (sys_close(rfd) == 0) { ok = ok + 1; }
+    if (sys_ipc_create(fds_p) == 0) {
+        rfd = cast(i64, fds[0]);
+        wfd = cast(i64, fds[1]);
+        if (sys_close(rfd) == 0 && sys_write(wfd, hi, 1) == cast(i64, -32)) { ok = ok + 1; }
+        sys_close(wfd);
+    }
+    let loops: i64 = 0;
+    let reuse_ok: i64 = 1;
+    while (loops < 6) {
+        if (sys_ipc_create(fds_p) != 0) { reuse_ok = 0; }
+        else {
+            sys_close(cast(i64, fds[0]));
+            sys_close(cast(i64, fds[1]));
+        }
+        loops = loops + 1;
+    }
+    if (reuse_ok == 1) { ok = ok + 1; }
+    if (sys_ipc_create(fds_p) == 0) {
+        rfd = cast(i64, fds[0]);
+        wfd = cast(i64, fds[1]);
+        if (sys_ipc_grant(0, wfd) == cast(i64, -22)) { ok = ok + 1; }
+        if (sys_ipc_grant(9, wfd) == cast(i64, -3)) { ok = ok + 1; }
+        if (sys_ipc_grant(1, 1) == cast(i64, -9)) { ok = ok + 1; }
+        let full: i64 = sys_write(wfd, b, 256);
+        let over: i64 = sys_write(wfd, b, 1);
+        if (full == 256 && over == cast(i64, -11)) { ok = ok + 1; }
+        sys_close(rfd);
+        sys_close(wfd);
+    }
+    if (ok == 14) {
+        sys_putstr("ipctest: OK\\n");
+        return 0;
+    }
+    sys_putstr("ipctest: FAIL\\n");
+    return cast(i32, ok);
+}
+"""
+
+IPCRECV_SOURCE = """extern function sys_putstr(s: pointer(u8)): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+extern function sys_sleep(ms: i64): i64;
+
+export unsafe function main(): i32 {
+    let buf: u8[32];
+    let b: pointer(u8) = cast(pointer(u8), address(buf[0]));
+    let tries: i64 = 0;
+    while (tries < 150) {
+        let n: i64 = sys_read(3, b, 32);
+        if (n > 0) {
+            sys_write(1, b, n);
+            sys_putstr("\\nipcrecv: OK\\n");
+            sys_close(3);
+            return 0;
+        }
+        sys_sleep(10);
+        tries = tries + 1;
+    }
+    sys_putstr("ipcrecv: FAIL\\n");
+    return 1;
+}
+"""
 
 P27_SCRIPT_TEXT = b"#! /bin/should-be-ignored\ncd /etc\npwd\necho script-alpha\necho script-beta\n"
 P27_BAD_SCRIPT_TEXT = b"echo badscript-line-one\necho safe-stage | start /bin/hello.kex\n"

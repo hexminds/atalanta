@@ -1,10 +1,10 @@
 ---
 title: KEX v2 Executable Format Specification and Atalanta Design
 doc_id: KEX-FORMAT
-version: 0.6
+version: 0.7
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-26
+last_reviewed: 2026-12-29
 category: design
 source_of_truth: false
 ---
@@ -289,7 +289,7 @@ struct KexObjectMeta {
 
 The initial RSP is 16-byte aligned. Eight-byte words contain argc, the argv pointers and a zero terminator, the envp pointers and a zero terminator, then auxiliary type/value pairs terminated by a zero pair. The auxiliary types are 1 for base address, 2 for entry address, 3 for page size, 4 for the TLS template and 5 for the random seed address. Types 4 and 5 have value zero in this increment. The crt0 stub calls main(argc, argv, envp) with Win64 stack alignment and 32 bytes of shadow space, then calls exit with the return value.
 
-The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9; a negative result is an error. Syscalls 0..10: 0 `putstr(s)`, 1 `exit(status)`, 2 `open(path, flags)`, 3 `read(fd, buf, len)`, 4 `write(fd, buf, len)`, 5 `close(fd)`, 6 `wait(tid)`, 7 `getpid()`, 8 `yield()`, 9 `sleep(ms)` (ADR-0039), and 10 `getcaps()` returning the caller's effective capability mask (ADR-0041); unknown numbers return -38. Capability-class violations return `-1` (`EPERM`), with handle-level errors unchanged (ADR-0041 §2.5). RCX and R11 are clobbered by the instruction. An Atalanta-owned `user/runtime.ttm` stub provides `_start` and the `sys_*` wrappers; Matum user programs compile as Win64 objects and link with it via `tatum-link --target=kex --image-base=0x8000000000 -e _start` (ADR-0039 §2.5). P27 (ADR-0042) adds no syscall numbers (still 0..10) and no built-in Hermes commands (still 37); script objects execute synchronously in the shell and create no ring-3 thread. P28 (ADR-0043) adds `/bin/wc.kex`, `/bin/head.kex` and `/bin/tail.kex` as ring-3 programs linked with the same `user/runtime.ttm`, but still no syscall numbers (0..10) and no new built-in command names (37): their forwarders pack the image path as `argv[0]` and the trimmed tail as a single `argv[1]`, and fd 0 `read` serves a per-process piped-stdin snapshot (`has`/`len`/`pos`) with `-38` only when no pipe was active at launch and `0` at EOF for an empty pipe.
+The syscall number and return value use RAX. Arguments use RDI, RSI, RDX, R10, R8 and R9; a negative result is an error. Syscalls 0..10: 0 `putstr(s)`, 1 `exit(status)`, 2 `open(path, flags)`, 3 `read(fd, buf, len)`, 4 `write(fd, buf, len)`, 5 `close(fd)`, 6 `wait(tid)`, 7 `getpid()`, 8 `yield()`, 9 `sleep(ms)` (ADR-0039), and 10 `getcaps()` returning the caller's effective capability mask (ADR-0041); unknown numbers return -38. Capability-class violations return `-1` (`EPERM`), with handle-level errors unchanged (ADR-0041 §2.5). RCX and R11 are clobbered by the instruction. An Atalanta-owned `user/runtime.ttm` stub provides `_start` and the `sys_*` wrappers; Matum user programs compile as Win64 objects and link with it via `tatum-link --target=kex --image-base=0x8000000000 -e _start` (ADR-0039 §2.5). P27 (ADR-0042) adds no syscall numbers (still 0..10) and no built-in Hermes commands (still 37); script objects execute synchronously in the shell and create no ring-3 thread. P28 (ADR-0043) adds `/bin/wc.kex`, `/bin/head.kex` and `/bin/tail.kex` as ring-3 programs linked with the same `user/runtime.ttm`, but still no syscall numbers (0..10) and no new built-in command names (37): their forwarders pack the image path as `argv[0]` and the trimmed tail as a single `argv[1]`, and fd 0 `read` serves a per-process piped-stdin snapshot (`has`/`len`/`pos`) with `-38` only when no pipe was active at launch and `0` at EOF for an empty pipe. P30 (ADR-0044) adds `CAP_IPC` (`0x10`, `ipc` profile `0x15`), handle kinds `3` (`ipc_recv`) and `4` (`ipc_send`), two new syscalls — `11 ipc_create(out_fds)` and `12 ipc_grant(target_tid, fd)` — plus `read`/`write`/`close` extensions for IPC handles and error codes `-11` (`EAGAIN`) and `-32` (`EPIPE`).
 
 ## 5. Toolchain guidance
 
