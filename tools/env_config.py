@@ -158,14 +158,14 @@ def resolve_matumc(
 ) -> tuple[str | None, str]:
     parent = repo_root.parent
     cands = [
-        parent / "matum" / "build" / "release" / "bin" / "matumc.exe",
-        parent / "matum" / "build" / "release" / "bin" / "matumc",
-        parent / "matum" / "build" / "release" / "matumc.exe",
-        parent / "matum" / "build" / "release" / "matumc",
         parent / "matum" / "build" / "debug" / "bin" / "matumc.exe",
         parent / "matum" / "build" / "debug" / "bin" / "matumc",
         parent / "matum" / "build" / "debug" / "matumc.exe",
         parent / "matum" / "build" / "debug" / "matumc",
+        parent / "matum" / "build" / "release" / "bin" / "matumc.exe",
+        parent / "matum" / "build" / "release" / "bin" / "matumc",
+        parent / "matum" / "build" / "release" / "matumc.exe",
+        parent / "matum" / "build" / "release" / "matumc",
         parent / "matum" / "build" / "matumc.exe",
         parent / "matum" / "build" / "matumc",
         parent / "matum" / "build-release" / "matumc.exe",
@@ -186,8 +186,8 @@ def resolve_matumc(
 def _tatum_candidates(exe_names: tuple[str, ...], repo_root: Path) -> list[Path]:
     parent = repo_root.parent
     rels = (
-        "tatum/build/release/bin",
         "tatum/build/debug/bin",
+        "tatum/build/release/bin",
         "tatum/build/bin",
         "tatum/build-release/bin",
         "tatum/build-release/bin/Release",
