@@ -1039,6 +1039,28 @@ def _round_ipc_caps(tmp: Path, mbr_bin: Path, ldr_bin: Path, krn_exe: Path, os_i
           and "PANIC" not in serial_ipc,
           f"serial={serial_ipc[:4000]!r}")
 
+def _round_kex_file_write(tmp: Path, mbr_bin: Path, ldr_bin: Path, krn_exe: Path, os_img: Path, root_img: Path) -> None:
+    # Boot 31: P31 capability-scoped writable file handles (ADR-0045).
+    os_fw = pack_floppy(tmp, mbr_bin, ldr_bin, krn_exe, "os_fw.img")
+    serial_fw, _, _ = boot_and_drive(tmp, os_fw, root_img, [
+        (b"start -w /bin/fwtest.kex\n", "fwtest: no-write-denied\nwait ok id=1 exit=0\n", 6.0),
+        (b"start --caps=fsrw -w /bin/fwtest.kex\n", "fwtest: OK\nwait ok id=1 exit=0\n", 8.0),
+        (b"start --caps=fsrw -w /bin/fwtest.kex dirty\n", "fwtest: dirty-exit\nwait ok id=1 exit=0\n", 6.0),
+        (b"cat /FW.TXT\n", "ok\n", 4.0),
+        (b"caps\n", "profile fsrw mask=0x0000000000000007 classes=fs_read,fs_write,console\n", 4.0),
+    ])
+    check("kex_file_write",
+          "fwtest: no-write-denied\nwait ok id=1 exit=0\n" in serial_fw
+          and "fwtest: OK\nwait ok id=1 exit=0\n" in serial_fw
+          and "fwtest: dirty-exit\nwait ok id=1 exit=0\n" in serial_fw
+          and "DIRTY" not in serial_fw
+          and "profile fsrw mask=0x0000000000000007 classes=fs_read,fs_write,console\n" in serial_fw
+          and "fwtest: FAIL" not in serial_fw
+          and "fwtest: no-write-FAIL" not in serial_fw
+          and "fwtest: dirty-FAIL" not in serial_fw
+          and "PANIC" not in serial_fw,
+          f"serial={serial_fw[:4000]!r}")
+
 # Structured boot smoke round registry: (name, lpt_weight, is_fast, runner).
 # Higher lpt_weight starts earlier under ThreadPoolExecutor to minimize tail latency.
 BOOT_ROUNDS = [
@@ -1075,4 +1097,5 @@ BOOT_ROUNDS = [
     ('kex_objects', 90, True, _round_kex_objects),
     ('userland_utils', 100, True, _round_userland_utils),
     ('ipc_caps', 88, True, _round_ipc_caps),
+    ('kex_file_write', 86, True, _round_kex_file_write),
 ]

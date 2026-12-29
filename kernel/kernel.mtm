@@ -275,6 +275,15 @@ let g_ipc_len: i32[4];
 let g_ipc_readers: i32[4];
 let g_ipc_writers: i32[4];
 
+// ---- Capability-scoped writable file staging pool (ADR-0045 §2.2) ----
+// 2 concurrent write handles x 16384 bytes (32 KiB static storage).
+let g_fw_active: i32[2];
+let g_fw_parent: u32[2];
+let g_fw_name11: u8[22];
+let g_fw_raw: u8[32];
+let g_fw_raw_len: i32[2];
+let g_fw_buf: u8[32768];
+
 // P27 object metadata admission (ADR-0042 §2.2-§2.5): dispatch table rows of
 // 4 u64 values (object_kind, exec_policy, interpreter_id, action) and the
 // space-separated forbidden script command table. Matum drops module-scope
@@ -1265,7 +1274,7 @@ unsafe function cap_init(): void {
     CAP_SPAWN = cast(u64, 0x8);
     CAP_IPC = cast(u64, 0x10);
     CAP_ALL = cast(u64, 0x1F);
-    CAP_PROFILE_TABLE = "default 5 console 4 ipc 21 none 0";
+    CAP_PROFILE_TABLE = "default 5 console 4 fsrw 7 ipc 21 none 0";
     CAP_CLASS_NAMES = "fs_read fs_write console spawn ipc";
     let c: i32 = 0;
     while (c < 4) {
@@ -1277,6 +1286,129 @@ unsafe function cap_init(): void {
         g_ipc_writers[c] = 0;
         c = c + 1;
     }
+    g_fw_active[0] = 0;
+    g_fw_active[1] = 0;
+}
+
+// ---- Capability-scoped writable file helpers (ADR-0045 §2.2-§2.4) ----
+unsafe function fw_discard_handle(pid: i32, fd: i32): void {
+    let idx: i32 = pid * 8 + fd;
+    let slot: i32 = cast(i32, g_handle_cluster[idx]);
+    g_handle_kind[idx] = 0;
+    g_handle_cluster[idx] = cast(u32, 0);
+    g_handle_size[idx] = cast(u32, 0);
+    g_handle_pos[idx] = cast(u32, 0);
+    if (slot >= 0 && slot < 2) {
+        g_fw_active[slot] = 0;
+    }
+}
+
+unsafe function fw_close_handle(pid: i32, fd: i32): i64 {
+    let idx: i32 = pid * 8 + fd;
+    let slot: i32 = cast(i32, g_handle_cluster[idx]);
+    let size: u32 = g_handle_size[idx];
+    let flags: u32 = g_handle_pos[idx];
+    g_handle_kind[idx] = 0;
+    g_handle_cluster[idx] = cast(u32, 0);
+    g_handle_size[idx] = cast(u32, 0);
+    g_handle_pos[idx] = cast(u32, 0);
+    if (slot < 0 || slot >= 2 || g_fw_active[slot] == 0) {
+        return cast(i64, -9);
+    }
+    let parent: u32 = g_fw_parent[slot];
+    let name11: pointer(u8) = cast(pointer(u8), address(g_fw_name11[slot * 11]));
+    let raw: pointer(u8) = cast(pointer(u8), address(g_fw_raw[slot * 16]));
+    let buf: pointer(u8) = cast(pointer(u8), address(g_fw_buf[slot * 16384]));
+    lfn_set_target(raw, g_fw_raw_len[slot]);
+    let res: i32 = 0;
+    if ((flags & cast(u32, 8)) != cast(u32, 0)) {
+        res = fat32_append_file(parent, name11, buf, size);
+        g_fw_active[slot] = 0;
+        if (res == 0) { return cast(i64, 0); }
+        if (res == 2) { return cast(i64, -27); }
+        if (res == 3) { return cast(i64, -21); }
+        if (res == 4) { return cast(i64, -2); }
+        return cast(i64, -28);
+    }
+    res = fat32_write_file(parent, name11, buf, size);
+    g_fw_active[slot] = 0;
+    if (res == 0 || res == 1) { return cast(i64, 0); }
+    if (res == 2) { return cast(i64, -27); }
+    if (res == 3) { return cast(i64, -21); }
+    return cast(i64, -28);
+}
+
+unsafe function fw_open(pid: i32, plen: i32, flags: u64): i64 {
+    let saved: u32 = g_cwd_cluster;
+    g_cwd_cluster = g_proc_cwd[pid];
+    let parent: u32 = vfs_split_path(cast(pointer(u8), address(g_syscall_path[0])), plen,
+        cast(pointer(u8), address(g_fat32_target[0])));
+    g_cwd_cluster = saved;
+    if (g_path_status != 0) { return cast(i64, -2); }
+    let clu: u32 = fat32_find(parent, cast(pointer(u8), address(g_fat32_target[0])));
+    if (g_fat32_found != 0 && (cast(i32, g_fat32_found_attr) & 0x10) != 0) {
+        return cast(i64, -21);
+    }
+    if (lfn_needs_long() != 0) { return cast(i64, -22); }
+    if (g_fat32_found == 0 && ((flags & cast(u64, 2)) == cast(u64, 0) || (flags & cast(u64, 8)) != cast(u64, 0))) {
+        return cast(i64, -2);
+    }
+    let base: i32 = pid * 8;
+    let hslot: i32 = 3;
+    while (hslot < 8 && g_handle_kind[base + hslot] != 0) { hslot = hslot + 1; }
+    if (hslot >= 8) { return cast(i64, -24); }
+    let slot: i32 = -1;
+    if (g_fw_active[0] == 0) { slot = 0; }
+    elseif (g_fw_active[1] == 0) { slot = 1; }
+    if (slot < 0) { return cast(i64, -12); }
+    g_fw_active[slot] = 1;
+    g_fw_parent[slot] = parent;
+    let i: i32 = 0;
+    while (i < 11) {
+        g_fw_name11[slot * 11 + i] = g_fat32_target[i];
+        i = i + 1;
+    }
+    let rlen: i32 = g_lfn_target_len;
+    if (rlen > 15) { rlen = 15; }
+    g_fw_raw_len[slot] = rlen;
+    let j: i32 = 0;
+    while (j < rlen) {
+        g_fw_raw[slot * 16 + j] = g_lfn_target[j];
+        j = j + 1;
+    }
+    g_handle_kind[base + hslot] = 5;
+    g_handle_cluster[base + hslot] = cast(u32, slot);
+    g_handle_size[base + hslot] = cast(u32, 0);
+    g_handle_pos[base + hslot] = cast(u32, flags);
+    return cast(i64, hslot);
+}
+
+unsafe function fw_write(frame: pointer(IrqContext), pid: i32, idx: i32): i64 {
+    if (cap_check(pid, CAP_FS_WRITE) == 0) { return cast(i64, -1); }
+    let len: u64 = frame.rdx;
+    if (user_range_ok(g_cur_cr3, frame.rsi, len, cast(u64, 5)) == 0) {
+        return cast(i64, -14);
+    }
+    if (len == cast(u64, 0)) { return cast(i64, 0); }
+    let slot: i32 = cast(i32, g_handle_cluster[idx]);
+    if (slot < 0 || slot >= 2 || g_fw_active[slot] == 0) { return cast(i64, -9); }
+    let cur: u64 = cast(u64, g_handle_size[idx]);
+    if (cur + len > cast(u64, 16384)) { return cast(i64, -27); }
+    let base: i32 = slot * 16384 + cast(i32, cur);
+    let want: i32 = cast(i32, len);
+    let i: i32 = 0;
+    let page: u64 = cast(u64, 0);
+    while (i < want) {
+        let va: u64 = frame.rsi + cast(u64, i);
+        let off: u64 = va & cast(u64, 4095);
+        if (i == 0 || off == cast(u64, 0)) {
+            page = user_page_perm(g_cur_cr3, va, cast(u64, 5));
+        }
+        g_fw_buf[base + i] = dereference(cast(pointer(u8), page + off));
+        i = i + 1;
+    }
+    g_handle_size[idx] = cast(u32, cur + len);
+    return cast(i64, len);
 }
 
 // ---- Capability-scoped IPC helpers (ADR-0044 §2.2-§2.4) ----
@@ -1633,7 +1765,7 @@ unsafe function handle_read(frame: pointer(IrqContext), pid: i32): i64 {
     let kind: i32 = g_handle_kind[idx];
     if (kind == 0) { return cast(i64, -9); }
     if (kind == 3) { return ipc_read(frame, pid, idx); }
-    if (kind == 4) { return cast(i64, -9); }
+    if (kind == 4 || kind == 5) { return cast(i64, -9); }
     if (kind == 1) {
         if (cap_check(pid, CAP_CONSOLE) == 0) { return cast(i64, -1); }
         if (fd == cast(u64, 0)) {
@@ -1706,6 +1838,7 @@ unsafe function handle_write(frame: pointer(IrqContext), pid: i32): i64 {
     if (fd >= cast(u64, 8)) { return cast(i64, -9); }
     let idx: i32 = pid * 8 + cast(i32, fd);
     if (g_handle_kind[idx] == 4) { return ipc_write(frame, pid, idx); }
+    if (g_handle_kind[idx] == 5) { return fw_write(frame, pid, idx); }
     if (g_handle_kind[idx] != 1) { return cast(i64, -9); }
     if (fd == cast(u64, 0)) { return cast(i64, -9); }
     if (cap_check(pid, CAP_CONSOLE) == 0) { return cast(i64, -1); }
@@ -1843,19 +1976,31 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         return g_thread_rsp[next];
     } elseif (sysno == cast(u64, 2)) {
         // The class check runs before the path is resolved, so a process without
-        // CAP_FS_READ learns nothing about the filesystem (ADR-0041 §2.5).
-        if (cap_check(g_thread_proc[g_cur_thread], CAP_FS_READ) == 0) {
-            frame.rax = cast(u64, cast(i64, -1));
-            return cast(u64, frame);
+        // CAP_FS_READ/CAP_FS_WRITE learns nothing about the filesystem.
+        let flags: u64 = frame.rsi;
+        if (flags == cast(u64, 0)) {
+            if (cap_check(g_thread_proc[g_cur_thread], CAP_FS_READ) == 0) {
+                frame.rax = cast(u64, cast(i64, -1));
+                return cast(u64, frame);
+            }
+        } else {
+            if ((flags & cast(u64, 1)) == cast(u64, 0) || flags >= cast(u64, 16)) {
+                frame.rax = cast(u64, cast(i64, -22));
+                return cast(u64, frame);
+            }
+            if ((flags & cast(u64, 4)) != cast(u64, 0) && (flags & cast(u64, 8)) != cast(u64, 0)) {
+                frame.rax = cast(u64, cast(i64, -22));
+                return cast(u64, frame);
+            }
+            if (cap_check(g_thread_proc[g_cur_thread], CAP_FS_WRITE) == 0) {
+                frame.rax = cast(u64, cast(i64, -1));
+                return cast(u64, frame);
+            }
         }
         let st: i64 = user_string_copy(g_cur_cr3, frame.rdi,
             cast(pointer(u8), address(g_syscall_path[0])));
         if (st != cast(i64, 0)) {
             frame.rax = cast(u64, st);
-            return cast(u64, frame);
-        }
-        if (frame.rsi != cast(u64, 0)) {
-            frame.rax = cast(u64, cast(i64, -22));
             return cast(u64, frame);
         }
         let pid: i32 = g_thread_proc[g_cur_thread];
@@ -1865,7 +2010,12 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         }
         let plen: i32 = 0;
         while (g_syscall_path[plen] != cast(u8, 0)) { plen = plen + 1; }
-        let r: i64 = handle_open(pid, plen);
+        let r: i64 = 0;
+        if (flags == cast(u64, 0)) {
+            r = handle_open(pid, plen);
+        } else {
+            r = fw_open(pid, plen, flags);
+        }
         frame.rax = cast(u64, r);
         return cast(u64, frame);
     } elseif (sysno == cast(u64, 3)) {
@@ -1902,6 +2052,10 @@ export unsafe function syscall_dispatch(frame: pointer(IrqContext)): u64 {
         if (ckind == 3 || ckind == 4) {
             ipc_close_handle(pid, cast(i32, fd));
             frame.rax = cast(u64, 0);
+            return cast(u64, frame);
+        }
+        if (ckind == 5) {
+            frame.rax = cast(u64, fw_close_handle(pid, cast(i32, fd)));
             return cast(u64, frame);
         }
         if (ckind != 2) {
@@ -2570,6 +2724,8 @@ unsafe function proc_teardown(proc: i32): void {
         let hkind: i32 = g_handle_kind[proc * 8 + h];
         if (hkind == 3 || hkind == 4) {
             ipc_close_handle(proc, h);
+        } elseif (hkind == 5) {
+            fw_discard_handle(proc, h);
         } else {
             g_handle_kind[proc * 8 + h] = 0;
         }

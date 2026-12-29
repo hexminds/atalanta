@@ -1,7 +1,7 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.56
+version: 0.57
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-29
@@ -326,7 +326,11 @@ Dropped (2026-12-27): ADR-0031 is `Rejected` and sibling Matum ADR-0040 (`Accept
 
 P30 implements capability-scoped, directional, non-blocking byte-stream IPC channels (`ADR-0044` `Accepted` / `TC-063` `Done` / `FR-40` `Implemented`): `CAP_IPC = 0x10` (`CAP_ALL = 0x1F`), new grant profile `ipc` (`0x15`, leaving `default`/`console`/`none` unchanged), handle kinds `3` (`ipc_recv`) and `4` (`ipc_send`), a bounded 4x256-byte static ring-buffer pool, syscalls `11 ipc_create(out_fds)` and `12 ipc_grant(target_tid, fd)`, `read`/`write`/`close` extensions with `-11` (`EAGAIN`) and `-32` (`EPIPE`), `proc_teardown` handle cleanup, and Boot 30 `ipc_caps`.
 
-## 32. Sequencing rules
+## 32. Phase P31 — Capability-scoped writable file handles (complete)
+
+P31 wires `CAP_FS_WRITE` (`0x2`) into user-mode file I/O (`ADR-0045` `Accepted` / `TC-064` `Done` / `FR-41` `Implemented`): new grant profile `fsrw` (`0x7`, leaving `default`/`console`/`ipc`/`none` unchanged), handle kind `5` (`fs_write`), bounded 2×16384-byte static write-staging pool, `open` write flags `O_WRONLY`/`O_CREAT`/`O_TRUNC`/`O_APPEND`, commit-on-`close` via `fat32_write_file`/`fat32_append_file`, discard-on-`proc_teardown`, error code `-28` (`ENOSPC`), and Boot 31 `kex_file_write`.
+
+## 33. Sequencing rules
 
 1. An ADR precedes L2 implementation.
 2. A `Confirmed` task card precedes yellow-zone code.

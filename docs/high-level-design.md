@@ -1,7 +1,7 @@
 ---
 title: High-Level Design
 doc_id: DESIGN
-version: 0.46
+version: 0.47
 status: Accepted
 owner: funnyddq
 last_reviewed: 2026-12-29
@@ -394,3 +394,9 @@ The full decision is in [`adr/0036-ring3-batch-c-process-thread-kex-loader.md`](
 - **Capability bit and grant profile**: `kernel/kernel.mtm` adds `CAP_IPC = 0x10` (`CAP_ALL = 0x1F`), appends `ipc 21` (`CAP_FS_READ | CAP_CONSOLE | CAP_IPC`) to `CAP_PROFILE_TABLE` ahead of `none 0`, appends `ipc` to `CAP_CLASS_NAMES`, and updates `cap_print_classes` from `bit < 4` to `bit < 5` so `caps` prints all 5 class bits. Existing `default` (`0x5`), `console` (`0x4`) and `none` (`0x0`) profiles stay unchanged.
 - **Directional handles and bounded channel pool**: the per-process 8-slot handle table gains kinds `3` (`ipc_recv`) and `4` (`ipc_send`), reusing `g_handle_cluster` to store channel index `0..3`. A static 1 KiB pool (`g_ipc_active[4]`, `g_ipc_buf[1024]`, `g_ipc_head[4]`, `g_ipc_tail[4]`, `g_ipc_len[4]`, `g_ipc_readers[4]`, `g_ipc_writers[4]`) implements 4 unidirectional 256-byte FIFO ring buffers with zero heap allocation and no ambient name lookup.
 - **Syscalls and lifecycle**: `syscall_dispatch` adds `11 ipc_create(out_fds)` and `12 ipc_grant(target_tid, fd)` (exposed in `user/runtime.ttm` as `sys_ipc_create`/`sys_ipc_grant`) and extends `read` (3), `write` (4) and `close` (5) for kinds `3`/`4`. `ipc_grant` enforces `CAP_IPC` on both caller and target and rejects non-IPC handles (`-9`) and kernel/self targets (`-22`). Non-blocking I/O returns `-11` (`EAGAIN`) when empty-with-writers or full-with-readers and `-32` (`EPIPE`) when writing with zero readers. `proc_teardown` invokes `ipc_close_handle` for kinds `3`/`4` so exiting processes never leak channel slots or strand EOF.
+
+## 40. Capability-scoped writable file handles (P31, ADR-0045)
+
+- **Capability & profile**: `CAP_FS_WRITE` (`0x2`) is enforced through the new grant profile `fsrw` (`0x7 = CAP_FS_READ | CAP_FS_WRITE | CAP_CONSOLE`, placed before `none 0` in `CAP_PROFILE_TABLE`); `default`, `console`, `ipc`, and `none` remain unchanged.
+- **Handle kind & staging pool**: Handle kind `5` (`fs_write`) backs write-only FAT32 8.3 handles over a fixed 2×16384-byte static staging pool (`g_fw_*`). `open` (syscall `2`) checks `CAP_FS_WRITE` before path resolution for write flags (`O_WRONLY=0x1`, `O_CREAT=0x2`, `O_TRUNC=0x4`, `O_APPEND=0x8`).
+- **Commit & teardown**: `read` on kind `5` and `write` on kind `2` return `-9`; `write` validates user buffers (`-14`) and the 16384-byte cap (`-27`). `close` commits staged bytes via `fat32_write_file`/`fat32_append_file` (mapping space failures to `-28` `ENOSPC`); `proc_teardown` calls `fw_discard_handle` to drop uncommitted data without touching disk.

@@ -119,7 +119,7 @@ export unsafe function main(): i32 {
     if (sys_wait(2) == cast(i64, -3)) { ok = ok + 1; }
     if (sys_wait(9) == cast(i64, -3)) { ok = ok + 1; }
     if (sys_open(p_nope, 0) == cast(i64, -2)) { ok = ok + 1; }
-    if (sys_open(p_hello, 1) == cast(i64, -22)) { ok = ok + 1; }
+    if (sys_open(p_hello, 16) == cast(i64, -22)) { ok = ok + 1; }
     if (sys_open(p_bin, 0) == cast(i64, -21)) { ok = ok + 1; }
     if (sys_open(p_big, 0) == cast(i64, -27)) { ok = ok + 1; }
     let fd: i64 = sys_open(p_hello, 0);
@@ -282,6 +282,7 @@ P27_DISK_FILES = [
     "mismatch.kex", "badscript.kex",
     "wc.kex", "head.kex", "tail.kex",
     "ipctest.kex", "ipcrecv.kex",
+    "fwtest.kex",
 ]
 
 # P30 (ADR-0044): capability-scoped IPC test fixtures.
@@ -409,6 +410,115 @@ export unsafe function main(): i32 {
     }
     sys_putstr("ipcrecv: FAIL\\n");
     return 1;
+}
+"""
+
+# P31 (ADR-0045): capability-scoped writable file handle test fixture.
+FWTEST_SOURCE = """extern function sys_putstr(s: pointer(u8)): i64;
+extern function sys_getcaps(): i64;
+extern function sys_open(path: pointer(u8), flags: i64): i64;
+extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
+extern function sys_close(fd: i64): i64;
+
+export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+    let buf: u8[32];
+    let big: u8[2048];
+    let b: pointer(u8) = cast(pointer(u8), address(buf[0]));
+    let bigp: pointer(u8) = cast(pointer(u8), address(big[0]));
+    if ((sys_getcaps() & cast(i64, 2)) == 0) {
+        if (sys_open("/FW.TXT", 7) == cast(i64, -1)) {
+            sys_putstr("fwtest: no-write-denied\\n");
+            return 0;
+        }
+        sys_putstr("fwtest: no-write-FAIL\\n");
+        return 1;
+    }
+    if (argc >= 2) {
+        let dfd: i64 = sys_open("/FW.TXT", 7);
+        if (dfd >= 0) {
+            let dirty: pointer(u8) = "DIRTY";
+            sys_write(dfd, dirty, 5);
+            sys_putstr("fwtest: dirty-exit\\n");
+            return 0;
+        }
+        sys_putstr("fwtest: dirty-FAIL\\n");
+        return 1;
+    }
+    let ok: i64 = 0;
+    let res: u8[16];
+    let p_fw: pointer(u8) = "/FW.TXT";
+    let p_bin: pointer(u8) = "/bin";
+    let p_nope: pointer(u8) = "/NOPE.TXT";
+    let p_big: pointer(u8) = "/FWBIG.TXT";
+    let ri: i64 = 0;
+    while (ri < 13) { res[ri] = cast(u8, 46); ri = ri + 1; }
+    res[13] = cast(u8, 10);
+    res[14] = cast(u8, 0);
+    if (sys_open(p_fw, 16) == cast(i64, -22)) { ok = ok + 1; res[0] = cast(u8, 80); }
+    if (sys_open(p_fw, 2) == cast(i64, -22)) { ok = ok + 1; res[1] = cast(u8, 80); }
+    if (sys_open(p_fw, 13) == cast(i64, -22)) { ok = ok + 1; res[2] = cast(u8, 80); }
+    if (sys_open(p_bin, 5) == cast(i64, -21)) { ok = ok + 1; res[3] = cast(u8, 80); }
+    if (sys_open(p_nope, 1) == cast(i64, -2)) { ok = ok + 1; res[4] = cast(u8, 80); }
+    let wfd: i64 = sys_open(p_fw, 7);
+    if (wfd >= 3) {
+        if (sys_read(wfd, b, 4) == cast(i64, -9)) { ok = ok + 1; res[5] = cast(u8, 80); }
+        if (sys_write(wfd, cast(pointer(u8), 0), 4) == cast(i64, -14)) { ok = ok + 1; res[6] = cast(u8, 80); }
+        let msg: pointer(u8) = "hello-fw";
+        if (sys_write(wfd, msg, 8) == 8 && sys_close(wfd) == 0) { ok = ok + 1; res[7] = cast(u8, 80); }
+    }
+    let rfd: i64 = sys_open(p_fw, 0);
+    if (rfd >= 3) {
+        let x: pointer(u8) = "x";
+        if (sys_write(rfd, x, 1) == cast(i64, -9)) { ok = ok + 1; res[8] = cast(u8, 80); }
+        let n: i64 = sys_read(rfd, b, 16);
+        if (n == 8 && buf[0] == cast(u8, 104) && buf[7] == cast(u8, 119)) { ok = ok + 1; res[9] = cast(u8, 80); }
+        sys_close(rfd);
+    }
+    let afd: i64 = sys_open(p_fw, 9);
+    if (afd >= 3) {
+        let app: pointer(u8) = "-app";
+        if (sys_write(afd, app, 4) == 4 && sys_close(afd) == 0) {
+            let r2: i64 = sys_open(p_fw, 0);
+            if (r2 >= 3) {
+                let n2: i64 = sys_read(r2, b, 16);
+                if (n2 == 12 && buf[8] == cast(u8, 45) && buf[11] == cast(u8, 112)) { ok = ok + 1; res[10] = cast(u8, 80); }
+                sys_close(r2);
+            }
+        }
+    }
+    let tfd: i64 = sys_open(p_fw, 7);
+    if (tfd >= 3) {
+        let two: pointer(u8) = "ok";
+        if (sys_write(tfd, two, 2) == 2 && sys_close(tfd) == 0) {
+            let r3: i64 = sys_open(p_fw, 0);
+            if (r3 >= 3) {
+                let n3: i64 = sys_read(r3, b, 16);
+                if (n3 == 2 && buf[0] == cast(u8, 111) && buf[1] == cast(u8, 107)) { ok = ok + 1; res[11] = cast(u8, 80); }
+                sys_close(r3);
+            }
+        }
+    }
+    let bfd: i64 = sys_open(p_big, 7);
+    if (bfd >= 3) {
+        let i: i64 = 0;
+        let wsum: i64 = 0;
+        while (i < 8) {
+            let wr: i64 = sys_write(bfd, bigp, 2048);
+            if (wr == 2048) { wsum = wsum + 1; }
+            i = i + 1;
+        }
+        let over: i64 = sys_write(bfd, b, 1);
+        if (wsum == 8 && over == cast(i64, -27) && sys_close(bfd) == 0) { ok = ok + 1; res[12] = cast(u8, 80); }
+        else { sys_close(bfd); }
+    }
+    if (ok == 13) {
+        sys_putstr("fwtest: OK\\n");
+        return 0;
+    }
+    sys_putstr(cast(pointer(u8), address(res[0])));
+    sys_putstr("fwtest: FAIL\\n");
+    return cast(i32, ok);
 }
 """
 

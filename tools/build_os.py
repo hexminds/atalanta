@@ -274,6 +274,7 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
         ("runtime", "tail", TAIL_SOURCE),
         ("runtime", "ipctest", IPCTEST_SOURCE),
         ("runtime", "ipcrecv", IPCRECV_SOURCE),
+        ("runtime", "fwtest", FWTEST_SOURCE),
         ("runtime", "scriptobj", P27_SCRIPT_NATIVE_SOURCE),
         ("runtime", "blob", kex_native_marker_source("blob-native-ran")),
         ("runtime", "untrusted", kex_native_marker_source("untrusted-native-ran")),
@@ -338,6 +339,14 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
         path = tmp / f"{name}.kex"
         path.write_bytes(kex_inject_dirs(path.read_bytes(), entries))
 
+    # P31 (ADR-0045): capability-scoped writable file handle fixture.
+    fw_entries = [
+        (KEX_DIR_CAPABILITY, 0, kex_capability_payload(CAP_CONSOLE | CAP_FS_READ | CAP_FS_WRITE, 0)),
+        (KEX_DIR_OBJECT, 0, native_obj),
+    ]
+    fw_path = tmp / "fwtest.kex"
+    fw_path.write_bytes(kex_inject_dirs(fw_path.read_bytes(), fw_entries))
+
     # Renamed copy is byte-identical to final hello.kex (ADR-0042 §2.8).
     hello_bytes = (tmp / "hello.kex").read_bytes()
     (tmp / "renamed.txt").write_bytes(hello_bytes)
@@ -391,7 +400,7 @@ def build_disk_kex_fixtures(tmp: Path) -> list[tuple[bytes, int]] | None:
     # at trust 1. forged.kex and legacy.kex are deliberately not anchored.
     trust2_names = ["hello", "args", "fileio", "iotest", "sleep",
                     "capcon", "capfs", "capnone", "capmem", "untrusted",
-                    "wc", "head", "tail", "ipctest", "ipcrecv"]
+                    "wc", "head", "tail", "ipctest", "ipcrecv", "fwtest"]
     trust1_bytes = [blob_bytes, script_bytes, mismatch_bytes, badscript_bytes]
     anchor_map: dict[bytes, int] = {}
     for name in trust2_names:
