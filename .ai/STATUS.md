@@ -4,24 +4,26 @@
 
 ## Overview
 
-- **Task cards**: 63 (Done 63)
+- **Task cards**: 64 (In Progress 1, Done 63)
 - **Sessions**: 74 (latest: [SESSION-20261229-03](sessions/SESSION-20261229-03.md))
 - **ADRs**: 45
 - **Open bugs**: 0 (none)
 
 ## Active Task Cards
 
-None.
+| Card | Status | Level | Title |
+| --- | --- | --- | --- |
+| [TC-065](task-cards/TC-065-gitignore-ai-inbox.md) | In Progress | L0 | Ignore local cross-repo handoff directory .ai/inbox/* |
 
 ## Recent 5 Task Cards
 
 | Card | Status | Level | Created | Title |
 | --- | --- | --- | --- | --- |
+| [TC-065](task-cards/TC-065-gitignore-ai-inbox.md) | In Progress | L0 | 2027-01-01 | Ignore local cross-repo handoff directory .ai/inbox/* |
 | [TC-064](task-cards/TC-064-p31-capability-scoped-writable-file-handles.md) | Done | L2 | 2026-12-29 | P31 capability-scoped writable file handles |
 | [TC-063](task-cards/TC-063-p30-capability-scoped-ipc.md) | Done | L2 | 2026-12-29 | P30 capability-scoped unidirectional IPC channels |
 | [TC-062](task-cards/TC-062-align-status-reading-with-matum.md) | Done | L1 | 2026-12-29 | Align session-start status reading with the matum .ai/STATUS.md pattern |
 | [TC-061](task-cards/TC-061-auto-status-board.md) | Done | L1 | 2026-12-28 | Replace manual development-status.md closeout with auto-generated .ai/STATUS.md |
-| [TC-060](task-cards/TC-060-verify-gates-only-and-stamp-cache.md) | Done | L1 | 2026-12-28 | Eliminate redundant full test runs via --gates-only and .verify_stamp.json cache |
 
 ## Recent 5 Sessions
 

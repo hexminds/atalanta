@@ -54,3 +54,7 @@ CMakeUserPresets.json
 
 # Local verify.py code-fingerprint stamp (TC-060; machine-local, never tracked)
 /.verify_stamp.json
+
+# Cross-repo inbox (local, not tracked)
+.ai/inbox/*
+!.ai/inbox/.gitkeep
