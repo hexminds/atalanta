@@ -4,7 +4,7 @@
 
 ## Recording rules
 
-1. **When**: any defect found during development — reported, self-found, or exposed by a gate — is recorded after the root cause is confirmed or explicitly marked unknown.
+1. **When**: any real defect found in **already-committed repository code** — reported, self-found, or exposed by a gate — is recorded as `BUG-NNN` after the root cause is confirmed or explicitly marked unknown, whether fixed immediately (`Fixed` with commit/task-card reference) or deferred (`Open` / undetermined). Issues in **uncommitted new/in-progress code** introduced during the current task are fixed directly with no `BUG-NNN` entry required.
 2. **Format**: one `## BUG-NNN` per entry with all six fields.
 3. **Environment issues** (toolchain, build, injected variables) are recorded too, marked `Category: environment`.
 4. **Handoffs** cite only `BUG-NNN` plus one sentence; details stay here.

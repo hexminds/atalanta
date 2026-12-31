@@ -1,10 +1,10 @@
 ---
 title: Atalanta AI Collaboration Contract
 doc_id: AGENTS
-version: 0.9
+version: 0.10
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-28
+last_reviewed: 2026-12-31
 source_of_truth: false
 ---
 
@@ -41,7 +41,7 @@ Changing any controlled document follows [`docs/process/change-control.md`](docs
 5. **Write the design proposal first, then create the task card** (§2.1, [`docs/process/task-card.md`](docs/process/task-card.md)). Yellow zone and above write implementation code only after the card reaches `status: Confirmed`.
 6. Change only files on the card's whitelist. For correctness-related work, write the failing test first ([`docs/process/tdd-policy.md`](docs/process/tdd-policy.md)).
 7. Run the verification required by §2.2. Handle failures per [`docs/process/tdd-policy.md`](docs/process/tdd-policy.md) §8.
-8. Close the loop: tick the DoD ([`docs/process/definition-of-done.md`](docs/process/definition-of-done.md)), sync documents, write the handoff record, append this round's reusable pitfalls to [`.ai/handoff-practices.md`](.ai/handoff-practices.md) (write "none" when there are none), log defects in [`.ai/bug-log.md`](.ai/bug-log.md), and commit per §9. Interaction follows the three tiers in [`docs/process/notification-protocol.md`](docs/process/notification-protocol.md).
+8. Close the loop: tick the DoD ([`docs/process/definition-of-done.md`](docs/process/definition-of-done.md)), sync documents, write the handoff record, append this round's reusable pitfalls to [`.ai/handoff-practices.md`](.ai/handoff-practices.md) (write "none" when there are none), log real defects in already-committed repository code in [`.ai/bug-log.md`](.ai/bug-log.md) (uncommitted WIP fixes need no `BUG-NNN`), and commit per §9. Interaction follows the three tiers in [`docs/process/notification-protocol.md`](docs/process/notification-protocol.md).
 9. Report with measured numbers; never fabricate test results.
 
 ### 2.1 A design proposal is mandatory before code
