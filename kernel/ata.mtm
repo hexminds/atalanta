@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Hexminds Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
 // kernel/ata.mtm — ATA PIO block device driver (FR-08, extracted by TC-041 / E1)
 // Owns no state; the shared sector buffer g_ata_buf remains in the core.
 

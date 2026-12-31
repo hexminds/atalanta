@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Hexminds Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
 // kernel/kernel.mtm — Matum x64 Freestanding OS Kernel & Shell CLI
 
 extern function lidt_load(idtr: pointer(byte)): void;
@@ -11,6 +13,11 @@ extern function cpu_hlt(): void;
 extern function cpu_halt_loop(): void;
 extern function isr_irq1_addr(): u64;
 extern function isr_irq0_addr(): u64;
+
+#[panic_handler]
+unsafe function kernel_on_panic(msg: String): never {
+    while (1 == 1) {}
+}
 extern function isr_spurious_addr(): u64;
 extern function isr_exc_stub_table_addr(): u64;
 extern function read_cr2(): u64;

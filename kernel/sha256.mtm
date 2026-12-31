@@ -1,6 +1,13 @@
+// Copyright (c) 2026 Hexminds Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
 // kernel/sha256.mtm — pure Matum FIPS-180-4 SHA-256 (ADR-0042 §2.3, INV-05)
 // No third-party runtime and no module-scope initialized state (Matum drops
 // module initializers, so every constant lives in function locals).
+
+#[panic_handler]
+unsafe function sha256_on_panic(msg: String): never {
+    while (1 == 1) {}
+}
 
 unsafe function sha256_rotr(x: u32, n: u32): u32 {
     let r: u32 = (x >> n) | (x << (cast(u32, 32) - n));

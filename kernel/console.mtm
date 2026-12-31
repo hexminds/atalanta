@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Hexminds Technology Co., Ltd.
+// SPDX-License-Identifier: Apache-2.0
 // kernel/console.mtm — COM1 serial + VBE 1024x768x32 framebuffer TUI + VGA text fallback (ADR-0040)
 // Owns the display state, 128x48 cell cache, Anthropic dark theme palette and
 // four-region full-screen Hermes TUI while keeping COM1 output plain text.
@@ -5,6 +7,11 @@
 extern function outb(port: u16, val: u8): void;
 extern function inb(port: u16): u8;
 extern function font8x16_data(): pointer(u8);
+
+#[panic_handler]
+unsafe function console_on_panic(msg: String): never {
+    while (1 == 1) {}
+}
 
 // ---- VGA text cursor state (fallback) & shared viewport cursor ----
 let g_vga_row: i32 = 0;

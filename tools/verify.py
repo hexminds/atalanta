@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Hexminds Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
 """Unified tiered verification orchestrator for Atalanta (Python 3 stdlib only).
 
 Eliminates ad-hoc, duplicated gate/smoke runs by providing one cross-platform
@@ -47,6 +49,7 @@ DOC_GATES: list[tuple[str, list[str]]] = [
     ("gen_context_map", [sys.executable, str(TOOLS_DIR / "gen_context_map.py"), "--check"]),
     ("context_budget", [sys.executable, str(TOOLS_DIR / "check_context_budget.py")]),
     ("context_boot", [sys.executable, str(TOOLS_DIR / "check_context_budget.py"), "--boot"]),
+    ("check_copyright", [sys.executable, str(TOOLS_DIR / "check_copyright.py")]),
 ]
 
 

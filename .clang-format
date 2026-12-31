@@ -1,0 +1,14 @@
+# Atalanta C/C++ source formatting baseline (aligned with tatum and matum).
+# Applies to tracked .c / .h files; driven by `python tools/format.py`.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+AlignAfterOpenBracket: Align
+AccessModifierOffset: -4
+ColumnLimit: 100
+BreakBeforeBraces: Attach
+PointerAlignment: Right
+...

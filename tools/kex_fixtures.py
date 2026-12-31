@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Hexminds Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
 """Userland Matum KEX v2 fixture sources and manifest injection helpers.
 
 Extracted from tools/build_os.py (TC-048). Python 3 standard library only
@@ -17,7 +19,9 @@ import env_config  # noqa: F401
 HELLO_SOURCE = '''let initialized: i64 = 7;
 let counter: i64;
 export function main(): i32 {
-    counter = initialized;
+    unsafe {
+        counter = initialized;
+    }
     sys_putstr("hello from ring 3");
     return 0;
 }
@@ -25,7 +29,14 @@ export function main(): i32 {
 
 # Second disk KEX fixture (ADR-0038): prints argc and every argv string received
 # through the crt0 initial stack, proving real argument delivery.
-ARGS_SOURCE = '''export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+ARGS_SOURCE = '''#[panic_handler]
+unsafe function on_panic(msg: String): never {
+    while (1 == 1) {}
+}
+
+export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
+    let out: u8[256];
+    let o: i64 = 0;
     let digits: u8[4];
     let d: i64 = argc;
     let p: i64 = 3;
@@ -39,16 +50,45 @@ ARGS_SOURCE = '''export unsafe function main(argc: i64, argv: pointer(pointer(u8
         digits[p] = cast(u8, 48 + d - (d / 10) * 10);
         d = d / 10;
     }
-    sys_putstr("argc=");
-    sys_putstr(cast(pointer(u8), address(digits[0])) + p);
-    sys_putstr(" argv:");
+    let s1: pointer(u8) = "argc=";
+    let k: i64 = 0;
+    while (dereference(s1 + k) != cast(u8, 0) && o < 254) {
+        out[o] = dereference(s1 + k);
+        o = o + 1;
+        k = k + 1;
+    }
+    let dp: pointer(u8) = cast(pointer(u8), address(digits[0])) + p;
+    k = 0;
+    while (dereference(dp + k) != cast(u8, 0) && o < 254) {
+        out[o] = dereference(dp + k);
+        o = o + 1;
+        k = k + 1;
+    }
+    let s2: pointer(u8) = " argv:";
+    k = 0;
+    while (dereference(s2 + k) != cast(u8, 0) && o < 254) {
+        out[o] = dereference(s2 + k);
+        o = o + 1;
+        k = k + 1;
+    }
     let i: i64 = 0;
     while (i < argc) {
-        sys_putstr(" ");
-        sys_putstr(dereference(argv + i));
+        if (o < 254) {
+            out[o] = cast(u8, 32);
+            o = o + 1;
+        }
+        let arg: pointer(u8) = dereference(argv + i);
+        k = 0;
+        while (dereference(arg + k) != cast(u8, 0) && o < 254) {
+            out[o] = dereference(arg + k);
+            o = o + 1;
+            k = k + 1;
+        }
         i = i + 1;
     }
-    sys_putstr("\\n");
+    out[o] = cast(u8, 10);
+    out[o + 1] = cast(u8, 0);
+    sys_putstr(cast(pointer(u8), address(out[0])));
     return 0;
 }
 '''
@@ -421,6 +461,11 @@ extern function sys_read(fd: i64, buf: pointer(u8), len: i64): i64;
 extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
 extern function sys_close(fd: i64): i64;
 
+#[panic_handler]
+unsafe function on_panic(msg: String): never {
+    while (1 == 1) {}
+}
+
 export unsafe function main(argc: i64, argv: pointer(pointer(u8)), envp: pointer(pointer(u8))): i32 {
     let buf: u8[32];
     let big: u8[2048];
@@ -537,6 +582,11 @@ extern function sys_close(fd: i64): i64;
 
 let wbuf: u8[1024];
 
+#[panic_handler]
+unsafe function on_panic(msg: String): never {
+    while (1 == 1) {}
+}
+
 unsafe function w_puts(s: pointer(u8)): void {
     let n: i64 = 0;
     while (dereference(s + n) != cast(u8, 0)) { n = n + 1; }
@@ -621,6 +671,11 @@ extern function sys_close(fd: i64): i64;
 
 let hbuf: u8[1024];
 
+#[panic_handler]
+unsafe function on_panic(msg: String): never {
+    while (1 == 1) {}
+}
+
 unsafe function h_puts(s: pointer(u8)): void {
     let n: i64 = 0;
     while (dereference(s + n) != cast(u8, 0)) { n = n + 1; }
@@ -674,6 +729,11 @@ extern function sys_write(fd: i64, buf: pointer(u8), len: i64): i64;
 extern function sys_close(fd: i64): i64;
 
 let tbuf: u8[16384];
+
+#[panic_handler]
+unsafe function on_panic(msg: String): never {
+    while (1 == 1) {}
+}
 
 unsafe function t_puts(s: pointer(u8)): void {
     let n: i64 = 0;

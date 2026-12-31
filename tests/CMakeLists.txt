@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Hexminds Technology Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
 # Document and quality gates. They are pure Python 3 standard-library scripts; when no
 # interpreter is found the gates are not registered and the hook remains the only entry.
 find_package(Python3 COMPONENTS Interpreter QUIET)
