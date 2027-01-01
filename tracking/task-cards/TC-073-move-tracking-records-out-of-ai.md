@@ -2,7 +2,7 @@
 title: "TC-073 Move tracking records out of .ai and docs into tracking/"
 card_id: TC-073
 version: 0.1
-status: Confirmed
+status: Done
 owner: funnyddq
 last_reviewed: 2027-01-01
 source_of_truth: false

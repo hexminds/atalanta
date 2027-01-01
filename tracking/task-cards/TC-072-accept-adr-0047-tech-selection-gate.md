@@ -2,7 +2,7 @@
 title: "TC-072 Accept ADR-0047 and implement the technology-selection incremental gate"
 card_id: TC-072
 version: 0.1
-status: Confirmed
+status: Done
 owner: funnyddq
 last_reviewed: 2027-01-01
 source_of_truth: false
@@ -66,9 +66,9 @@ L2 — a new automated document gate plus controlled-document sync; covered by t
 - [x] Ticket deleted; receipt in `matum/.ai/inbox/`
 
 ## Documents to Sync
-- [ ] `.ai/STATUS.md` regenerated (`python tools/gen_ai_index.py`)
-- [ ] docs/testing.md §1.1 gate wording
-- [ ] No traceability row change (no new FR/NFR)
+- [x] `.ai/STATUS.md` regenerated (`python tools/gen_ai_index.py`)
+- [x] docs/testing.md §1.1 gate wording (check_docs row updated, v0.48)
+- [x] No traceability row change (no new FR/NFR)
 
 ## Actual Changes / Deviations (fill in when done)
 - All whitelisted changes implemented as proposed; design proposal updated before coding for the error-class count (3 → 6 classes: missing sync line, `N/A` without reason, missing selection reference, unresolved section, <2 fenced blocks, missing element markers) and the fixture count (3 → 5). Deviation from ADR-0047 §2.2 as drafted: the delivery checklist lives in `docs/process/definition-of-done.md` (there is no `AGENTS.md` §2.8), already reflected in the accepted ADR text.

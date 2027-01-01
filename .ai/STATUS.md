@@ -4,24 +4,21 @@
 
 ## Overview
 
-- **Task cards**: 72 (Confirmed 2, Done 70)
+- **Task cards**: 72 (Done 72)
 - **Sessions**: 80 (latest: [SESSION-20270101-06](sessions/SESSION-20270101-06.md))
 - **ADRs**: 48
 - **Open bugs**: 0 (none)
 
 ## Active Task Cards
 
-| Card | Status | Level | Title |
-| --- | --- | --- | --- |
-| [TC-073](../tracking/task-cards/TC-073-move-tracking-records-out-of-ai.md) | Confirmed | - | TC-073 Move tracking records out of .ai and docs into tracking/ |
-| [TC-072](../tracking/task-cards/TC-072-accept-adr-0047-tech-selection-gate.md) | Confirmed | - | TC-072 Accept ADR-0047 and implement the technology-selection incremental gate |
+None.
 
 ## Recent 5 Task Cards
 
 | Card | Status | Level | Created | Title |
 | --- | --- | --- | --- | --- |
-| [TC-073](../tracking/task-cards/TC-073-move-tracking-records-out-of-ai.md) | Confirmed | - | - | TC-073 Move tracking records out of .ai and docs into tracking/ |
-| [TC-072](../tracking/task-cards/TC-072-accept-adr-0047-tech-selection-gate.md) | Confirmed | - | - | TC-072 Accept ADR-0047 and implement the technology-selection incremental gate |
+| [TC-073](../tracking/task-cards/TC-073-move-tracking-records-out-of-ai.md) | Done | - | - | TC-073 Move tracking records out of .ai and docs into tracking/ |
+| [TC-072](../tracking/task-cards/TC-072-accept-adr-0047-tech-selection-gate.md) | Done | - | - | TC-072 Accept ADR-0047 and implement the technology-selection incremental gate |
 | [TC-071](../tracking/task-cards/TC-071-accept-adr-0046-macos-arm64-scope.md) | Done | L2 | 2027-01-01 | Accept ADR-0046 and sync macOS arm64 host scope wording |
 | [TC-070](../tracking/task-cards/TC-070-refresh-golden-for-matumc-drift.md) | Done | L1 | 2027-01-01 | Refresh Golden image manifest for current matumc toolchain |
 | [TC-069](../tracking/task-cards/TC-069-spdx-header-blank-lines.md) | Done | L1 | 2027-01-01 | Align SPDX copyright header blank lines and check_copyright.py enforcement |
