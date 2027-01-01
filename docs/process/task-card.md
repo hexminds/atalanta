@@ -1,10 +1,10 @@
 ---
 title: Task Card Template and Rules
 doc_id: PROCESS-TASK-CARD
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 source_of_truth: false
 ---
 
@@ -50,6 +50,13 @@ related_inv: [INV-01]
 - ADR: <L2/L3 must be Accepted>
 - Upstream plan item: docs/plan/roadmap.md <task group>
 
+## Technology-Selection Sync (ADR-0047, mandatory)
+`Technology-selection sync: <docs/technology-selection.md §x.y | N/A + reason>`
+
+- Write moment 1: when the ADR moves `Proposed` -> `Accepted`, write its discussion context (background, alternatives, trade-off, complete examples) into the referenced selection section in the same batch.
+- Write moment 2: at implementation close-out, backfill final diagnostics, boundary differences and actual regression case paths into the same section.
+- Pure license/governance cards may use `N/A + reason`; `tools/check_docs.py` enforces the line and the referenced section for every ADR beyond the ADR-0047 grandfather allowlist.
+
 ## Change Level and Rationale
 <L0-L3 with the judgement basis.>
 
@@ -77,6 +84,7 @@ related_inv: [INV-01]
 - [ ] Verification row from AGENTS.md §2.2 applied
 - [ ] Generated artifacts regenerated and checked
 - [ ] Controlled documents bumped once
+- [ ] Technology-selection sync line written (or `N/A + reason`) and the referenced section backfilled
 - [ ] Commit message carries a type prefix and an anchor
 - [ ] No new compiler warnings
 

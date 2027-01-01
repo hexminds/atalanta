@@ -1,10 +1,10 @@
 ---
 title: Definition of Done (DoD)
 doc_id: PROC-DOD
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 source_of_truth: true
 ---
 
@@ -28,6 +28,7 @@ source_of_truth: true
 - [ ] No new compiler warnings
 - [ ] Generated artifacts were regenerated and checked
 - [ ] Documents are in sync (design, status, log, traceability)
+- [ ] Technology-selection sync line written (or `N/A + reason`) and the referenced selection section backfilled (ADR-0047)
 - [ ] New reusable pitfalls were synced to [`.ai/handoff-practices.md`](../../.ai/handoff-practices.md)
 - [ ] Open items are in the status "open items" table, not only in the conversation
 

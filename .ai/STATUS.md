@@ -4,31 +4,33 @@
 
 ## Overview
 
-- **Task cards**: 70 (Done 70)
-- **Sessions**: 78 (latest: [SESSION-20270101-04](sessions/SESSION-20270101-04.md))
+- **Task cards**: 71 (Confirmed 1, Done 70)
+- **Sessions**: 79 (latest: [SESSION-20270101-05](sessions/SESSION-20270101-05.md))
 - **ADRs**: 47
 - **Open bugs**: 0 (none)
 
 ## Active Task Cards
 
-None.
+| Card | Status | Level | Title |
+| --- | --- | --- | --- |
+| [TC-072](task-cards/TC-072-accept-adr-0047-tech-selection-gate.md) | Confirmed | - | TC-072 Accept ADR-0047 and implement the technology-selection incremental gate |
 
 ## Recent 5 Task Cards
 
 | Card | Status | Level | Created | Title |
 | --- | --- | --- | --- | --- |
+| [TC-072](task-cards/TC-072-accept-adr-0047-tech-selection-gate.md) | Confirmed | - | - | TC-072 Accept ADR-0047 and implement the technology-selection incremental gate |
 | [TC-071](task-cards/TC-071-accept-adr-0046-macos-arm64-scope.md) | Done | L2 | 2027-01-01 | Accept ADR-0046 and sync macOS arm64 host scope wording |
 | [TC-070](task-cards/TC-070-refresh-golden-for-matumc-drift.md) | Done | L1 | 2027-01-01 | Refresh Golden image manifest for current matumc toolchain |
 | [TC-069](task-cards/TC-069-spdx-header-blank-lines.md) | Done | L1 | 2027-01-01 | Align SPDX copyright header blank lines and check_copyright.py enforcement |
 | [TC-068](task-cards/TC-068-ci-actions-v7-macos-runner.md) | Done | L1 | 2027-01-01 | Upgrade GitHub Actions plugins to v7 and verify macOS runner assumptions |
-| [TC-067](task-cards/TC-067-kex-fixtures-matumc-bug162.md) | Done | L0 | 2027-01-01 | Update KEX fixtures for matumc BUG-162 strict diag_error exit |
 
 ## Recent 5 Sessions
 
 | Date | Session | Topic |
 | --- | --- | --- |
+| 2027-01-01 | [SESSION-20270101-05](sessions/SESSION-20270101-05.md) | Accept ADR-0047 and implement the tech-selection gate |
 | 2027-01-01 | [SESSION-20270101-04](sessions/SESSION-20270101-04.md) | Accept ADR-0046 and sync macOS arm64 scope |
 | 2027-01-01 | [SESSION-20270101-03](sessions/SESSION-20270101-03.md) | Draft proposals for remaining governance tickets |
 | 2027-01-01 | [SESSION-20270101-02](sessions/SESSION-20270101-02.md) | Process matum handoff tickets |
 | 2027-01-01 | [SESSION-20270101-01](sessions/SESSION-20270101-01.md) |  |
-| 2026-12-29 | [SESSION-20261229-03](sessions/SESSION-20261229-03.md) |  |

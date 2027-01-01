@@ -1,10 +1,10 @@
 ---
 title: Testing Strategy
 doc_id: TESTING
-version: 0.47
+version: 0.48
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 category: quality
 source_of_truth: true
 ---
@@ -37,7 +37,7 @@ Changing tests, generated artifacts or configuration is not a documentation-only
 
 | Gate | Command | CTest name |
 | --- | --- | --- |
-| Document framework | `python tools/check_docs.py --selftest` | `check_docs` |
+| Document framework | `python tools/check_docs.py --selftest` (includes the ADR-0047 technology-selection gate: sync line, `§4.x` resolution, four element markers and ≥2 fenced code blocks for ADRs beyond the `ADR-0001`…`ADR-0046` grandfather allowlist) | `check_docs` |
 | Test-case documentation sync | `python tools/gen_test_docs.py --check` | `test_docs_sync` |
 | Document version lock | `python tools/doc_version.py --check` | `doc_version_check` |
 | `.ai` index sync | `python tools/gen_ai_index.py --check` | `ai_index_check` |

@@ -23,6 +23,10 @@ Checks:
   7. Every requirement defined in docs/requirements.md has a row in docs/traceability.md.
   8. Controlled subdirectories are registered by their manifest (adr/README.md) or by
      docs/index.md (process/, plan/, reference/).
+  9. ADR-0047 technology-selection gate: ADRs beyond the ADR-0001..ADR-0046 grandfather
+     allowlist carry a 'Technology-selection sync:' line whose referenced selection
+     section exists and holds the four element markers plus 2 fenced code blocks
+     (an explicit N/A exemption requires a reason).
 
 Exit code: 0 = all checks pass; 1 = problems found.
 """
@@ -62,6 +66,14 @@ REF_RE = {
 BUG_HEADING_RE = re.compile(r"^##\s+(BUG-\d{3})\b", re.MULTILINE)
 REQ_ROW_RE = re.compile(r"^\|\s*((?:N?FR)-\d{2,})\s*\|", re.MULTILINE)
 RISK_ROW_RE = re.compile(r"^\|\s*(RISK-\d{2})\s*\|", re.MULTILINE)
+
+# ADR-0047 technology-selection gate: ADRs numbered up to and including 0046 existed
+# when ADR-0047 was accepted and are grandfathered; every ADR beyond the allowlist
+# must carry a `Technology-selection sync:` line (selection reference or N/A + reason).
+GRANDFATHERED_ADRS = frozenset(range(1, 47))
+TECH_SYNC_RE = re.compile(r"^Technology-selection sync:\s*(.*)$", re.MULTILINE)
+SELECTION_REF_RE = re.compile(r"docs/technology-selection\.md\s*§\s*(\d+(?:\.\d+)*)")
+ELEMENT_MARKERS = ("background", "alternative", "rationale", "example")
 
 EXEMPT_DIR_NAMES = {"superpowers", "zh-Hans"}
 SUBDIR_MANIFESTS: dict[str, str | None] = {
@@ -318,6 +330,108 @@ def check_subdir_coverage(root: Path) -> tuple[int, list[str]]:
     return checked, errors
 
 
+def _strip_frontmatter(text: str) -> str:
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return text
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            return "\n".join(lines[index + 1 :])
+    return text
+
+
+def _selection_section(text: str | None, section_id: str) -> str | None:
+    """Return the section of ``text`` whose heading contains ``section_id``."""
+    if text is None:
+        return None
+    heading_re = re.compile(r"^(#{1,6})\s+(.*)$")
+    id_re = re.compile(r"(?<![\d.])" + re.escape(section_id) + r"(?![\d.])")
+    lines = text.split("\n")
+    start = None
+    level = 0
+    for index, line in enumerate(lines):
+        match = heading_re.match(line)
+        if match and id_re.search(match.group(2)):
+            start = index
+            level = len(match.group(1))
+            break
+    if start is None:
+        return None
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        match = heading_re.match(lines[index])
+        if match and len(match.group(1)) <= level:
+            end = index
+            break
+    return "\n".join(lines[start:end])
+
+
+def check_tech_selection_sync(root: Path, docs: dict[Path, dict[str, str]]) -> tuple[int, list[str]]:
+    """ADR-0047 layer-1 gate: ADRs beyond the grandfather allowlist stay in sync
+    with docs/technology-selection.md."""
+    errors: list[str] = []
+    selection_path = root / "docs" / "technology-selection.md"
+    selection_text: str | None = None
+    if selection_path.is_file():
+        selection_text = selection_path.read_text(encoding="utf-8")
+    checked = 0
+    for path, fields in sorted(docs.items()):
+        if path.parent.name != "adr" or path.name == "0000-template.md":
+            continue
+        match = ADR_FILE_RE.match(path.name)
+        if not match or int(match.group(1)) in GRANDFATHERED_ADRS:
+            continue
+        if fields.get("status") not in {"Proposed", "Accepted"}:
+            continue
+        checked += 1
+        body = _strip_frontmatter(path.read_text(encoding="utf-8"))
+        sync = TECH_SYNC_RE.search(body)
+        if sync is None:
+            errors.append(
+                f"docs/adr/{path.name}: ADR beyond the ADR-0047 grandfather allowlist "
+                "is missing a 'Technology-selection sync:' line"
+            )
+            continue
+        value = sync.group(1).strip()
+        if value.upper().startswith("N/A"):
+            reason = value[3:].strip().lstrip("-—:").strip()
+            if not reason:
+                errors.append(
+                    f"docs/adr/{path.name}: 'Technology-selection sync: N/A' requires a reason"
+                )
+            continue
+        ref = SELECTION_REF_RE.search(value)
+        if ref is None:
+            errors.append(
+                f"docs/adr/{path.name}: 'Technology-selection sync' must reference "
+                "docs/technology-selection.md §x.y"
+            )
+            continue
+        section_id = ref.group(1)
+        section = _selection_section(selection_text, section_id)
+        if section is None:
+            errors.append(
+                f"docs/adr/{path.name}: technology-selection sync references missing "
+                f"section §{section_id} in docs/technology-selection.md"
+            )
+            continue
+        fences = len(re.findall(r"^```", section, re.MULTILINE))
+        if fences < 4:
+            errors.append(
+                f"docs/adr/{path.name}: technology-selection section §{section_id} needs "
+                f"at least 2 fenced code blocks, found {fences // 2}"
+            )
+            continue
+        lowered = section.lower()
+        missing = [marker for marker in ELEMENT_MARKERS if marker not in lowered]
+        if missing:
+            errors.append(
+                f"docs/adr/{path.name}: technology-selection section §{section_id} is missing "
+                f"element markers: {', '.join(missing)}"
+            )
+    return checked, errors
+
+
 def run(root: Path) -> tuple[bool, list[str], dict[str, int]]:
     files = controlled_files(root)
     errors: list[str] = []
@@ -364,6 +478,8 @@ def run(root: Path) -> tuple[bool, list[str], dict[str, int]]:
     errors.extend(index_errors)
     subdir_count, subdir_errors = check_subdir_coverage(root)
     errors.extend(subdir_errors)
+    synced, sync_errors = check_tech_selection_sync(root, docs)
+    errors.extend(sync_errors)
 
     stats = {
         "docs": len(files),
@@ -374,6 +490,7 @@ def run(root: Path) -> tuple[bool, list[str], dict[str, int]]:
         "adrs": adr_count,
         "indexed": indexed,
         "subdir": subdir_count,
+        "tech_sync": synced,
     }
     return (not errors), errors, stats
 
@@ -414,7 +531,20 @@ def _build_fixture(root: Path) -> None:
     (root / "docs" / "index.md").write_text(
         _fm("index", "INDEX")
         + "See [a.md](a.md), [charter.md](charter.md), [requirements.md](requirements.md), "
-        "[traceability.md](traceability.md) and [risks.md](plan/risks.md).\n",
+        "[traceability.md](traceability.md), [technology-selection.md](technology-selection.md) "
+        "and [risks.md](plan/risks.md).\n",
+        encoding="utf-8",
+    )
+    (root / "docs" / "technology-selection.md").write_text(
+        _fm("technology selection", "TECH")
+        + "## 4. ADR sync records\n\n"
+        "### 4.1 Sample record\n\n"
+        "Background and problem. Alternatives considered. Conclusion and rationale.\n\n"
+        "```text\nsingle example block\n```\n\n"
+        "### 4.2 Markerless record\n\n"
+        "Background and problem. Alternatives considered. Examples follow.\n\n"
+        "```text\nblock one\n```\n\n"
+        "```text\nblock two\n```\n",
         encoding="utf-8",
     )
     (root / "docs" / "plan" / "risks.md").write_text(
@@ -432,16 +562,23 @@ def _build_fixture(root: Path) -> None:
         "# SESSION-20260101-01 sample\n", encoding="utf-8"
     )
     (root / "docs" / "adr" / "README.md").write_text(
-        _fm("adr index", "ADR-INDEX") + "| ADR-0001 | one |\n| ADR-0002 | two |\n", encoding="utf-8"
+        _fm("adr index", "ADR-INDEX")
+        + "| ADR-0001 | one |\n| ADR-0002 | two |\n| ADR-0003 | three |\n",
+        encoding="utf-8",
     )
     (root / "docs" / "adr" / "0000-template.md").write_text(
         _fm("template", None, "ADR-XXXX"), encoding="utf-8"
     )
     (root / "docs" / "adr" / "0001-one.md").write_text(_fm("one", None, "ADR-0001"), encoding="utf-8")
     (root / "docs" / "adr" / "0002-two.md").write_text(_fm("two", None, "ADR-0002"), encoding="utf-8")
+    (root / "docs" / "adr" / "0003-three.md").write_text(
+        _fm("three", None, "ADR-0003")
+        + "Technology-selection sync: N/A - governance sample ADR in the selftest fixture.\n",
+        encoding="utf-8",
+    )
 
 
-def _selftest() -> list[str]:
+def _selftest() -> tuple[list[str], int]:
     failures: list[str] = []
     cases = [
         (
@@ -486,6 +623,54 @@ def _selftest() -> list[str]:
             "status=Draft must not set",
             lambda text: text.replace("status: Accepted", "status: Draft"),
         ),
+        # ADR-0047 technology-selection gate cases. The grandfather allowlist is
+        # shrunk so the fixture's ADR-0003 acts as a beyond-allowlist ADR (a real
+        # fixture would otherwise need 47 contiguous ADR files).
+        (
+            "missing tech-selection sync",
+            "docs/adr/0003-three.md",
+            "missing a 'Technology-selection sync:' line",
+            lambda text: text.replace(
+                "Technology-selection sync: N/A - governance sample ADR in the selftest fixture.\n",
+                "",
+            ),
+        ),
+        (
+            "N/A without reason",
+            "docs/adr/0003-three.md",
+            "requires a reason",
+            lambda text: text.replace(
+                "Technology-selection sync: N/A - governance sample ADR in the selftest fixture.\n",
+                "Technology-selection sync: N/A\n",
+            ),
+        ),
+        (
+            "unresolved selection section",
+            "docs/adr/0003-three.md",
+            "references missing section",
+            lambda text: text.replace(
+                "Technology-selection sync: N/A - governance sample ADR in the selftest fixture.\n",
+                "Technology-selection sync: docs/technology-selection.md §9.99\n",
+            ),
+        ),
+        (
+            "thin selection section",
+            "docs/adr/0003-three.md",
+            "needs at least 2 fenced code blocks",
+            lambda text: text.replace(
+                "Technology-selection sync: N/A - governance sample ADR in the selftest fixture.\n",
+                "Technology-selection sync: docs/technology-selection.md §4.1\n",
+            ),
+        ),
+        (
+            "selection section missing markers",
+            "docs/adr/0003-three.md",
+            "missing element markers",
+            lambda text: text.replace(
+                "Technology-selection sync: N/A - governance sample ADR in the selftest fixture.\n",
+                "Technology-selection sync: docs/technology-selection.md §4.2\n",
+            ),
+        ),
     ]
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / "base"
@@ -493,23 +678,29 @@ def _selftest() -> list[str]:
         ok, errors, _ = run(base)
         if not ok:
             failures.append(f"selftest baseline must pass, got: {errors}")
-        for label, rel, needle, mutate in cases:
-            work = Path(tmp) / f"case-{label.replace(' ', '-')}"
-            shutil.copytree(base, work)
-            target = work / rel
-            target.write_text(mutate(target.read_text(encoding="utf-8")), encoding="utf-8")
-            ok_case, errors_case, _ = run(work)
-            if ok_case:
-                failures.append(f"selftest did not detect: {label}")
-            elif not any(needle in error for error in errors_case):
-                failures.append(f"selftest message lacks {needle!r}: {label} ({errors_case})")
+        global GRANDFATHERED_ADRS
+        saved_allowlist = GRANDFATHERED_ADRS
+        GRANDFATHERED_ADRS = frozenset(range(1, 3))
+        try:
+            for label, rel, needle, mutate in cases:
+                work = Path(tmp) / f"case-{label.replace(' ', '-')}"
+                shutil.copytree(base, work)
+                target = work / rel
+                target.write_text(mutate(target.read_text(encoding="utf-8")), encoding="utf-8")
+                ok_case, errors_case, _ = run(work)
+                if ok_case:
+                    failures.append(f"selftest did not detect: {label}")
+                elif not any(needle in error for error in errors_case):
+                    failures.append(f"selftest message lacks {needle!r}: {label} ({errors_case})")
+        finally:
+            GRANDFATHERED_ADRS = saved_allowlist
         work = Path(tmp) / "case-adr-gap"
         shutil.copytree(base, work)
         (work / "docs" / "adr" / "0001-one.md").unlink()
         ok_gap, errors_gap, _ = run(work)
         if ok_gap or not any("not contiguous" in error for error in errors_gap):
             failures.append(f"selftest did not detect an ADR gap ({errors_gap})")
-    return failures
+    return failures, len(cases) + 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -528,19 +719,19 @@ def main(argv: list[str] | None = None) -> int:
             f"check_docs: OK ({stats['docs']} docs, {stats['ids']} unique ids, "
             f"{stats['links']} links, {stats['refs']} id refs, "
             f"{stats['traced']} requirements traced, {stats['adrs']} ADRs, "
-            f"{stats['indexed']} indexed)"
+            f"{stats['indexed']} indexed, {stats['tech_sync']} tech-selection syncs)"
         )
     rc = 0 if ok else 1
 
     if args.selftest:
-        failures = _selftest()
+        failures, class_count = _selftest()
         if failures:
             print(f"check_docs selftest: {len(failures)} failure(s)")
             for item in failures:
                 print(f"  - {item}")
             rc = 1
         else:
-            print("check_docs selftest: OK (8 error classes detected)")
+            print(f"check_docs selftest: OK ({class_count} error classes detected)")
     return rc
 
 

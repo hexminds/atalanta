@@ -1,10 +1,10 @@
 ---
 title: ADR Template
 adr_id: ADR-XXXX
-version: 0.2
+version: 0.3
 status: Proposed
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-18
 category: adr
@@ -14,6 +14,8 @@ source_of_truth: false
 # ADR-XXXX `<title>`
 
 > Template only. Copy to `NNNN-slug.md`, replace every placeholder, and register the new ADR in [`README.md`](README.md).
+
+Technology-selection sync: `<docs/technology-selection.md §x.y | N/A + reason>` — mandatory for every ADR beyond the ADR-0047 grandfather allowlist (`ADR-0001`…`ADR-0046`); write the selection context at `Proposed` -> `Accepted` and backfill close-out findings later (`tools/check_docs.py` enforces this).
 
 ## 1. Context
 

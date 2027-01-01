@@ -119,12 +119,12 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 39. Decided by ADR-0044` | 392 | 1.5 |
 | `## 40. Capability-scoped writable file handles (P31, ADR-0045)` | 398 | 1.0 |
 
-### `docs/testing.md` — 25 KB / 104 lines
+### `docs/testing.md` — 26 KB / 104 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Strategy` | 16 | 1.3 |
-| `## 2. Gates` | 36 | 0.6 |
+| `## 2. Gates` | 36 | 0.8 |
 | `## 3. Tests` | 47 | 21.8 |
 | `## 4. External dependencies` | 82 | 0.3 |
 | `## 5. Golden policy` | 86 | 0.4 |
@@ -238,13 +238,13 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. Wrap-up actions` | 78 | 0.7 |
 | `## 6. Anti-patterns` | 89 | 0.3 |
 
-### `docs/process/task-card.md` — 4 KB / 95 lines
+### `docs/process/task-card.md` — 5 KB / 103 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Rules` | 15 | 1.2 |
-| `## 2. Template` | 29 | 1.9 |
-| `## 3. Relation to the handoff` | 92 | 0.3 |
+| `## 2. Template` | 29 | 2.7 |
+| `## 3. Relation to the handoff` | 100 | 0.3 |
 
 ### `docs/process/change-control.md` — 3 KB / 59 lines
 
@@ -257,16 +257,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 5. When an ADR is needed but time is short` | 50 | 0.2 |
 | `## 6. Rollback` | 54 | 0.2 |
 
-### `docs/process/definition-of-done.md` — 3 KB / 79 lines
+### `docs/process/definition-of-done.md` — 3 KB / 80 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Three levels` | 15 | 0.3 |
-| `## 2. Task checklist` | 23 | 0.6 |
-| `## 3. Batch checklist (before committing)` | 34 | 0.7 |
-| `## 4. Stage checklist` | 60 | 0.4 |
-| `## 5. Six kinds of fake completion` | 67 | 0.4 |
-| `## 6. Report format` | 76 | 0.3 |
+| `## 2. Task checklist` | 23 | 0.7 |
+| `## 3. Batch checklist (before committing)` | 35 | 0.7 |
+| `## 4. Stage checklist` | 61 | 0.4 |
+| `## 5. Six kinds of fake completion` | 68 | 0.4 |
+| `## 6. Report format` | 77 | 0.3 |
 
 ### `docs/process/document-versioning.md` — 3 KB / 67 lines
 
