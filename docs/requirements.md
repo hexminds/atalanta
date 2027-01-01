@@ -1,10 +1,10 @@
 ---
 title: Requirements
 doc_id: REQ
-version: 0.57
+version: 0.58
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 category: overview
 source_of_truth: true
 ---
@@ -17,7 +17,7 @@ source_of_truth: true
 
 | ID | Requirement | Acceptance | Status |
 | --- | --- | --- | --- |
-| FR-01 | The project builds a bootable disk image from Matum sources using the Tatum toolchain on Windows (current host; Linux/macOS deferred, see NFR-04), with no third-party runtime dependency. | A clean Windows build produces the image and repeated builds are byte-identical. | Implemented |
+| FR-01 | The project builds a bootable disk image from Matum sources using the Tatum toolchain on Windows (current and only implemented/CI-verified host; macOS arm64 approved in future scope pending slice implementation and native verification, see ADR-0046 and NFR-04), with no third-party runtime dependency. | A clean Windows build produces the image and repeated builds are byte-identical. | Implemented (Windows) |
 | FR-02 | A real-mode bootloader locates the kernel and transfers control to it at a documented entry point. | The Bochs boot smoke test reaches the kernel entry (`root@hermes: /home/root #` prompt). | Implemented |
 | FR-03 | The kernel initializes the CPU: stack, GDT, protected/long mode, IDT and a minimal ISR. | Boot smoke test reaches a known post-init state without faulting. | Implemented |
 | FR-04 | The kernel provides a VGA text console: clear the screen and write a NUL-terminated string. | Boot smoke test drives `clear`/`echo` over COM1 and asserts the console state after a write. | Implemented |
@@ -67,7 +67,7 @@ source_of_truth: true
 | NFR-01 | The build is deterministic: identical sources produce a byte-identical image. | Repeated builds on one host compare equal (sha256). | Implemented |
 | NFR-02 | The kernel performs no network access, no host filesystem access and links nothing external. | Code review; no such API or dependency is used. | Implemented |
 | NFR-03 | A clean build plus the boot smoke test complete within a bounded time on a normal desktop. | Measured locally; recorded in [`development-status.md`](development-status.md). | Implemented |
-| NFR-04 | Cross-host byte-identity — the same sources build the same image on Windows, Linux and macOS (dropped: Linux now targets ELF64/SysV per Matum ADR-0040, so per-host images may legitimately differ; determinism stays per-platform, see NFR-01). | Not pursued (dropped per ADR-0031 `Rejected` / Matum ADR-0040); per-platform determinism acceptance is NFR-01. | Deferred |
+| NFR-04 | Cross-host byte-identity — the same sources build the same image on Windows, Linux and macOS (dropped: Linux now targets ELF64/SysV per Matum ADR 0040, so per-host images may legitimately differ; determinism stays per-platform, see NFR-01). | Not pursued (dropped per ADR-0031 `Rejected` / Matum ADR 0040); per-platform determinism acceptance is NFR-01. macOS arm64 is approved in future host scope by ADR-0046 but pending slice implementation and native verification. | Deferred |
 | NFR-05 | Program execution is default-deny and capability-driven: an object is loaded only when its object kind is executable and it holds a valid execution capability, and runtime binding reads a typed manifest rather than a file-name extension or a #! first line (North Star, see ADR-0032). | A build/runtime check shows a non-executable or untrusted object is refused without guessing and a manifest-bound object is dispatched to its declared runtime (verified by boot smoke round 28 `kex_objects` for both native and Hermes script runtimes, covering steps 3, 4 and 5 of ADR-0032). | Implemented |
 
 ## 3. Users

@@ -1,10 +1,10 @@
 ---
 title: Operations
 doc_id: OPERATIONS
-version: 0.15
+version: 0.16
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-28
+last_reviewed: 2027-01-01
 category: process
 source_of_truth: true
 ---
@@ -25,6 +25,8 @@ source_of_truth: true
 | Bochs | any current release | Boot smoke test only; a test-time external tool, not a runtime dependency (ADR-0002). |
 
 The former C11 scaffold and its CMake/C-compiler requirements have been removed (ADR-0002).
+
+**Host scope**: Windows is the only implemented and CI-verified host for deterministic image production (`FR-01`, `INV-08`, ADR-0003). macOS `arm64` (Apple Silicon) is approved in future host scope by ADR-0046, pending slice implementation and native verification; `macos-latest` CI currently runs CMake/CTest only, while the image build and Golden byte-compare job runs on `windows-latest`.
 
 ## 2. Build and test
 

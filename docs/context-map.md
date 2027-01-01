@@ -57,7 +57,7 @@ This file answers one question: **which sections should I read for this task**. 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
 | `## 1. Vision` | 16 | 0.6 |
-| `## 2. What we do` | 22 | 1.0 |
+| `## 2. What we do` | 22 | 1.1 |
 | `## 3. What we do not do (Non-goals)` | 34 | 0.7 |
 | `## 4. Principles` | 44 | 0.4 |
 | `## 5. Invariants` | 53 | 1.5 |
@@ -65,12 +65,12 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Security and privacy boundary` | 80 | 0.8 |
 | `## 8. Relationship to other documents` | 90 | 0.3 |
 
-### `docs/requirements.md` — 38 KB / 87 lines
+### `docs/requirements.md` — 39 KB / 87 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Functional requirements` | 16 | 35.7 |
-| `## 2. Non-functional requirements` | 63 | 1.6 |
+| `## 1. Functional requirements` | 16 | 35.8 |
+| `## 2. Non-functional requirements` | 63 | 1.7 |
 | `## 3. Users` | 73 | 0.3 |
 | `## 4. Rules` | 81 | 0.4 |
 
@@ -132,16 +132,16 @@ This file answers one question: **which sections should I read for this task**. 
 | `## 7. Forbidden practices` | 94 | 0.2 |
 | `## 8. Reporting` | 101 | 0.2 |
 
-### `docs/operations.md` — 7 KB / 97 lines
+### `docs/operations.md` — 8 KB / 99 lines
 
 | Section | Start line | Approx. KB |
 | --- | --- | --- |
-| `## 1. Environment` | 16 | 0.9 |
-| `## 2. Build and test` | 29 | 4.5 |
-| `## 3. Environment pitfalls` | 75 | 1.1 |
-| `## 4. Temporary outputs` | 83 | 0.1 |
-| `## 5. Release and rollback` | 87 | 0.3 |
-| `## 6. Backup and recovery` | 94 | 0.2 |
+| `## 1. Environment` | 16 | 1.3 |
+| `## 2. Build and test` | 31 | 4.5 |
+| `## 3. Environment pitfalls` | 77 | 1.1 |
+| `## 4. Temporary outputs` | 85 | 0.1 |
+| `## 5. Release and rollback` | 89 | 0.3 |
+| `## 6. Backup and recovery` | 96 | 0.2 |
 
 ### `docs/security-privacy.md` — 4 KB / 53 lines
 

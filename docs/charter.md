@@ -1,10 +1,10 @@
 ---
 title: Project Charter
 doc_id: CHARTER
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2027-01-01
 category: overview
 source_of_truth: true
 ---
@@ -23,7 +23,7 @@ The kernel starts minimal — a real-mode bootloader that locates and jumps to a
 
 | Capability | Current status | Authoritative doc |
 | --- | --- | --- |
-| Build a bootable disk image from Matum sources with the Tatum toolchain, Windows host (Linux/macOS deferred) | Implemented (Windows) | [`operations.md`](operations.md) §2 |
+| Build a bootable disk image from Matum sources with the Tatum toolchain, Windows host (macOS arm64 approved in future scope pending slice implementation and native verification, ADR-0046; Linux/macOS deferred, ADR-0003) | Implemented (Windows) | [`operations.md`](operations.md) §2 |
 | Real-mode bootloader that locates and transfers control to the kernel | Implemented | [`high-level-design.md`](high-level-design.md) §2 |
 | Kernel initialization: stack, GDT, protected/long mode, IDT and a minimal ISR | Implemented | [`high-level-design.md`](high-level-design.md) §3 |
 | VGA text console as the kernel's minimal interface | Implemented | [`high-level-design.md`](high-level-design.md) §4 |

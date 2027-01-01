@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.65
+version: 0.66
 status: Accepted
 owner: funnyddq
 last_reviewed: 2027-01-01
@@ -83,7 +83,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0043](0043-userland-utility-migration-and-piped-stdin.md) | Userland utility migration (wc, head, tail) and ring-3 piped stdin read | Accepted |
 | [ADR-0044](0044-capability-scoped-ipc-channels.md) | Capability-scoped unidirectional IPC channels | Accepted |
 | [ADR-0045](0045-capability-scoped-writable-file-handles.md) | Capability-scoped writable file handles | Accepted |
-| [ADR-0046](0046-macos-arm64-host-target-scope.md) | macOS arm64 (Apple Silicon) host target scope | Proposed |
+| [ADR-0046](0046-macos-arm64-host-target-scope.md) | macOS arm64 (Apple Silicon) host target scope | Accepted |
 | [ADR-0047](0047-tech-selection-four-elements-gate.md) | Technology-selection four-elements gate for newly accepted ADRs | Proposed |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 

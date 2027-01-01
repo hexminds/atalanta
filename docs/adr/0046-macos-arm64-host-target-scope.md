@@ -1,8 +1,8 @@
 ---
 title: macOS arm64 (Apple Silicon) host target scope
 adr_id: ADR-0046
-version: 0.1
-status: Proposed
+version: 0.2
+status: Accepted
 owner: funnyddq
 last_reviewed: 2027-01-01
 deciders: funnyddq
@@ -13,7 +13,7 @@ source_of_truth: false
 
 # ADR-0046 macOS arm64 (Apple Silicon) host target scope
 
-> **Draft proposal only.** `status: Proposed` does not bind until the owner accepts it. No requirement, platform scope or CI job has been changed by this ADR.
+> **Accepted scope decision.** macOS arm64 is approved in future host scope but is **not implemented or CI-verified**; Windows remains the only implemented and CI-verified host (see §2).
 
 ## 1. Context
 
@@ -28,20 +28,20 @@ source_of_truth: false
 
 Claiming macOS arm64 support today would violate INV-01 (specification, implementation and tests describe the same behavior consistently).
 
-## 2. Decision (proposed)
+## 2. Decision
 
 1. Include **macOS `arm64` (Apple Silicon)** in `atalanta`'s approved future host target scope, aligned with `matum` `matum` ADR 0054 v0.3.
 2. Label its status explicitly as **Approved in scope — pending slice implementation and native verification**; do not describe it as delivered or CI-verified.
 3. Windows remains the only implemented and CI-verified host for deterministic image production (`FR-01`, `INV-08`, `ADR-0003`).
 4. Rosetta 2 `x86_64` execution on `macos-latest` is a `matum` toolchain concern whose binaries `atalanta` consumes; `atalanta` adds no Rosetta 2 or Homebrew steps to its own workflow for this scope statement.
-5. If accepted, sync `FR-01`, `NFR-04`, `docs/charter.md` §2, `docs/requirements.md`, `docs/operations.md` §1–§3, `docs/adr/README.md` and `docs/index.md` in the same batch (controlled documents bumped once). This ADR itself changes no code, Golden baseline or CI job.
+5. `FR-01`, `NFR-04`, `docs/charter.md` §2 and `docs/operations.md` §1 are synced in this batch (controlled documents bumped once). This ADR changes no code, Golden baseline or CI job.
 
 ## 3. Consequences
 
 - Positive: four-repo platform wording stays consistent with `matum` `matum` ADR 0054 v0.3, and the handoff has a traceable decision record.
 - Negative: adding an approved-but-unimplemented host scope creates a status gap that must be kept explicit until native CI evidence exists.
 - What becomes harder: any future statement about macOS support must distinguish approved scope from delivered host capability.
-- What must be updated on acceptance: the controlled platform documents listed in §2.5, plus receipt to `matum/.ai/inbox/` citing `ADR-0046` and the current support status.
+- Updated in this batch: the controlled platform documents listed in §2.5, plus receipt to `matum/.ai/inbox/` citing `ADR-0046` and the current support status.
 
 ## 4. Alternatives considered
 
