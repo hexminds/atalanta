@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Document version commit lock: a body change without a version bump is rejected.
 
 Usage:

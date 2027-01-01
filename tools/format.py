@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Unified C/C++ source formatting and static-check entry point for Atalanta.
 
 Aligned with tatum/tools/format.py and matum/tools/format.py. Uses the root

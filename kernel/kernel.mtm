@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Hexminds Technology Co., Ltd.
 // SPDX-License-Identifier: Apache-2.0
+
 // kernel/kernel.mtm — Matum x64 Freestanding OS Kernel & Shell CLI
 
 extern function lidt_load(idtr: pointer(byte)): void;

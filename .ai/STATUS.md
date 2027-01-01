@@ -4,33 +4,31 @@
 
 ## Overview
 
-- **Task cards**: 66 (In Progress 1, Done 65)
-- **Sessions**: 75 (latest: [SESSION-20270101-01](sessions/SESSION-20270101-01.md))
+- **Task cards**: 69 (Done 69)
+- **Sessions**: 76 (latest: [SESSION-20270101-02](sessions/SESSION-20270101-02.md))
 - **ADRs**: 45
 - **Open bugs**: 0 (none)
 
 ## Active Task Cards
 
-| Card | Status | Level | Title |
-| --- | --- | --- | --- |
-| [TC-065](task-cards/TC-065-gitignore-ai-inbox.md) | In Progress | L0 | Ignore local cross-repo handoff directory .ai/inbox/* |
+None.
 
 ## Recent 5 Task Cards
 
 | Card | Status | Level | Created | Title |
 | --- | --- | --- | --- | --- |
+| [TC-070](task-cards/TC-070-refresh-golden-for-matumc-drift.md) | Done | L1 | 2027-01-01 | Refresh Golden image manifest for current matumc toolchain |
+| [TC-069](task-cards/TC-069-spdx-header-blank-lines.md) | Done | L1 | 2027-01-01 | Align SPDX copyright header blank lines and check_copyright.py enforcement |
+| [TC-068](task-cards/TC-068-ci-actions-v7-macos-runner.md) | Done | L1 | 2027-01-01 | Upgrade GitHub Actions plugins to v7 and verify macOS runner assumptions |
 | [TC-067](task-cards/TC-067-kex-fixtures-matumc-bug162.md) | Done | L0 | 2027-01-01 | Update KEX fixtures for matumc BUG-162 strict diag_error exit |
 | [TC-066](task-cards/TC-066-apache2-spdx-format-gate.md) | Done | L1 | 2027-01-01 | Adopt Apache-2.0 LICENSE, NOTICE, SPDX headers, check_copyright and clang-format baseline |
-| [TC-065](task-cards/TC-065-gitignore-ai-inbox.md) | In Progress | L0 | 2027-01-01 | Ignore local cross-repo handoff directory .ai/inbox/* |
-| [TC-064](task-cards/TC-064-p31-capability-scoped-writable-file-handles.md) | Done | L2 | 2026-12-29 | P31 capability-scoped writable file handles |
-| [TC-063](task-cards/TC-063-p30-capability-scoped-ipc.md) | Done | L2 | 2026-12-29 | P30 capability-scoped unidirectional IPC channels |
 
 ## Recent 5 Sessions
 
 | Date | Session | Topic |
 | --- | --- | --- |
+| 2027-01-01 | [SESSION-20270101-02](sessions/SESSION-20270101-02.md) | Process matum handoff tickets |
 | 2027-01-01 | [SESSION-20270101-01](sessions/SESSION-20270101-01.md) |  |
 | 2026-12-29 | [SESSION-20261229-03](sessions/SESSION-20261229-03.md) |  |
 | 2026-12-29 | [SESSION-20261229-02](sessions/SESSION-20261229-02.md) |  |
 | 2026-12-29 | [SESSION-20261229-01](sessions/SESSION-20261229-01.md) |  |
-| 2026-12-28 | [SESSION-20261228-04](sessions/SESSION-20261228-04.md) |  |

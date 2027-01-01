@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Hexminds Technology Co., Ltd.
 // SPDX-License-Identifier: Apache-2.0
+
 // kernel/console.mtm — COM1 serial + VBE 1024x768x32 framebuffer TUI + VGA text fallback (ADR-0040)
 // Owns the display state, 128x48 cell cache, Anthropic dark theme palette and
 // four-region full-screen Hermes TUI while keeping COM1 output plain text.

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Bochs boot smoke test rounds and LPT-ordered BOOT_ROUNDS registry.
 
 Extracted from tools/build_os.py (TC-048). Bound to build_os runtime primitives

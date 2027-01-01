@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Generate and check the test case catalogue.
 
 Single data source: tests/test-cases.cmake (one atalanta_case_descr record per case).

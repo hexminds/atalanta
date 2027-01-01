@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Shared environment sanitization, local config and tool discovery for Atalanta.
 
 Modeled on sibling Matum's tools/env_config.py (Python 3 stdlib only, INV-05).

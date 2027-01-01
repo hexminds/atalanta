@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Userland Matum KEX v2 fixture sources and manifest injection helpers.
 
 Extracted from tools/build_os.py (TC-048). Python 3 standard library only

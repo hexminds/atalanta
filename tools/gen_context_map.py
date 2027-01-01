@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Generate docs/context-map.md: document section -> start line -> approximate size.
 
 Python 3 standard library only (INV-05).

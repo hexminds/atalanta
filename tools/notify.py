@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Atalanta audio cue utility (docs/process/notification-protocol.md, INV-05).
 
   done       ascending two-tone   880 -> 1174 Hz         task completed

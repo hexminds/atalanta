@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
+
 """Generate .ai/sessions/INDEX.md and .ai/task-cards/INDEX.md.
 
 Both indexes are generated artifacts: this script rewrites them from the directory
