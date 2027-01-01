@@ -1,10 +1,10 @@
 ---
 title: In-place overwrite of a single-cluster FAT32 file through shell redirection
 adr_id: ADR-0010
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-19
 category: adr
@@ -69,7 +69,7 @@ Obligations created by this decision:
 
 - Add `FR-11` (recorded as `Not started` in [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) during planning) and move it to `Implemented` when the batch lands.
 - Update [`../high-level-design.md`](../high-level-design.md) §1/§6 (FAT32 driver and VFS duties) and add a decision section for ADR-0010.
-- Update [`../testing.md`](../testing.md) §3, [`../glossary.md`](../glossary.md) (`Overwrite`, `Multi-cluster file`), [`../plan/roadmap.md`](../plan/roadmap.md) (P5.1), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../testing.md`](../testing.md) §3, [`../glossary.md`](../glossary.md) (`Overwrite`, `Multi-cluster file`), [`../plan/roadmap.md`](../plan/roadmap.md) (P5.1), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate `tools/golden-images.sha256` (both images: floppy from the kernel change, root from the fixture) and the derived `.ai` indexes / `context-map.md`; keep INV-05 (no new runtime or script dependency).
 
 ## 4. Alternatives considered

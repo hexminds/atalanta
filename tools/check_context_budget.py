@@ -35,7 +35,7 @@ RULES: tuple[tuple[str, int, str, str | None], ...] = (
     ("docs/context-map.md", 32 * KB, "section locator (read on demand)", None),
     ("AGENTS.md", 16 * KB, "AI contract (injected every session)", None),
     (".ai/sessions/SESSION-*.md", 8 * KB, "one session handoff", "2026-12-02"),
-    (".ai/task-cards/TC-*.md", 24 * KB, "one task card", "2026-12-02"),
+    ("tracking/task-cards/TC-*.md", 24 * KB, "one task card", "2026-12-02"),
 )
 
 SESSION_DATE_RE = re.compile(r"SESSION-(\d{4})(\d{2})(\d{2})-")
@@ -195,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         for error in errors:
             print(f"FAIL {error}")
         print("")
-        print("Trim by moving history into docs/development-log.md; keep only current facts here.")
+        print("Trim by moving history into tracking/development-log.md; keep only current facts here.")
         return 1
     print("context-budget: ok")
     return 0

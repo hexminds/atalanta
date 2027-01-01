@@ -1,6 +1,6 @@
 # Draft Proposals: Remaining 2027-01-01 `matum` Governance Tickets
 
-- **Status**: `Draft` — proposals only; no gate or implementation has been changed. Proposals 2 and 3 were drafted as `Proposed` ADRs in `docs/adr/0046-macos-arm64-host-target-scope.md` and `docs/adr/0047-tech-selection-four-elements-gate.md` (registered in `docs/adr/README.md` v0.65); Proposal 1 is deferred pending owner approval and `matum` layout stability.
+- **Status**: `Closed` — Proposal 1 executed as TC-073 / ADR-0048 (2027-01-01); Proposal 2 accepted as ADR-0046 (TC-071); Proposal 3 accepted as ADR-0047 with the gate implemented (TC-072).
 - **Prepared**: 2027-01-01T21:59:00+08:00
 - **Owner decision required**: yes, for all three items (L2/L3 per `AGENTS.md` §4/§5).
 - **Tickets covered**: `20270101-matum-tracking-dir-alignment.md`, `20270101-matum-tracking-relocation.md` (duplicate pair), `MATUM-20270101-adr-macos-arm64-support.md`, `MATUM-20270101-tech-selection-adr-sync.md`.

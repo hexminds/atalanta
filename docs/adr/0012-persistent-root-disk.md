@@ -1,10 +1,10 @@
 ---
 title: Persistent FAT32 root disk for interactive runs
 adr_id: ADR-0012
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-19
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-19
 category: adr
@@ -62,7 +62,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision:
 
 - Add `FR-13` in [`../requirements.md`](../requirements.md) and its row in [`../traceability.md`](../traceability.md).
-- Update [`../operations.md`](../operations.md) §2/§3, [`../getting-started.md`](../getting-started.md) §2/§4, [`../testing.md`](../testing.md) §3, [`../glossary.md`](../glossary.md) (`Persistent root disk`), [`../high-level-design.md`](../high-level-design.md) §5 plus a decision section, [`../plan/roadmap.md`](../plan/roadmap.md), [`../plan/risks.md`](../plan/risks.md), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../operations.md`](../operations.md) §2/§3, [`../getting-started.md`](../getting-started.md) §2/§4, [`../testing.md`](../testing.md) §3, [`../glossary.md`](../glossary.md) (`Persistent root disk`), [`../high-level-design.md`](../high-level-design.md) §5 plus a decision section, [`../plan/roadmap.md`](../plan/roadmap.md), [`../plan/risks.md`](../plan/risks.md), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate the `.ai` indexes and `docs/context-map.md`; keep INV-05 (Python standard library only).
 
 ## 4. Alternatives considered

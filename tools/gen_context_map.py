@@ -69,7 +69,7 @@ This file answers one question: **which sections should I read for this task**. 
 - **Read by section**: find the start line here, then read 1-3 sections with `Read`'s `offset`/`limit`, never more than 150 lines at a time.
 - **Never read whole**: `development-log.md`, `test-cases.md`, `tests/test-cases.cmake`, Golden files and any build output. Locate with `grep`, then read by range.
 - **Granularity**: level-two headings. For finer anchors use `grep -n '^### ' <doc>`.
-- **`development-log.md` is not listed**: it is appended batch by batch; locate entries with `grep -nE '^## ' docs/development-log.md`.
+- **`development-log.md` is not listed**: it is appended batch by batch; locate entries with `grep -nE '^## ' tracking/development-log.md`.
 - **Line numbers drift**: this table reflects the working tree when it was generated; when a heading is unchanged, relocate it with `grep -n '^## ' <doc>` and regenerate this file.
 
 ## 1. Reading recipes by task type
@@ -90,7 +90,7 @@ TRAILER = """## 3. Frequently used locator commands
 
 ```sh
 grep -nE '^## |^### ' docs/high-level-design.md
-grep -nE '^## ' docs/development-log.md | tail -20
+grep -nE '^## ' tracking/development-log.md | tail -20
 grep -n '^### ' .ai/sessions/INDEX.md
 ```
 

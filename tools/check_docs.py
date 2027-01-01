@@ -235,7 +235,7 @@ def defined_ids(root: Path) -> dict[str, set[str]]:
     charter = root / "docs" / "charter.md"
     if charter.is_file():
         defined["INV"] = {f"INV-{n}" for n in REF_RE["INV"].findall(charter.read_text(encoding="utf-8"))}
-    bug_log = root / ".ai" / "bug-log.md"
+    bug_log = root / "tracking" / "bug-log.md"
     if bug_log.is_file():
         defined["BUG"] = set(BUG_HEADING_RE.findall(bug_log.read_text(encoding="utf-8")))
     sessions = root / ".ai" / "sessions"
@@ -557,7 +557,8 @@ def _build_fixture(root: Path) -> None:
         _fm("traceability", "TRACE") + "| FR-01 | design | ADR-0001 | code | test | Implemented |\n",
         encoding="utf-8",
     )
-    (root / ".ai" / "bug-log.md").write_text("# Bug ledger\n\n## BUG-001 sample\n", encoding="utf-8")
+    (root / "tracking").mkdir(parents=True)
+    (root / "tracking" / "bug-log.md").write_text("# Bug ledger\n\n## BUG-001 sample\n", encoding="utf-8")
     (root / ".ai" / "sessions" / "SESSION-20260101-01.md").write_text(
         "# SESSION-20260101-01 sample\n", encoding="utf-8"
     )

@@ -1,10 +1,10 @@
 ---
 title: Shell `|` pipeline (single-stage stdout-to-stdin)
 adr_id: ADR-0018
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-20
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-20
 category: adr
@@ -57,7 +57,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision:
 
 - Add `FR-19` (recorded as `Not started` in [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) during planning) and move it to `Implemented` when the batch lands.
-- Update [`../high-level-design.md`](../high-level-design.md) section 1/6/20 (shell `|` pipeline and the stdin consumer duty), [`../glossary.md`](../glossary.md) (add `pipe`/`stdin`), [`../testing.md`](../testing.md) section 3 (check count), [`../plan/roadmap.md`](../plan/roadmap.md) (P12), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../high-level-design.md`](../high-level-design.md) section 1/6/20 (shell `|` pipeline and the stdin consumer duty), [`../glossary.md`](../glossary.md) (add `pipe`/`stdin`), [`../testing.md`](../testing.md) section 3 (check count), [`../plan/roadmap.md`](../plan/roadmap.md) (P12), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate `tools/golden-images.sha256` (floppy only) and the derived `.ai` indexes / `context-map.md`; keep INV-05 (no new runtime or script dependency).
 
 ## 4. Alternatives considered

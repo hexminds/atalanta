@@ -1,10 +1,10 @@
 ---
 title: Development Roadmap
 doc_id: PLAN-ROADMAP
-version: 0.57
+version: 0.58
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 category: plan
 source_of_truth: true
 ---
@@ -21,11 +21,11 @@ source_of_truth: true
 | P1.2 | `.ai` collaboration runtime (card, handoff, indexes) | L1 | Indexes regenerate with zero diff |
 | P1.3 | CI matrix | L1 | Gates run on three platforms |
 
-The C11 CLI scaffold built during the first P1 pass was removed with the P2 kernel (ADR-0002); see [`../technology-selection.md`](../technology-selection.md) §2. Acceptance evidence is recorded in [`../development-log.md`](../development-log.md) and measured in [`../development-status.md`](../development-status.md).
+The C11 CLI scaffold built during the first P1 pass was removed with the P2 kernel (ADR-0002); see [`../technology-selection.md`](../technology-selection.md) §2. Acceptance evidence is recorded in [`../../tracking/development-log.md`](../../tracking/development-log.md) and measured in [`../development-status.md`](../development-status.md).
 
 ## 2. Phase P2 — First bootable kernel (complete)
 
-Implemented per ADR-0002, which fixed the boot image format, the long-mode handoff and the Tatum-assembly bootloader. Evidence is recorded in TC-002 and [`../development-log.md`](../development-log.md); the acceptance cells below are met by `tools/build_os.py`.
+Implemented per ADR-0002, which fixed the boot image format, the long-mode handoff and the Tatum-assembly bootloader. Evidence is recorded in TC-002 and [`../../tracking/development-log.md`](../../tracking/development-log.md); the acceptance cells below are met by `tools/build_os.py`.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Exit criteria for P3: requirements, design, the ADR, tests and documentation are
 
 ## 4. Phase P4 — Filesystem (complete)
 
-Implemented per ADR-0006 (read) and ADR-0008 (minimal single-cluster write), which split the boot medium from the data medium: a raw 1.44 MiB boot floppy plus a full-disk FAT32 data disk mounted at `/`. Evidence is recorded in TC-006, TC-008 and [`../development-log.md`](../development-log.md); the acceptance cells below are met by `tools/build_os.py`.
+Implemented per ADR-0006 (read) and ADR-0008 (minimal single-cluster write), which split the boot medium from the data medium: a raw 1.44 MiB boot floppy plus a full-disk FAT32 data disk mounted at `/`. Evidence is recorded in TC-006, TC-008 and [`../../tracking/development-log.md`](../../tracking/development-log.md); the acceptance cells below are met by `tools/build_os.py`.
 
 | Task group | Content | Level | Acceptance |
 | --- | --- | --- | --- |
@@ -306,7 +306,7 @@ P27 implements the object-metadata and typed-execution increments of the ADR-003
 | --- | --- | --- | --- |
 | P27.1 | Object metadata layer, trust-root verification and zero-guess loader enforcing NFR-05 (ADR-0042 `Accepted` / TC-045 `Done`) | L2 | Renaming an executable object does not change its execution; a `BLOB_DATA` or `UNTRUSTED_EXTERNAL` object is refused even with a `.kex` suffix; NFR-05 moves to `Implemented` |
 
-Exit criteria for P27: FR-38 `Implemented`, NFR-05 `Implemented`, ADR-0042 `Accepted`, TC-045 `Done`, the `kex_objects` boot check passing alongside all prior checks with `--check-golden` and both golden hashes regenerated — all met (measured in `docs/development-status.md` and `.ai/task-cards/TC-045-p27-object-metadata-and-zero-guess-loader.md`).
+Exit criteria for P27: FR-38 `Implemented`, NFR-05 `Implemented`, ADR-0042 `Accepted`, TC-045 `Done`, the `kex_objects` boot check passing alongside all prior checks with `--check-golden` and both golden hashes regenerated — all met (measured in `docs/development-status.md` and `tracking/task-cards/TC-045-p27-object-metadata-and-zero-guess-loader.md`).
 
 ## 29. Phase P28 — Userland utility migration and ring-3 piped stdin (ADR accepted / complete)
 

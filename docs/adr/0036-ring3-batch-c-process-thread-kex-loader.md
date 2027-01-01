@@ -1,10 +1,10 @@
 ---
 title: "Ring 3 Batch C — Windows-style process/thread model, KEX static loader and the syscall/sysret fast path"
 adr_id: ADR-0036
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-24
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-24
 category: adr
@@ -94,7 +94,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision:
 
 - Acceptance updates only [`README.md`](README.md) (the ADR index); the obligations below are discharged at implementation.
-- At implementation, supersede the `fork`/`exec` wording in ADR-0035 §2.6/§5 (and ADR-0034 if present); add a new roadmap phase; update [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) with a new FR; update [`../high-level-design.md`](../high-level-design.md), [`../testing.md`](../testing.md), [`../getting-started.md`](../getting-started.md), [`../glossary.md`](../glossary.md) (add `process`/`thread`), [`../plan/roadmap.md`](../plan/roadmap.md), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- At implementation, supersede the `fork`/`exec` wording in ADR-0035 §2.6/§5 (and ADR-0034 if present); add a new roadmap phase; update [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) with a new FR; update [`../high-level-design.md`](../high-level-design.md), [`../testing.md`](../testing.md), [`../getting-started.md`](../getting-started.md), [`../glossary.md`](../glossary.md) (add `process`/`thread`), [`../plan/roadmap.md`](../plan/roadmap.md), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Land the KEX v2 format as a controlled document, regenerate the golden image (INV-08) and the generated indexes.
 
 ## 4. Alternatives considered

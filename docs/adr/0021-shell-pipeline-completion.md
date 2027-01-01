@@ -1,10 +1,10 @@
 ---
 title: Shell pipeline completion: non-final `>`/`>>` redirection and a streaming stdin abstraction
 adr_id: ADR-0021
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-21
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-21
 category: adr
@@ -52,7 +52,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision:
 
 - Add `FR-22` (recorded `Not started` in [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) during planning) and move it to `Implemented` when the batch lands; amend FR-20's acceptance (drop the `echo a | b > c | d` → `pipeline: unsupported` case).
-- Update [`../high-level-design.md`](../high-level-design.md) §1/§6/§23 (a new pipeline-completion section), [`../glossary.md`](../glossary.md) (add `streaming stdin`, update `pipe`/`stdin`), [`../testing.md`](../testing.md) §3 (a new `pipeline_redirect` boot check), [`../plan/roadmap.md`](../plan/roadmap.md) (P15), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../high-level-design.md`](../high-level-design.md) §1/§6/§23 (a new pipeline-completion section), [`../glossary.md`](../glossary.md) (add `streaming stdin`, update `pipe`/`stdin`), [`../testing.md`](../testing.md) §3 (a new `pipeline_redirect` boot check), [`../plan/roadmap.md`](../plan/roadmap.md) (P15), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate `tools/golden-images.sha256` (floppy only) and the derived `.ai` indexes / `context-map.md`; keep INV-05 (no new runtime or script dependency).
 
 ## 4. Alternatives considered

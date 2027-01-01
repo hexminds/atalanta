@@ -1,10 +1,10 @@
 ---
 title: Prompt shows the interactive user, not the shell name (root />)
 adr_id: ADR-0023
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-21
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-21
 category: adr
@@ -44,9 +44,9 @@ Negative and accepted trade-offs:
 
 Obligations created by this decision:
 
-- Amend FR-02's acceptance and FR-23's acceptance markers (`root /> ` / `root /SUB> `); update `../testing.md`, `../getting-started.md`, `../glossary.md`, `../high-level-design.md` §24, `../plan/roadmap.md` P16, `../development-status.md`, `../development-log.md` and `../traceability.md`, and regenerate `../context-map.md`.
+- Amend FR-02's acceptance and FR-23's acceptance markers (`root /> ` / `root /SUB> `); update `../testing.md`, `../getting-started.md`, `../glossary.md`, `../high-level-design.md` §24, `../plan/roadmap.md` P16, `../development-status.md`, `../../tracking/development-log.md` and `../traceability.md`, and regenerate `../context-map.md`.
 - Register this ADR in `README.md`; add the amendment note to `0022-shell-variables-hermes-prompt.md`; regenerate `tools/golden-images.sha256` (floppy only).
-- Keep the BUG-004 record in `.ai/bug-log.md` and the Boot 15 regression check that proves the double-slash fix.
+- Keep the BUG-004 record in `tracking/bug-log.md` and the Boot 15 regression check that proves the double-slash fix.
 
 ## 4. Alternatives considered
 

@@ -1,10 +1,10 @@
 ---
 title: FAT32 long file names (VFAT LFN) with UTF-8 names and short-name aliases
 adr_id: ADR-0017
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-20
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-20
 category: adr
@@ -64,7 +64,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision:
 
 - Add `FR-18` (recorded as `Not started` in [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) during planning) and move it to `Implemented` when the batch lands.
-- Update [`../high-level-design.md`](../high-level-design.md) section 1/6 (FAT32 LFN and UTF-8 <-> UTF-16LE conversion duties), [`../glossary.md`](../glossary.md) (add `LFN`, `UTF-16LE`, `short alias`), [`../testing.md`](../testing.md) section 3 (check count), [`../plan/roadmap.md`](../plan/roadmap.md) (P11), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../high-level-design.md`](../high-level-design.md) section 1/6 (FAT32 LFN and UTF-8 <-> UTF-16LE conversion duties), [`../glossary.md`](../glossary.md) (add `LFN`, `UTF-16LE`, `short alias`), [`../testing.md`](../testing.md) section 3 (check count), [`../plan/roadmap.md`](../plan/roadmap.md) (P11), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate `tools/golden-images.sha256` (both images) and the derived `.ai` indexes / `context-map.md`; keep INV-05 (no new runtime or script dependency).
 
 ## 4. Alternatives considered

@@ -1,10 +1,10 @@
 ---
 title: Disk KEX loading, argc/argv stack setup and Hermes start
 adr_id: ADR-0038
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-25
 category: adr
@@ -74,7 +74,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision (discharged at implementation):
 
 - Add the new P24 functional requirement (added at implementation) to [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md).
-- Update [`../high-level-design.md`](../high-level-design.md), [`../testing.md`](../testing.md), [`../plan/roadmap.md`](../plan/roadmap.md), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../high-level-design.md`](../high-level-design.md), [`../testing.md`](../testing.md), [`../plan/roadmap.md`](../plan/roadmap.md), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate `tools/golden-images.sha256` and generated indexes.
 
 ## 4. Alternatives considered

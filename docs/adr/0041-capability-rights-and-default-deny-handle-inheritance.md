@@ -1,10 +1,10 @@
 ---
 title: Capability rights masks, default-deny handle inheritance and KEX capability manifest enforcement
 adr_id: ADR-0041
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-25
 category: adr
@@ -164,7 +164,7 @@ Obligations created by this decision (discharged at implementation):
 
 - Add the new P26 functional requirement (numbered at implementation) to [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md).
 - Give [`../kex-executable-format.md`](../kex-executable-format.md) §3.3 the concrete Atalanta bit encoding of `requested_caps` and the manifest validation rules.
-- Update [`../high-level-design.md`](../high-level-design.md), [`../testing.md`](../testing.md), [`../plan/roadmap.md`](../plan/roadmap.md) §27, [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../high-level-design.md`](../high-level-design.md), [`../testing.md`](../testing.md), [`../plan/roadmap.md`](../plan/roadmap.md) §27, [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate `tools/golden-images.sha256` (both images change: the kernel and the new fixtures) and the generated indexes.
 
 ## 4. Alternatives considered

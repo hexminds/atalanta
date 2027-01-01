@@ -1,10 +1,10 @@
 ---
 title: Blocking scheduler, exit status and handle I/O syscalls
 adr_id: ADR-0039
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-25
 category: adr
@@ -144,9 +144,9 @@ Negative and accepted trade-offs:
 Obligations created by this decision (discharged at implementation):
 
 - Added FR-35 to [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md) at implementation.
-- Update [`../high-level-design.md`](../high-level-design.md) (scheduler states, exit/wait, handle table, syscall table, runtime stub), [`../kex-executable-format.md`](../kex-executable-format.md) (§4.1 syscall table/runtime), [`../testing.md`](../testing.md) (new checks and counts), [`../glossary.md`](../glossary.md), [`../plan/roadmap.md`](../plan/roadmap.md) (P25 complete), [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md); mark ADR-0039 `Accepted` and the P25 task card `Confirmed`/`Done` per process.
+- Update [`../high-level-design.md`](../high-level-design.md) (scheduler states, exit/wait, handle table, syscall table, runtime stub), [`../kex-executable-format.md`](../kex-executable-format.md) (§4.1 syscall table/runtime), [`../testing.md`](../testing.md) (new checks and counts), [`../glossary.md`](../glossary.md), [`../plan/roadmap.md`](../plan/roadmap.md) (P25 complete), [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md); mark ADR-0039 `Accepted` and the P25 task card `Confirmed`/`Done` per process.
 - Add boot smoke checks for `start -w /bin/fileio.kex` (file read, console write, `wait ok ... exit=23`, cleanup) and blocked/`sleep`/`yield`/`kill` behaviour, plus kernel self-tests for every negative syscall path (invalid handles, kernel/unmapped/read-only buffers, bad lengths/flags, unknown syscall), and update existing `ps`/count expectations where needed.
-- Regenerate both golden hashes, the generated indexes, `.ai/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
+- Regenerate both golden hashes, the generated indexes, `tracking/task-cards/INDEX.md`, `.ai/sessions/INDEX.md` and `docs/context-map.md`.
 
 ## 4. Alternatives considered
 

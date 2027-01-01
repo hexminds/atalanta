@@ -1,7 +1,7 @@
 ---
 title: Definition of Done (DoD)
 doc_id: PROC-DOD
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
 last_reviewed: 2027-01-01
@@ -61,7 +61,7 @@ ctest --test-dir build -C Release --output-on-failure
 ## 4. Stage checklist
 
 - [ ] Every acceptance criterion in the roadmap task group has measured evidence
-- [ ] `.ai/STATUS.md` was refreshed via `python tools/gen_ai_index.py` (daily tasks do not rewrite `development-status.md` or `development-log.md`; those are updated only at milestone boundaries, with numbers measured by command)
+- [ ] `.ai/STATUS.md` was refreshed via `python tools/gen_ai_index.py` (daily tasks do not rewrite `development-status.md` or `tracking/development-log.md`; those are updated only at milestone boundaries, with numbers measured by command)
 - [ ] Traceability rows are updated
 - [ ] Owner acceptance passed; failed items return to "open items"
 

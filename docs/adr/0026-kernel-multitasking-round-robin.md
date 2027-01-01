@@ -1,10 +1,10 @@
 ---
 title: Kernel multitasking — preemptive round-robin among a fixed set of kernel tasks
 adr_id: ADR-0026
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-22
 category: adr
@@ -45,7 +45,7 @@ Negative and accepted trade-offs:
 
 Obligations created by this decision:
 
-- Add FR-24 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` (new §25), `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P17, `../development-status.md` and `../development-log.md`; regenerate `../context-map.md`.
+- Add FR-24 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` (new §25), `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P17, `../development-status.md` and `../../tracking/development-log.md`; regenerate `../context-map.md`.
 - Register this ADR in `README.md`; regenerate `tools/golden-images.sha256` (floppy only).
 
 ## 4. Alternatives considered

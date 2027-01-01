@@ -1,10 +1,10 @@
 ---
 title: Traceability
 doc_id: TRACE
-version: 0.57
+version: 0.58
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 category: quality
 source_of_truth: true
 ---
@@ -21,7 +21,7 @@ source_of_truth: true
 | FR-04 | [`high-level-design.md`](high-level-design.md) §4 | ADR-0002 | `kernel/kernel.mtm` (VGA console) | Boot smoke test CLI `clear`/`echo` | Implemented |
 | FR-05 | [`high-level-design.md`](high-level-design.md) §3, §6 | ADR-0002 | `kernel/kernel.mtm`, `kernel/isr.ttm` (IDT/ISR) | Boot smoke test `#UD`/`#PF` | Implemented |
 | FR-06 | [`testing.md`](testing.md) §2 | ADR-0001 | `tools/check_docs.py`, `tools/doc_version.py`, `tools/gen_test_docs.py`, `tools/` | `check_docs`, `test_docs_sync`, `doc_version_check`, `ai_index_check`, `context_budget`, `context_map_check` | Implemented |
-| FR-07 | [`plan/roadmap.md`](plan/roadmap.md) | ADR-0001 | `.ai/task-cards/`, `.ai/sessions/` | `ai_index_check` | Implemented |
+| FR-07 | [`plan/roadmap.md`](plan/roadmap.md) | ADR-0001 | `tracking/task-cards/`, `.ai/sessions/` | `ai_index_check` | Implemented |
 | FR-08 | [`high-level-design.md`](high-level-design.md) §6 (block device module) | ADR-0006 | `kernel/kernel.mtm` (ATA PIO block driver) | Boot smoke test (`fat32_mount`) | Implemented |
 | FR-09 | [`high-level-design.md`](high-level-design.md) §6 (FAT32 and VFS modules) | ADR-0006 | `kernel/kernel.mtm` (FAT32 + VFS, `ls`/`cat`) | Boot smoke test (`fat32_list`, `fat32_cat`) | Implemented |
 | FR-10 | [`high-level-design.md`](high-level-design.md) §1, §6, §10 (FAT32 write and shell redirection) | ADR-0008 | `kernel/kernel.mtm` (ATA write, FAT32 create, `>` redirection) | Boot smoke test (`fat32_write`) | Implemented |

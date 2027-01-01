@@ -1,10 +1,10 @@
 ---
 title: Glossary
 doc_id: GLOSSARY
-version: 0.31
+version: 0.32
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2027-01-01
 category: overview
 source_of_truth: true
 ---
@@ -20,7 +20,7 @@ source_of_truth: true
 | **Controlled document** | A file under `docs/` or `AGENTS.md` that carries frontmatter and is checked by `check_docs.py` | "main doc", "spec file" |
 | **Single source of truth** | The one document that decides a class of facts; listed in [`index.md`](index.md) §1 | "master document" |
 | **ADR** | Architecture Decision Record under `docs/adr/`; only `Accepted` ADRs bind | "design note" |
-| **Task card** | The authorization boundary of one task, under `.ai/task-cards/` | "ticket", "todo" |
+| **Task card** | The authorization boundary of one task, under `tracking/task-cards/` | "ticket", "todo" |
 | **Handoff record** | Per-session record under `.ai/sessions/` describing what actually happened | "session log" |
 | **Change level** | L0–L3 classification that decides whether an ADR and a card are needed | "priority" |
 | **Design proposal** | The five-element plan in a task card, written before code | "approach note" |

@@ -1,10 +1,10 @@
 ---
 title: Shell variable-name Tab completion
 adr_id: ADR-0030
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-23
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-23
 category: adr
@@ -45,7 +45,7 @@ Negative:
 
 Obligations:
 
-- Add FR-27 in `requirements.md` and its acceptance row in `traceability.md`; update `high-level-design.md` (new §28), `testing.md`, `getting-started.md`, `glossary.md`, roadmap P19, `development-status.md`, `development-log.md`; regenerate `context-map.md`.
+- Add FR-27 in `requirements.md` and its acceptance row in `traceability.md`; update `high-level-design.md` (new §28), `testing.md`, `getting-started.md`, `glossary.md`, roadmap P19, `development-status.md`, `tracking/development-log.md`; regenerate `context-map.md`.
 - Register this ADR in `docs/adr/README.md`; regenerate `golden-images.sha256` (floppy hash only) at implementation time.
 
 ## 4. Alternatives considered

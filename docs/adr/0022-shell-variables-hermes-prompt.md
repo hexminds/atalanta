@@ -1,10 +1,10 @@
 ---
 title: Shell variables, environment variables, pwd/exit, and the Hermes PowerShell-style prompt
 adr_id: ADR-0022
-version: 0.5
+version: 0.6
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-21
 category: adr
@@ -83,7 +83,7 @@ Negative and accepted trade-offs:
 Obligations created by this decision:
 
 - Add `FR-23` (recorded `Not started` in `../requirements.md` and `../traceability.md` during planning, then `Implemented`) and amend FR-02's acceptance (`matum> ` -> `Hermes /> `). FR-23 covers shell variables, environment variables, the prompt, `pwd` and `exit`.
-- Update `../high-level-design.md` (§1/§6 plus a new shell-variables/prompt section), `../testing.md` (§3 and the `matum> ` references), `../glossary.md` (`Hermes`, `shell variable`, `environment variable`, `prompt`), `../getting-started.md` (`matum> ` -> Hermes prompt), `../plan/roadmap.md` (P16), `../development-status.md`, `../development-log.md` and `../context-map.md` (regenerated).
+- Update `../high-level-design.md` (§1/§6 plus a new shell-variables/prompt section), `../testing.md` (§3 and the `matum> ` references), `../glossary.md` (`Hermes`, `shell variable`, `environment variable`, `prompt`), `../getting-started.md` (`matum> ` -> Hermes prompt), `../plan/roadmap.md` (P16), `../development-status.md`, `../../tracking/development-log.md` and `../context-map.md` (regenerated).
 - Register this ADR in `README.md`; regenerate `tools/golden-images.sha256` (floppy only); keep INV-05 (no new runtime or script dependency).
 
 ## 4. Alternatives considered

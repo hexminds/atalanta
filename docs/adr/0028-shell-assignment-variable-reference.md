@@ -1,10 +1,10 @@
 ---
 title: Shell variable assignment accepts a variable reference
 adr_id: ADR-0028
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-22
 category: adr
@@ -39,7 +39,7 @@ Negative and accepted trade-offs:
 
 Obligations created by this decision:
 
-- Amend `../requirements.md` FR-23 and its acceptance row in `../traceability.md`; update `../high-level-design.md` §24, `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P16, `../development-status.md` and `../development-log.md`; regenerate `../context-map.md`.
+- Amend `../requirements.md` FR-23 and its acceptance row in `../traceability.md`; update `../high-level-design.md` §24, `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P16, `../development-status.md` and `../../tracking/development-log.md`; regenerate `../context-map.md`.
 - Register this ADR in `README.md`; regenerate `tools/golden-images.sha256` (floppy only).
 
 ## 4. Alternatives considered

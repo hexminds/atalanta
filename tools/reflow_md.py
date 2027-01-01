@@ -25,7 +25,7 @@ GENERATED = {
     "docs/context-map.md",
     "docs/test-cases.md",
     ".ai/sessions/INDEX.md",
-    ".ai/task-cards/INDEX.md",
+    "tracking/task-cards/INDEX.md",
 }
 
 H1_RE = re.compile(r"^#{1,6}\s")

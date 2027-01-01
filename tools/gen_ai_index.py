@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Hexminds Technology Co., Ltd.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Generate .ai/sessions/INDEX.md and .ai/task-cards/INDEX.md.
+"""Generate .ai/sessions/INDEX.md and tracking/task-cards/INDEX.md.
 
 Both indexes are generated artifacts: this script rewrites them from the directory
 contents. Never edit them by hand.
@@ -14,7 +14,7 @@ Usage:
 
 Sources:
     .ai/sessions/SESSION-*.md, .ai/sessions/archive/**/SESSION-*.md
-    .ai/task-cards/TC-*.md
+    tracking/task-cards/TC-*.md
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import env_config  # noqa: F401
 
 ROOT = Path(__file__).resolve().parent.parent
 SESSIONS = ROOT / ".ai" / "sessions"
-CARDS = ROOT / ".ai" / "task-cards"
+CARDS = ROOT / "tracking" / "task-cards"
 
 SESSION_RE = re.compile(r"^SESSION-(\d{4})(\d{2})(\d{2})-\d{2}$")
 CARD_RE = re.compile(r"^(TC-\d+)(?:-.*)?$")
@@ -241,7 +241,7 @@ def count_adrs() -> int:
 
 
 def collect_open_bugs() -> list[str]:
-    bug_log = ROOT / ".ai" / "bug-log.md"
+    bug_log = ROOT / "tracking" / "bug-log.md"
     if not bug_log.is_file():
         return []
     text = bug_log.read_text(encoding="utf-8", errors="replace")
@@ -304,7 +304,7 @@ def render_status(
         out.append("| --- | --- | --- | --- |")
         for row in active_cards:
             out.append(
-                f"| [{row['card']}](task-cards/{row['location']}) | {row['status']} | {row['level']} | {cell(row['title'])} |"
+                f"| [{row['card']}](../tracking/task-cards/{row['location']}) | {row['status']} | {row['level']} | {cell(row['title'])} |"
             )
     else:
         out.append("None.")
@@ -319,7 +319,7 @@ def render_status(
     )
     for row in recent_cards:
         out.append(
-            f"| [{row['card']}](task-cards/{row['location']}) | {row['status']} | {row['level']} | {row['created']} | {cell(row['title'])} |"
+            f"| [{row['card']}](../tracking/task-cards/{row['location']}) | {row['status']} | {row['level']} | {row['created']} | {cell(row['title'])} |"
         )
     out.extend(
         [

@@ -1,10 +1,10 @@
 ---
 title: AI Collaboration Workflow
 doc_id: PROCESS-AI-WORKFLOW
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-29
+last_reviewed: 2027-01-01
 source_of_truth: true
 ---
 
@@ -41,7 +41,7 @@ source_of_truth: true
 
 - Measure the startup cost: `python tools/check_context_budget.py --boot`. Above 20,000 estimated tokens, report the number to the user before deciding whether to continue.
 - Locate, do not read whole: [`context-map.md`](../context-map.md) maps sections to start lines; [`handoff-practices.md`](../../.ai/handoff-practices.md) maps symptoms to criteria and sources.
-- Never read whole: [`development-log.md`](../development-log.md), [`test-cases.md`](../test-cases.md), `tests/test-cases.cmake`, and any build output. Use `grep` and read by range.
+- Never read whole: [`tracking/development-log.md`](../../tracking/development-log.md), [`test-cases.md`](../test-cases.md), `tests/test-cases.cmake`, and any build output. Use `grep` and read by range.
 - Size caps are enforced by `tools/check_context_budget.py`: `.ai/STATUS.md` ≤ 6 KB, status snapshot ≤ 24 KB, one handoff ≤ 8 KB, one task card ≤ 24 KB, `AGENTS.md` ≤ 16 KB.
 
 ### 2.2 Phases one to five
@@ -71,7 +71,7 @@ Read ceiling: at most 6 documents before starting one round; explain first if mo
 
 ```sh
 grep -nE '^## |^### ' docs/high-level-design.md
-grep -nE '^## ' docs/development-log.md | tail -20
+grep -nE '^## ' tracking/development-log.md | tail -20
 grep -n '^### ' .ai/sessions/INDEX.md
 ```
 
@@ -80,9 +80,9 @@ grep -n '^### ' .ai/sessions/INDEX.md
 1. `git diff` contains no unrelated changes.
 2. Verification per [`../testing.md`](../testing.md) §1.1 completed.
 3. Generated artifacts regenerated when applicable.
-4. `.ai/STATUS.md` refreshed via `python tools/gen_ai_index.py`; `development-status.md` and `development-log.md` are updated only at milestone boundaries (daily L0/L1/L2 tasks do not edit them).
+4. `.ai/STATUS.md` refreshed via `python tools/gen_ai_index.py`; `development-status.md` and `tracking/development-log.md` are updated only at milestone boundaries (daily L0/L1/L2 tasks do not edit them).
 5. Handoff record written under `.ai/sessions/`.
-6. Defects logged in [`.ai/bug-log.md`](../../.ai/bug-log.md).
+6. Defects logged in [`tracking/bug-log.md`](../../tracking/bug-log.md).
 7. New reusable pitfalls synced to [`.ai/handoff-practices.md`](../../.ai/handoff-practices.md) (write "none" when there are none).
 8. Risk state updated when a risk item was touched ([`../plan/risks.md`](../plan/risks.md) §3).
 

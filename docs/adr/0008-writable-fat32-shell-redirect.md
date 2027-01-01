@@ -1,10 +1,10 @@
 ---
 title: Shell output redirection to a file with minimal FAT32 write support
 adr_id: ADR-0008
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-18
 category: adr
@@ -53,7 +53,7 @@ Obligations created by this decision:
 
 - Add `FR-10` to `requirements.md` and a matching row in `traceability.md`.
 - Update `high-level-design.md` §1 (layers), §6 (module duties) and §9 (add an ADR-0008 section) to reflect write support and redirection.
-- Add glossary terms (`output redirection`, `stdout capture`) and record the batch in `development-log.md` / `development-status.md`.
+- Add glossary terms (`output redirection`, `stdout capture`) and record the batch in `tracking/development-log.md` / `development-status.md`.
 - Add the `outw` primitive to `isr.ttm` and keep the kernel within the floppy size ceiling.
 
 ## 4. Alternatives considered

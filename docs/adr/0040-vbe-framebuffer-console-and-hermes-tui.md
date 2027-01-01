@@ -1,10 +1,10 @@
 ---
 title: VBE 1024x768x32 linear framebuffer console and full-screen Hermes TUI
 adr_id: ADR-0040
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-25
 category: adr
@@ -82,7 +82,7 @@ Obligations created by this decision (discharged at implementation):
 - Update [`../high-level-design.md`](../high-level-design.md) §3 (INV-07 boot handoff contract) and §4 (console driver).
 - Add the new functional requirement to [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md).
 - Add a framebuffer/TUI boot smoke check (`fb_console`) verifying `BootFbInfo` detection (`1024x768x32`), LFB mapping and TUI viewport rendering without regressing any existing check.
-- Update [`../testing.md`](../testing.md), [`../development-status.md`](../development-status.md), [`../development-log.md`](../development-log.md) and regenerate the floppy Golden hash.
+- Update [`../testing.md`](../testing.md), [`../development-status.md`](../development-status.md), [`../../tracking/development-log.md`](../../tracking/development-log.md) and regenerate the floppy Golden hash.
 
 ## 4. Alternatives considered
 

@@ -1,10 +1,10 @@
 ---
 title: Shell command-name Tab completion
 adr_id: ADR-0029
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-22
 category: adr
@@ -47,7 +47,7 @@ Negative and accepted trade-offs:
 
 Obligations created by this decision:
 
-- Add FR-26 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` (new section 27), `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P18 (command-name completion no longer deferred), `../development-status.md` and `../development-log.md`; regenerate `../context-map.md`.
+- Add FR-26 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` (new section 27), `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P18 (command-name completion no longer deferred), `../development-status.md` and `../../tracking/development-log.md`; regenerate `../context-map.md`.
 - Register this ADR in `README.md`; regenerate `tools/golden-images.sha256` (floppy only).
 
 ## 4. Alternatives considered

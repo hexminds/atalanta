@@ -1,10 +1,10 @@
 ---
 title: Object metadata layer, kernel trust anchor and zero-guess dual-runtime loader
 adr_id: ADR-0042
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-25
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-25
 category: adr
@@ -149,7 +149,7 @@ Obligations created by this decision (discharged at implementation):
 
 - Update [`../kex-executable-format.md`](../kex-executable-format.md): §2.3 `KEX_DIR_OBJECT` (11), §3.4 `KexObjectMeta` layout/validation and script resource convention, §4 loader contract steps 2–3 object admission and runtime dispatch, and §4.1 notes (syscall table unchanged).
 - Add the P27 functional requirement (new FR number allocated at implementation) to [`../requirements.md`](../requirements.md) and [`../traceability.md`](../traceability.md), and move NFR-05 to `Implemented` with measured evidence links.
-- Update [`../high-level-design.md`](../high-level-design.md) (object metadata, trust anchor, `sha256.mtm` unit, dual-runtime dispatch and script runner), [`../testing.md`](../testing.md) (Boot 28 `kex_objects`, 28 boot rounds, updated check counts), [`../plan/roadmap.md`](../plan/roadmap.md) §28, [`../development-status.md`](../development-status.md) and [`../development-log.md`](../development-log.md).
+- Update [`../high-level-design.md`](../high-level-design.md) (object metadata, trust anchor, `sha256.mtm` unit, dual-runtime dispatch and script runner), [`../testing.md`](../testing.md) (Boot 28 `kex_objects`, 28 boot rounds, updated check counts), [`../plan/roadmap.md`](../plan/roadmap.md) §28, [`../development-status.md`](../development-status.md) and [`../../tracking/development-log.md`](../../tracking/development-log.md).
 - Regenerate `tools/golden-images.sha256` from measured deterministic builds (both images change: kernel grows with SHA-256 and trust table and gains `KEX_DIR_OBJECT`-bearing fixtures) and regenerate `docs/context-map.md` and `.ai` indexes.
 
 ## 4. Alternatives considered

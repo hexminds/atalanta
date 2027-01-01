@@ -1,7 +1,7 @@
 ---
 title: ADR Rules and Index
 doc_id: ADR-INDEX
-version: 0.67
+version: 0.68
 status: Accepted
 owner: funnyddq
 last_reviewed: 2027-01-01
@@ -85,6 +85,7 @@ Only `Accepted` ADRs bind. The status in the file's frontmatter is authoritative
 | [ADR-0045](0045-capability-scoped-writable-file-handles.md) | Capability-scoped writable file handles | Accepted |
 | [ADR-0046](0046-macos-arm64-host-target-scope.md) | macOS arm64 (Apple Silicon) host target scope | Accepted |
 | [ADR-0047](0047-tech-selection-four-elements-gate.md) | Technology-selection four-elements gate for newly accepted ADRs | Accepted |
+| [ADR-0048](0048-tracking-directory-boundary.md) | Adopt the tracking/ directory boundary for uncontrolled project records | Accepted |
 | [ADR-XXXX](0000-template.md) | Template (not a decision) | Proposed |
 
 New rows are appended to this table in the same batch that adds the ADR file.

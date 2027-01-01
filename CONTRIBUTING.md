@@ -6,7 +6,7 @@ Read [`AGENTS.md`](AGENTS.md) first if you are an AI collaborator; it is the bin
 
 1. Read [`AGENTS.md`](AGENTS.md), the auto-generated [`.ai/STATUS.md`](.ai/STATUS.md) board, and the latest record under `.ai/sessions/` (`docs/development-status.md` is a milestone-level snapshot read on demand).
 2. Find the matching requirement in [`docs/requirements.md`](docs/requirements.md) and the planned work in [`docs/plan/roadmap.md`](docs/plan/roadmap.md).
-3. Classify the change L0–L3 per [`docs/process/change-control.md`](docs/process/change-control.md). L2/L3 need an `Accepted` ADR. Yellow-zone work needs a `Confirmed` task card in `.ai/task-cards/`.
+3. Classify the change L0–L3 per [`docs/process/change-control.md`](docs/process/change-control.md). L2/L3 need an `Accepted` ADR. Yellow-zone work needs a `Confirmed` task card in `tracking/task-cards/`.
 4. Write the design proposal into the card before writing code.
 
 ## Development loop

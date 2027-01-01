@@ -1,7 +1,7 @@
 ---
 title: Task Card Template and Rules
 doc_id: PROCESS-TASK-CARD
-version: 0.3
+version: 0.4
 status: Accepted
 owner: funnyddq
 last_reviewed: 2027-01-01
@@ -10,7 +10,7 @@ source_of_truth: false
 
 # Task Card
 
-A task card is the **authorization boundary** of one task: what may change, on what basis, how, and what counts as done. It is not a to-do list. Name it `TC-<three-digit index>-<slug>.md`, keep it in `.ai/task-cards/`, and retain it permanently.
+A task card is the **authorization boundary** of one task: what may change, on what basis, how, and what counts as done. It is not a to-do list. Name it `TC-<three-digit index>-<slug>.md`, keep it in `tracking/task-cards/`, and retain it permanently.
 
 ## 1. Rules
 
@@ -90,7 +90,7 @@ related_inv: [INV-01]
 
 ## Documents to Sync
 - [ ] .ai/STATUS.md regenerated (python tools/gen_ai_index.py)
-- [ ] docs/development-status.md / docs/development-log.md (milestone boundaries only)
+- [ ] docs/development-status.md / tracking/development-log.md (milestone boundaries only)
 - [ ] Design/specification sections and traceability row
 
 ## Actual Changes / Deviations (fill in when done)

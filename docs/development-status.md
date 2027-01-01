@@ -1,17 +1,17 @@
 ---
 title: Current Development Status
 doc_id: STATUS
-version: 0.77
+version: 0.78
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-28
+last_reviewed: 2027-01-01
 category: overview
 source_of_truth: true
 ---
 
 # Development Status
 
-Current facts about project progress only; authoritative definitions live in `docs/charter.md`, the requirements specification, accepted ADRs, `high-level-design.md`, `kex-executable-format.md` and `testing.md`. Format rules follow `docs/index.md` §2; historical detail belongs in `docs/development-log.md` and `.ai/task-cards/*`.
+Current facts about project progress only; authoritative definitions live in `docs/charter.md`, the requirements specification, accepted ADRs, `high-level-design.md`, `kex-executable-format.md` and `testing.md`. Format rules follow `docs/index.md` §2; historical detail belongs in `tracking/development-log.md` and `tracking/task-cards/*`.
 
 ## Current state
 
@@ -47,7 +47,7 @@ Current facts about project progress only; authoritative definitions live in `do
 ## Key numbers (measured by command)
 
 - Python check self-tests: `tools/check_docs.py --selftest` OK (8 error classes), `tools/doc_version.py --selftest` OK, `tools/gen_test_docs.py --check` OK (6 cases), `tools/check_context_budget.py` and `tools/check_context_budget.py --boot` OK (run with the close-out gates).
-- Task cards: 61 total (`TC-001`–`TC-061`), all 61 `Done`; measured by scanning `.ai/task-cards/TC-*.md` front matter.
+- Task cards: 61 total (`TC-001`–`TC-061`), all 61 `Done`; measured by scanning `tracking/task-cards/TC-*.md` front matter.
 - ADRs: 43 numbered ADRs, 41 `Accepted`, 1 `Proposed` (`ADR-0032`) and 1 `Rejected` (`ADR-0031`); template `ADR-XXXX` excluded (measured by `adr_id` front matter).
 - Requirements traced: 44 (`FR-01`–`FR-39` plus NFR/INV trace rows per `check_docs.py` counter); `FR-01`–`FR-39` all `Implemented`; `NFR-05` `Implemented`.
 - Boot smoke: 32 registered rounds in `tools/boot_tests.py` (`BOOT_ROUNDS`, labelled Boot 1 … Boot 29); 46 default checks, 47 with `--check-golden` (measured `47 passed, 0 failed` in 34.29s on 2026-12-28), 3 with `--build-only --check-golden` (measured `3 passed, 0 failed` twice on byte-identical images). Bootloader, INV-07 handoff contract, syscall numbers 0..10 and 37 built-in shell commands unchanged.

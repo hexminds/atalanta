@@ -1,10 +1,10 @@
 ---
 title: Shell variable assignment requires double-quoted strings (numeric literals unquoted)
 adr_id: ADR-0025
-version: 0.2
+version: 0.3
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-22
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-22
 category: adr
@@ -44,7 +44,7 @@ Negative and accepted trade-offs:
 
 Obligations created by this decision:
 
-- Amend FR-23 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` §24, `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P16, `../development-status.md` and `../development-log.md`; regenerate `../context-map.md`.
+- Amend FR-23 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` §24, `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md` P16, `../development-status.md` and `../../tracking/development-log.md`; regenerate `../context-map.md`.
 - Register this ADR in `README.md`; add an amendment note to `0022-shell-variables-hermes-prompt.md`; regenerate `tools/golden-images.sha256` (floppy only).
 
 ## 4. Alternatives considered

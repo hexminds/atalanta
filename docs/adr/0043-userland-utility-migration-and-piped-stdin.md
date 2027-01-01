@@ -1,10 +1,10 @@
 ---
 title: Userland utility migration (wc, head, tail) and ring-3 piped stdin read
 adr_id: ADR-0043
-version: 0.4
+version: 0.5
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-27
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-26
 category: adr
@@ -125,7 +125,7 @@ Obligations and synchronization (implementation batch after `Accepted`/`Confirme
 - Code/tools: `kernel/kernel.mtm`, `tools/build_os.py`, regenerated `tools/golden-images.sha256` (measured). `user/runtime.ttm`, `tools/fat32_format.py`, `boot/*`, `kernel/console.mtm`, `kernel/heap.mtm`, `kernel/ata.mtm`, `kernel/sha256.mtm`, `kernel/isr.ttm` unchanged.
 - Requirements/traceability: add one new functional requirement (number allocated at implementation — do not write its future numeric ID in controlled docs before the row exists in `requirements.md` because `check_docs.py` rejects undefined FR references even inside backticks, per the undefined-id pitfall rule in `.ai/handoff-practices.md`) covering piped fd 0 `sys_read` semantics plus ring-3 `wc`/`head`/`tail` execution with unchanged FR-21/22 behavior, add its row in `docs/traceability.md` and leave FR-21, FR-22, FR-35 and FR-37 `Implemented` with their existing acceptance checks still green.
 - Design/spec docs: [`../high-level-design.md`](../high-level-design.md) new §38 (`Decided by ADR-0043`) and §35 line for `read` on fd 0 updated to the piped-snapshot rule; [`../kex-executable-format.md`](../kex-executable-format.md) §4.1 note updated for ADR-0043 piped `read(0)` semantics while noting syscalls remain `0..10` and built-ins remain `37`; append an implementation-note cross-reference to ADR-0039 §6 (bump its version once).
-- Tests/plan/status: [`../testing.md`](../testing.md) gains the Boot 29 `userland_utils` row and measured round/check counts (`29` rounds; `46`/`47`/`3` after measurement); [`../plan/roadmap.md`](../plan/roadmap.md) §29 split (P28 userland complete + new §30 P29 cross-host external trigger + Sequencing rules renumbered §31); [`../development-status.md`](../development-status.md), [`../development-log.md`](../development-log.md), `docs/adr/README.md` (already registered at draft time), and regenerated `docs/context-map.md` and `.ai` indexes.
+- Tests/plan/status: [`../testing.md`](../testing.md) gains the Boot 29 `userland_utils` row and measured round/check counts (`29` rounds; `46`/`47`/`3` after measurement); [`../plan/roadmap.md`](../plan/roadmap.md) §29 split (P28 userland complete + new §30 P29 cross-host external trigger + Sequencing rules renumbered §31); [`../development-status.md`](../development-status.md), [`../../tracking/development-log.md`](../../tracking/development-log.md), `docs/adr/README.md` (already registered at draft time), and regenerated `docs/context-map.md` and `.ai` indexes.
 
 ## 4. Alternatives considered
 

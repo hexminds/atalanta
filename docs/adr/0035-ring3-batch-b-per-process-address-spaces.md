@@ -1,10 +1,10 @@
 ---
 title: "Ring 3 — per-process address spaces: per-task page tables, CR3 switching and TSS.RSP0 update"
 adr_id: ADR-0035
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-24
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-24
 category: adr
@@ -55,7 +55,7 @@ Negative and accepted trade-offs:
 
 Obligations created by this decision:
 
-- Add FR-30 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` (new §31), `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md`, `../development-status.md` and `../development-log.md`; regenerate `../context-map.md`.
+- Add FR-30 in `../requirements.md` and its acceptance row in `../traceability.md`; update `../high-level-design.md` (new §31), `../testing.md`, `../getting-started.md`, `../glossary.md`, `../plan/roadmap.md`, `../development-status.md` and `../../tracking/development-log.md`; regenerate `../context-map.md`.
 - Register this ADR in `README.md`; regenerate `tools/golden-images.sha256` (floppy only).
 
 ## 4. Alternatives considered

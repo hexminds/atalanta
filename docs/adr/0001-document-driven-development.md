@@ -1,10 +1,10 @@
 ---
 title: Adopt document-driven development with ADRs, task cards and gates
 adr_id: ADR-0001
-version: 0.1
+version: 0.2
 status: Accepted
 owner: funnyddq
-last_reviewed: 2026-12-18
+last_reviewed: 2027-01-01
 deciders: funnyddq
 date: 2026-12-18
 category: adr
@@ -25,7 +25,7 @@ Adopt the following framework, all of it version-controlled:
 
 1. **Controlled documents** under `docs/` with YAML frontmatter, unique `doc_id`, an explicit status and a self-version. `AGENTS.md` is the AI entry point; `docs/index.md` is the map.
 2. **ADRs** for L2/L3 decisions. Only `Accepted` ADRs bind. The index in `docs/adr/README.md` is the lookup entry.
-3. **Task cards** in `.ai/task-cards/` as the authorization boundary for yellow-zone and above work. A card is `Confirmed` before implementation starts and contains a five-element design proposal.
+3. **Task cards** in `tracking/task-cards/` as the authorization boundary for yellow-zone and above work. A card is `Confirmed` before implementation starts and contains a five-element design proposal.
 4. **Session handoffs** in `.ai/sessions/` for per-session facts, written at every session end or context switch.
 5. **TDD** for behavior changes: a failing test is observed before the implementation.
 6. **Gates** that make the rules machine-checkable: document framework, version lock, `.ai` index sync, context budgets, context map sync and source formatting. Gates run in CTest and in the pre-commit hook.
