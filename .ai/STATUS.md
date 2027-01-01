@@ -5,8 +5,8 @@
 ## Overview
 
 - **Task cards**: 69 (Done 69)
-- **Sessions**: 76 (latest: [SESSION-20270101-02](sessions/SESSION-20270101-02.md))
-- **ADRs**: 45
+- **Sessions**: 77 (latest: [SESSION-20270101-03](sessions/SESSION-20270101-03.md))
+- **ADRs**: 47
 - **Open bugs**: 0 (none)
 
 ## Active Task Cards
@@ -27,8 +27,8 @@ None.
 
 | Date | Session | Topic |
 | --- | --- | --- |
+| 2027-01-01 | [SESSION-20270101-03](sessions/SESSION-20270101-03.md) | Draft proposals for remaining governance tickets |
 | 2027-01-01 | [SESSION-20270101-02](sessions/SESSION-20270101-02.md) | Process matum handoff tickets |
 | 2027-01-01 | [SESSION-20270101-01](sessions/SESSION-20270101-01.md) |  |
 | 2026-12-29 | [SESSION-20261229-03](sessions/SESSION-20261229-03.md) |  |
 | 2026-12-29 | [SESSION-20261229-02](sessions/SESSION-20261229-02.md) |  |
-| 2026-12-29 | [SESSION-20261229-01](sessions/SESSION-20261229-01.md) |  |
